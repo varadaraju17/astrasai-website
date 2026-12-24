@@ -22,13 +22,14 @@ test.describe('Astras AI smoke suite', () => {
   test('/demo-preview gates unauthenticated visitors and API returns 401', async ({
     page,
     request,
+    baseURL,
   }) => {
     await page.goto('/demo-preview');
     await expect(page.locator('main')).toHaveCount(1);
     await expect(page.getByText(/Sign In Free/i).first()).toBeVisible();
 
     const apiRes = await request.post('/api/generate-demo', {
-      headers: { Origin: 'http://127.0.0.1:3000' },
+      headers: { Origin: baseURL || 'http://127.0.0.1:3000' },
       data: { businessName: 'Test Biz', industry: 'SaaS' },
     });
     expect([401, 403]).toContain(apiRes.status());

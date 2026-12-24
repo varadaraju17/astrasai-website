@@ -57,6 +57,8 @@ const nextConfig = {
     ];
   },
   async headers() {
+    const isPreviewDeploy =
+      Boolean(process.env.VERCEL_ENV) && process.env.VERCEL_ENV !== 'production';
     return [
       {
         source: '/(.*)',
@@ -67,6 +69,7 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           { key: 'Content-Security-Policy', value: defaultCsp },
+          ...(isPreviewDeploy ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []),
         ],
       },
       {
@@ -95,7 +98,7 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   telemetry: false,
   sourcemaps: {
-    disable: !process.env.SENTRY_AUTH_TOKEN,
+    upload: Boolean(process.env.SENTRY_AUTH_TOKEN),
   },
   bundleSizeOptimizations: {
     excludeDebugStatements: true,
