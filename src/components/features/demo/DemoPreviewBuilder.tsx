@@ -38,6 +38,7 @@ export default function DemoPreviewBuilder() {
     note: string;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingRef, setIsFetchingRef] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [error, setError] = useState('');
@@ -67,6 +68,50 @@ export default function DemoPreviewBuilder() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [cooldownLeft]);
+
+  const handleFetchReference = async () => {
+    setError('');
+    if (!profile) {
+      setError('Please sign in free first to fetch info from a website URL.');
+      return;
+    }
+    const targetUrl = referenceUrl.trim();
+    if (!targetUrl) return;
+    setIsFetchingRef(true);
+    setReferenceNotice(null);
+    try {
+      const res = await fetch('/api/demo/fetch-reference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: targetUrl }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        url?: string;
+        businessName?: string;
+        description?: string;
+        services?: string;
+        colorHints?: string[];
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setError(data?.error || 'Could not fetch info from that website.');
+        return;
+      }
+      if (data?.businessName && !businessName.trim()) setBusinessName(data.businessName);
+      if (data?.description) setDescription(data.description);
+      if (data?.services && !services.trim()) setServices(data.services);
+      if (data?.url) {
+        setReferenceNotice({
+          status: 'used',
+          note: `Auto-filled brief from ${data.url} (0 AI tokens used)`,
+        });
+      }
+    } catch {
+      setError('Network error while fetching website info.');
+    } finally {
+      setIsFetchingRef(false);
+    }
+  };
 
   const fillExample = () => {
     setBusinessName('Aura Dental Studio');
@@ -268,8 +313,10 @@ export default function DemoPreviewBuilder() {
           theme={theme}
           setTheme={setTheme}
           isLoading={isLoading}
+          isFetchingRef={isFetchingRef}
           cooldownLeft={cooldownLeft}
           error={error}
+          onFetchReference={() => void handleFetchReference()}
           onFillExample={fillExample}
           onSubmit={(e) => {
             e.preventDefault();

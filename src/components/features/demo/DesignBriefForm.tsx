@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { AlertCircle, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import { AlertCircle, Download, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReferenceMode, ThemeMode } from '@/types';
 import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
 import LogoUploader from '@/components/features/demo/LogoUploader';
@@ -31,8 +31,10 @@ interface DesignBriefFormProps {
   theme: ThemeMode;
   setTheme: (v: ThemeMode) => void;
   isLoading: boolean;
+  isFetchingRef: boolean;
   cooldownLeft: number;
   error: string;
+  onFetchReference: () => void;
   onFillExample: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -65,8 +67,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
     theme,
     setTheme,
     isLoading,
+    isFetchingRef,
     cooldownLeft,
     error,
+    onFetchReference,
     onFillExample,
     onSubmit,
   } = props;
@@ -177,17 +181,33 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
             <Globe className="w-3.5 h-3.5 text-[#60A5FA]" />
             Old / Reference Website (optional)
           </label>
-          <input
-            id="demo-reference-url"
-            type="url"
-            maxLength={300}
-            placeholder="https://your-old-website.com"
-            value={referenceUrl}
-            onChange={(e) => setReferenceUrl(e.target.value)}
-            className={INPUT_CLASS}
-          />
+          <div className="flex items-center gap-2">
+            <input
+              id="demo-reference-url"
+              type="url"
+              maxLength={300}
+              placeholder="https://your-old-website.com"
+              value={referenceUrl}
+              onChange={(e) => setReferenceUrl(e.target.value)}
+              className={`${INPUT_CLASS} flex-1 min-w-0`}
+            />
+            <button
+              type="button"
+              onClick={onFetchReference}
+              disabled={!referenceUrl.trim() || isFetchingRef || isLoading}
+              title="Auto-fill brief from this public URL (0 AI tokens)"
+              className="px-3 py-2.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#93C5FD] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 shrink-0"
+            >
+              {isFetchingRef ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>Fetch Info</span>
+            </button>
+          </div>
           <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">
-            We&apos;ll read public headings, copy &amp; nav items to redesign it with your chosen style.
+            We&apos;ll read public headings, copy &amp; nav items (0 AI tokens for Fetch Info).
           </p>
           {referenceUrl.trim() && (
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
