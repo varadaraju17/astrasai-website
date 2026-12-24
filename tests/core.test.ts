@@ -65,6 +65,30 @@ describe('http security helpers', () => {
     expect(
       isAllowedOrigin(new Request('https://astrasai.in/api/ask', { headers: { origin: 'https://www.astrasai.in' } }))
     ).toBe(true);
+
+    const prevBranch = process.env.VERCEL_BRANCH_URL;
+    process.env.VERCEL_BRANCH_URL = 'astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app';
+    try {
+      expect(
+        isAllowedOrigin(
+          new Request('https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session', {
+            headers: {
+              origin: 'https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app',
+            },
+          })
+        )
+      ).toBe(true);
+      expect(
+        isAllowedOrigin(
+          new Request('https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session', {
+            headers: { origin: 'https://evil-git-staging.vercel.app' },
+          })
+        )
+      ).toBe(false);
+    } finally {
+      if (prevBranch === undefined) delete process.env.VERCEL_BRANCH_URL;
+      else process.env.VERCEL_BRANCH_URL = prevBranch;
+    }
   });
 
   it('enforces body size cap even without a Content-Length header', async () => {

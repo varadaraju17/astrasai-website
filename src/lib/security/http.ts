@@ -8,12 +8,17 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://127.0.0.1:3000',
 ];
 
+function addVercelHost(allowed: Set<string>, rawHost: string | undefined): void {
+  const host = rawHost?.trim();
+  if (!host) return;
+  allowed.add(`https://${host.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`);
+}
+
 function buildAllowedOrigins(): Set<string> {
   const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
-  const vercelUrl = process.env.VERCEL_URL?.trim();
-  if (vercelUrl) {
-    allowed.add(`https://${vercelUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`);
-  }
+  addVercelHost(allowed, process.env.VERCEL_URL);
+  addVercelHost(allowed, process.env.VERCEL_BRANCH_URL);
+  addVercelHost(allowed, process.env.VERCEL_PROJECT_PRODUCTION_URL);
   const extra = process.env.ALLOWED_EXTRA_ORIGINS?.trim() || '';
   for (const item of extra.split(',')) {
     const trimmed = item.trim().replace(/\/+$/, '');
