@@ -1,0 +1,15 @@
+{
+  "name": "Astras AI",
+  "short_name": "Astras AI",
+  "description": "Astras AI builds intelligent AI systems, automation workflows, agents, AI-powered websites, mobile apps, and MVPs for startups and enterprises.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#05070E",
+  "theme_color": "#05070E",
+  "icons": [
+    { "src": "/favicon.ico", "sizes": "32x32 16x16", "type": "image/x-icon" },
+    { "src": "/logo192.webp", "type": "image/webp", "sizes": "192x192" },
+    { "src": "/logo512.webp", "type": "image/webp", "sizes": "512x512" },
+    { "src": "/logo.webp", "type": "image/webp", "sizes": "1024x1024" }
+  ]
+}

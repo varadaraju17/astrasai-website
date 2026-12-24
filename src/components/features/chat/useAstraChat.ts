@@ -1,0 +1,117 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import type { ChatMessage } from '@/types';
+
+export const WELCOME_MESSAGE: ChatMessage = {
+  role: 'assistant',
+  content:
+    "Hi! I'm **Astra**, your AI assistant from Astras AI. Ask me about our AI websites, mobile apps, custom agents, or anything else—tech, coding, or general knowledge.",
+};
+
+export function useAstraChat() {
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [isLoading, setIsLoading] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const resetChat = () => {
+    abortControllerRef.current?.abort();
+    setIsLoading(false);
+    setMessages([WELCOME_MESSAGE]);
+  };
+
+  const stopGenerating = () => {
+    abortControllerRef.current?.abort();
+    setIsLoading(false);
+  };
+
+  const ensureWelcome = () => {
+    if (messages.length === 0) setMessages([WELCOME_MESSAGE]);
+  };
+
+  const runCompletion = async (historyToSend: ChatMessage[]) => {
+    setIsLoading(true);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const response = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: historyToSend, stream: true }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      const contentType = response.headers.get('content-type') || '';
+
+      if (contentType.includes('application/json')) {
+        const data = (await response.json()) as { error?: string; response?: string };
+        if (data.error) throw new Error(data.error);
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', content: data.response || "Sorry, I couldn't generate a response." },
+        ]);
+      } else if (response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let accumulated = '';
+        setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          accumulated += decoder.decode(value, { stream: true });
+          const snapshot = accumulated;
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = { role: 'assistant', content: snapshot };
+            return updated;
+          });
+        }
+
+        if (!accumulated.trim()) {
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = {
+              role: 'assistant',
+              content: "Sorry, I couldn't generate a response. Please try again.",
+            };
+            return updated;
+          });
+        }
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: 'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.',
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const sendMessage = async (text: string): Promise<boolean> => {
+    const userQuery = text.trim();
+    if (!userQuery || isLoading) return false;
+    const newMessages: ChatMessage[] = [...messages, { role: 'user', content: userQuery }];
+    setMessages(newMessages);
+    await runCompletion(newMessages);
+    return true;
+  };
+
+  const regenerate = async () => {
+    if (isLoading || messages.length < 2) return;
+    const trimmed =
+      messages[messages.length - 1].role === 'assistant' ? messages.slice(0, -1) : messages;
+    setMessages(trimmed);
+    await runCompletion(trimmed);
+  };
+
+  return { messages, isLoading, resetChat, stopGenerating, ensureWelcome, sendMessage, regenerate };
+}

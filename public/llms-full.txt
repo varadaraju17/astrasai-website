@@ -1,0 +1,36 @@
+# Astras AI — Full Context
+
+Astras AI is an AI development agency and innovation studio headquartered in Bangalore, Karnataka, India (founded 2024 by Varadaraju, https://www.linkedin.com/in/varadarajuny).
+
+Google Business Profile: https://share.google/xgJVew2nPfiOp9K49
+Official Website: https://astrasai.in
+Email: services@astrasai.in
+Phone / WhatsApp: +91 8197489255
+Regions Served: India, United States, United Kingdom, United Arab Emirates, Singapore
+
+## Service Suites
+
+### Brahmastra AI (Business & Enterprise)
+- AI-Powered Website Development (/services/ai-website-development): Next.js 14 websites with integrated AI chatbots, lead capture, and technical SEO. Starter ₹15,000 (~$162), Business ₹45,000 (~$487), Enterprise ₹1,20,000+ (~$1,298+).
+- Mobile App Development (/services/mobile-app-development): Flutter & React Native cross-platform apps. Basic ₹50,000 (~$541), AI-Powered ₹1,25,000 (~$1,352), Super App ₹3,00,000+ (~$3,245+).
+- Custom AI Agents (/services/ai-agents): 24/7 customer support, lead qualification, WhatsApp bots, and workflow automation. Chatbot ₹25,000 (~$270), Smart Agent ₹75,000 (~$811), Full Automation ₹2,00,000+ (~$2,163+).
+- Startup MVP Acceleration (/services/startup-mvp): From ₹50,000 (~$541), delivered in 3–6 weeks.
+- Enterprise AI Software (/services/custom-software): Bespoke CRM, ERP, SaaS, and analytics dashboards from ₹1,00,000 (~$1,082).
+- Business Automation (/services/business-automation): Workflow, CRM, and document processing automation from ₹40,000 (~$433).
+- Digital Marketing (/services/digital-marketing) & SEO Optimization (/services/seo-optimization): Starter ₹12,000/mo (~$130/mo), Growth ₹30,000/mo (~$324/mo), Dominance ₹75,000/mo (~$811/mo).
+- Social Media Management (/services/social-media): From ₹15,000/mo (~$162/mo).
+
+### Sudarshana Chakra (Students & Individuals)
+- Academic Project Mentorship (/services/academic-projects): IEEE/Springer project implementation and viva prep from ₹3,000 (~$32).
+- ATS Profile Makeover (/services/profile-building): AI-optimized resumes, LinkedIn & GitHub reviews from ₹3,000 (~$32).
+- Tech Career Mentorship (/services/career-mentorship): Mock interviews and career transition coaching from ₹2,500 (~$27).
+
+## Featured Live Projects
+- Curious Media (https://www.curiousmedia.in/en): Digital presence for an Indian creator monetization and influencer marketing agency operating across Noida and Mumbai.
+- RC Video Vision (https://www.rcvideovision.in/): Web experience for a Bengaluru corporate event production and audiovisual solutions company specializing in convocations, global summits, product launches, and LED stage production.
+
+## Payment & Support Policy
+- Standard terms: 50% advance, 50% upon final delivery.
+- EMI arrangements available for larger custom builds.
+- Accepted methods: UPI, bank transfer (NEFT/RTGS/IMPS), cards, and international wire transfers.
+- Post-launch support: 30 days free on all projects (3–6 months on higher tiers); ongoing maintenance starts at ₹5,000/month (~$54/month).

@@ -1,0 +1,128 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
+
+const ALLOWED_PORTS = new Set(['', '80', '443']);
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'metadata.google.internal',
+  'metadata.goog',
+  'metadata',
+]);
+
+export function normalizeReferenceUrl(rawInput: string | undefined): {
+  url: URL | null;
+  invalid: boolean;
+} {
+  const raw = (rawInput || '').replace(/\0/g, '').trim().slice(0, 300);
+  if (!raw) return { url: null, invalid: false };
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { url: null, invalid: true };
+    }
+    if (parsed.username || parsed.password) {
+      return { url: null, invalid: true };
+    }
+    if (!ALLOWED_PORTS.has(parsed.port)) {
+      return { url: null, invalid: true };
+    }
+    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+      return { url: null, invalid: true };
+    }
+    return { url: parsed, invalid: false };
+  } catch {
+    return { url: null, invalid: true };
+  }
+}
+
+export function isPrivateIpv4(ip: string): boolean {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 0 && c === 0) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function parseHexMappedIpv4(ipv6: string): string | null {
+  const hexMatch = ipv6.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+  if (!hexMatch) return null;
+  const hi = Number.parseInt(hexMatch[1], 16);
+  const lo = Number.parseInt(hexMatch[2], 16);
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+export function isPrivateIp(ip: string): boolean {
+  const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const kind = net.isIP(normalized);
+  if (kind === 4) return isPrivateIpv4(normalized);
+  if (kind === 6) {
+    if (normalized === '::' || normalized === '::1') return true;
+    const dottedMatch = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (dottedMatch) return isPrivateIpv4(dottedMatch[1]);
+    const hexMapped = parseHexMappedIpv4(normalized);
+    if (hexMapped) return isPrivateIpv4(hexMapped);
+    return (
+      normalized.startsWith('fc') ||
+      normalized.startsWith('fd') ||
+      normalized.startsWith('fe8') ||
+      normalized.startsWith('fe9') ||
+      normalized.startsWith('fea') ||
+      normalized.startsWith('feb') ||
+      normalized.startsWith('ff') ||
+      normalized.startsWith('64:ff9b:') ||
+      normalized.startsWith('2001:db8:') ||
+      normalized.startsWith('::ffff:')
+    );
+  }
+  return true;
+}
+
+function isBlockedHostname(host: string): boolean {
+  return (
+    !host ||
+    BLOCKED_HOSTNAMES.has(host) ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  );
+}
+
+export async function resolvePublicHost(
+  hostname: string
+): Promise<{ ok: true; address: string; family: 4 | 6 } | { ok: false }> {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (isBlockedHostname(host)) return { ok: false };
+
+  const ipKind = net.isIP(host);
+  if (ipKind === 4 || ipKind === 6) {
+    return isPrivateIp(host) ? { ok: false } : { ok: true, address: host, family: ipKind };
+  }
+  try {
+    const records = await dns.lookup(host, { all: true });
+    if (!records.length) return { ok: false };
+    if (!records.every((rec) => !isPrivateIp(rec.address))) return { ok: false };
+    const chosen = records[0];
+    return {
+      ok: true,
+      address: chosen.address,
+      family: chosen.family === 6 ? 6 : 4,
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function assertPublicHost(hostname: string): Promise<boolean> {
+  const resolved = await resolvePublicHost(hostname);
+  return resolved.ok;
+}

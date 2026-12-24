@@ -1,0 +1,32 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+backend/.venv/
+**/__pycache__/
+*.pyc
+
+# Next.js build output
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment & secrets
+.env
+.env*.local
+
+# Debug & OS files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.log
+build_error*.txt
+build_log.txt
+lint_output*.txt
+
+# Playwright artifacts
+/test-results/
+/playwright-report/

@@ -1,0 +1,233 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { AlertCircle, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import type { ThemeMode } from '@/types';
+import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
+import { getContrastTextColor } from '@/components/features/demo/presets';
+
+interface DesignBriefFormProps {
+  businessName: string;
+  setBusinessName: (v: string) => void;
+  industry: string;
+  setIndustry: (v: string) => void;
+  description: string;
+  setDescription: (v: string) => void;
+  services: string;
+  setServices: (v: string) => void;
+  contact: string;
+  setContact: (v: string) => void;
+  referenceUrl: string;
+  setReferenceUrl: (v: string) => void;
+  primaryColor: string;
+  setPrimaryColor: (v: string) => void;
+  accentColor: string;
+  setAccentColor: (v: string) => void;
+  theme: ThemeMode;
+  setTheme: (v: ThemeMode) => void;
+  isLoading: boolean;
+  cooldownLeft: number;
+  error: string;
+  onFillExample: () => void;
+  onSubmit: (e: React.FormEvent) => void;
+}
+
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 text-sm rounded-xl bg-[#05070E] border border-white/[0.1] text-[#F5F7FB] placeholder-[#94A3B8]/65 focus:outline-none focus:border-[#3B82F6] transition-colors';
+
+export default function DesignBriefForm(props: DesignBriefFormProps) {
+  const {
+    businessName,
+    setBusinessName,
+    industry,
+    setIndustry,
+    description,
+    setDescription,
+    services,
+    setServices,
+    contact,
+    setContact,
+    referenceUrl,
+    setReferenceUrl,
+    primaryColor,
+    setPrimaryColor,
+    accentColor,
+    setAccentColor,
+    theme,
+    setTheme,
+    isLoading,
+    cooldownLeft,
+    error,
+    onFillExample,
+    onSubmit,
+  } = props;
+
+  const submitTextColor = useMemo(() => getContrastTextColor(primaryColor), [primaryColor]);
+
+  return (
+    <div className="lg:col-span-4 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+      <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-white/[0.08]">
+        <div>
+          <h2 className="text-lg font-bold text-[#F5F7FB]">Design Brief</h2>
+          <p className="text-xs text-[#94A3B8] mt-0.5">Customize details, colors &amp; theme</p>
+        </div>
+        <button
+          type="button"
+          onClick={onFillExample}
+          className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg border border-white/[0.1] bg-[#05070E] text-[#93C5FD] hover:border-[#3B82F6]/50 hover:text-white transition-colors shrink-0"
+        >
+          Try Example
+        </button>
+      </div>
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="demo-business-name" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+            Business Name <span className="text-[#60A5FA]">*</span>
+          </label>
+          <input
+            id="demo-business-name"
+            type="text"
+            required
+            maxLength={80}
+            placeholder="e.g., Horizon Architecture"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="demo-industry" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+            Industry <span className="text-[#60A5FA]">*</span>
+          </label>
+          <input
+            id="demo-industry"
+            type="text"
+            required
+            maxLength={60}
+            placeholder="e.g., Interior Design, SaaS, Cafe"
+            value={industry}
+            onChange={(e) => setIndustry(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="demo-description" className="text-xs font-medium text-[#CBD5E1]">
+              Short Description
+            </label>
+            <span className="text-[10px] font-mono text-[#94A3B8]">{description.length}/400</span>
+          </div>
+          <textarea
+            id="demo-description"
+            rows={3}
+            maxLength={400}
+            placeholder="What makes your business unique?"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={`${INPUT_CLASS} resize-none`}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="demo-services" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+            Services (comma-separated)
+          </label>
+          <input
+            id="demo-services"
+            type="text"
+            maxLength={300}
+            placeholder="Web Design, SEO, Branding, AI Chatbots"
+            value={services}
+            onChange={(e) => setServices(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="demo-contact" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+            Contact / CTA (optional)
+          </label>
+          <input
+            id="demo-contact"
+            type="text"
+            maxLength={120}
+            placeholder="Book a Call · hello@example.com"
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="demo-reference-url" className="flex items-center gap-1.5 text-xs font-medium text-[#CBD5E1] mb-1.5">
+            <Globe className="w-3.5 h-3.5 text-[#60A5FA]" />
+            Old / Reference Website (optional)
+          </label>
+          <input
+            id="demo-reference-url"
+            type="url"
+            maxLength={300}
+            placeholder="https://your-old-website.com"
+            value={referenceUrl}
+            onChange={(e) => setReferenceUrl(e.target.value)}
+            className={INPUT_CLASS}
+          />
+          <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">
+            We&apos;ll read public headings, copy &amp; nav items to redesign it with your chosen style.
+          </p>
+        </div>
+
+        <ColorThemePicker
+          primaryColor={primaryColor}
+          setPrimaryColor={setPrimaryColor}
+          accentColor={accentColor}
+          setAccentColor={setAccentColor}
+          theme={theme}
+          setTheme={setTheme}
+        />
+
+        {error && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs flex items-start gap-2 leading-relaxed"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={isLoading || cooldownLeft > 0}
+          style={{ backgroundColor: primaryColor, color: submitTextColor }}
+          className="w-full py-3.5 px-5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all hover:brightness-110 disabled:opacity-55 disabled:cursor-not-allowed shadow-[0_12px_28px_rgba(0,0,0,0.4)]"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Designing preview...</span>
+            </>
+          ) : cooldownLeft > 0 ? (
+            <span>Ready again in {cooldownLeft}s</span>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>Generate Live Preview</span>
+            </>
+          )}
+        </button>
+
+        <p className="flex items-start gap-2 text-[11px] text-[#94A3B8] leading-relaxed pt-1">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0 mt-0.5" />
+          <span>
+            Demo previews are generated by AI in an isolated sandbox. Please do not enter
+            confidential, financial, or personal data.
+          </span>
+        </p>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,262 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Lock, Sparkles } from 'lucide-react';
+import type { ThemeMode, ViewportMode } from '@/types';
+import { useAuth } from '@/components/features/auth/AuthContext';
+import DesignBriefForm from '@/components/features/demo/DesignBriefForm';
+import PreviewStage from '@/components/features/demo/PreviewStage';
+import { slugify } from '@/components/features/demo/presets';
+
+export default function DemoPreviewBuilder() {
+  const { profile, quotas, loading: authLoading, refreshSession } = useAuth();
+  const [businessName, setBusinessName] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [description, setDescription] = useState('');
+  const [services, setServices] = useState('');
+  const [contact, setContact] = useState('');
+  const [referenceUrl, setReferenceUrl] = useState('');
+  const [primaryColor, setPrimaryColor] = useState('#2563eb');
+  const [accentColor, setAccentColor] = useState('#06b6d4');
+  const [theme, setTheme] = useState<ThemeMode>('light');
+
+  const [viewport, setViewport] = useState<ViewportMode>('desktop');
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [previewName, setPreviewName] = useState('');
+  const [referenceNotice, setReferenceNotice] = useState<{
+    status: 'used' | 'unavailable';
+    note: string;
+  } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [error, setError] = useState('');
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const id = window.setInterval(() => {
+      setCooldownLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownLeft]);
+
+  const fillExample = () => {
+    setBusinessName('Aura Dental Studio');
+    setIndustry('Dental Clinic & Cosmetics');
+    setDescription(
+      'Modern family and cosmetic dentistry offering painless treatments, digital smile design, and transparent care plans.'
+    );
+    setServices('Teeth Whitening, Clear Aligners, Dental Implants, Preventive Checkups');
+    setContact('Book Appointment · hello@auradental.example');
+    setReferenceUrl('');
+    setReferenceNotice(null);
+    setPrimaryColor('#059669');
+    setAccentColor('#10b981');
+    setTheme('light');
+    setError('');
+  };
+
+  const generatePreview = async () => {
+    setError('');
+    if (!profile) {
+      setError('Please sign in free first to generate custom AI website previews.');
+      return;
+    }
+    if (!businessName.trim() || !industry.trim()) {
+      setError('Please enter both your Business Name and Industry.');
+      return;
+    }
+    if (cooldownLeft > 0) {
+      setError(`Please wait ${cooldownLeft} seconds before generating another preview.`);
+      return;
+    }
+
+    setIsLoading(true);
+    setIsSaved(false);
+    setReferenceNotice(null);
+    try {
+      const res = await fetch('/api/generate-demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessName: businessName.trim(),
+          industry: industry.trim(),
+          description: description.trim(),
+          services: services.trim(),
+          contact: contact.trim(),
+          referenceUrl: referenceUrl.trim(),
+          primaryColor,
+          accentColor,
+          theme,
+        }),
+      });
+
+      const data = (await res.json().catch(() => null)) as {
+        html?: string;
+        error?: string;
+        retryAfter?: number;
+        referenceStatus?: 'used' | 'unavailable';
+        referenceNote?: string;
+      } | null;
+
+      if (!res.ok) {
+        if (res.status === 429 && data?.retryAfter) {
+          setCooldownLeft(Math.max(1, Number(data.retryAfter)));
+        }
+        setError(data?.error || 'Could not generate preview right now. Please try again.');
+        return;
+      }
+      if (!data?.html) {
+        setError('Received an empty preview response. Please try again.');
+        return;
+      }
+
+      setPreviewHtml(data.html);
+      setPreviewVersion((v) => v + 1);
+      setPreviewName(businessName.trim());
+      if (data.referenceStatus && data.referenceNote) {
+        setReferenceNotice({ status: data.referenceStatus, note: data.referenceNote });
+      }
+      setCooldownLeft(profile.tier === 'admin' ? 0 : profile.tier === 'pro' ? 15 : 60);
+      await refreshSession();
+    } catch {
+      setError('Network error while generating your preview. Please check your connection and try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!previewHtml || !profile) return;
+    setError('');
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/previews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessName: previewName || businessName.trim(),
+          industry: industry.trim() || 'General',
+          theme,
+          primaryColor,
+          accentColor,
+          html: previewHtml,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setError(data?.error || 'Could not save preview right now.');
+        return;
+      }
+      setIsSaved(true);
+      await refreshSession();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDownload = () => {
+    if (!previewHtml) return;
+    const blob = new Blob([previewHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${slugify(previewName || businessName)}-preview.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      {!authLoading && !profile ? (
+        <div className="rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-pink-400/45 shadow-[0_14px_40px_rgba(99,102,241,0.14)]">
+          <div className="rounded-[15px] bg-[#0B101C]/95 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Lock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-[#F8FAFC]">
+                  Sign in free to generate custom AI website previews
+                </p>
+                <p className="text-xs text-[#CBD5E1]">
+                  Free accounts get 3 previews/day, 3 saved projects, and 30 Astra AI messages/day.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/login?next=/demo-preview"
+              className="aurora-btn px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
+            >
+              Sign In Free
+            </Link>
+          </div>
+        </div>
+      ) : profile && quotas ? (
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#CBD5E1]">
+            <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
+            <span>
+              <strong className="text-[#F5F7FB]">{quotas.tierLabel}</strong> —{' '}
+              {Math.max(0, quotas.previewsLimit - quotas.previewsUsed)} / {quotas.previewsLimit}{' '}
+              previews left today · {quotas.savedPreviewsCount} / {quotas.savedPreviewsLimit} saved
+            </span>
+          </div>
+          <Link href="/dashboard" className="text-[#60A5FA] hover:text-[#93C5FD] font-semibold">
+            View Saved Projects →
+          </Link>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <DesignBriefForm
+          businessName={businessName}
+          setBusinessName={setBusinessName}
+          industry={industry}
+          setIndustry={setIndustry}
+          description={description}
+          setDescription={setDescription}
+          services={services}
+          setServices={setServices}
+          contact={contact}
+          setContact={setContact}
+          referenceUrl={referenceUrl}
+          setReferenceUrl={setReferenceUrl}
+          primaryColor={primaryColor}
+          setPrimaryColor={setPrimaryColor}
+          accentColor={accentColor}
+          setAccentColor={setAccentColor}
+          theme={theme}
+          setTheme={setTheme}
+          isLoading={isLoading}
+          cooldownLeft={cooldownLeft}
+          error={error}
+          onFillExample={fillExample}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void generatePreview();
+          }}
+        />
+        <PreviewStage
+          viewport={viewport}
+          setViewport={setViewport}
+          previewHtml={previewHtml}
+          previewVersion={previewVersion}
+          isLoading={isLoading}
+          cooldownLeft={cooldownLeft}
+          primaryColor={primaryColor}
+          accentColor={accentColor}
+          referenceNotice={referenceNotice}
+          onRegenerate={() => void generatePreview()}
+          onDownload={handleDownload}
+          onSave={profile ? () => void handleSave() : undefined}
+          isSaving={isSaving}
+          isSaved={isSaved}
+        />
+      </div>
+    </div>
+  );
+}

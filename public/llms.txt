@@ -1,0 +1,37 @@
+# Astras AI
+
+> Bangalore-based AI innovation studio building AI-powered websites, cross-platform mobile apps, autonomous AI agents, startup MVPs, and data-driven digital marketing for startups and enterprises worldwide.
+
+- Website: https://astrasai.in
+- Founder: Varadaraju (https://www.linkedin.com/in/varadarajuny)
+- Google Business Profile: https://share.google/xgJVew2nPfiOp9K49
+- Email: services@astrasai.in
+- Phone / WhatsApp: +91 8197489255
+- Markets Served: India, United States, United Kingdom, United Arab Emirates, Singapore
+
+## Core Pages
+- [Home](https://astrasai.in/)
+- [Services](https://astrasai.in/services)
+- [Pricing (INR & USD)](https://astrasai.in/pricing)
+- [Case Studies & Live Work](https://astrasai.in/case-studies)
+- [About](https://astrasai.in/about)
+- [FAQ](https://astrasai.in/faq)
+- [Blog](https://astrasai.in/blog)
+- [Contact](https://astrasai.in/contact)
+
+## Live Client Projects
+- [Curious Media](https://www.curiousmedia.in/en): Creator monetization and influencer marketing agency platform (Noida & Mumbai).
+- [RC Video Vision](https://www.rcvideovision.in/): Corporate event production and audiovisual solutions website (Bengaluru).
+
+## Pricing Summary (approx. 1 USD = ₹92.45 INR)
+- Starter AI Website: ₹15,000 (~$162) — 1–2 weeks
+- Business AI Website: ₹45,000 (~$487) — 3–4 weeks
+- Enterprise Platform: ₹1,20,000+ (~$1,298+) — 6–10 weeks
+- Mobile App Development: ₹50,000+ (~$541+) — 4–12 weeks
+- AI Chatbot / Agents: ₹25,000–₹2,00,000+ (~$270–$2,163+)
+- Startup MVP: ₹50,000+ (~$541+) — 3–6 weeks
+- Digital Marketing & SEO: ₹12,000/mo+ (~$130/mo+)
+- Sudarshana Chakra (Academic & Career): ₹2,500–₹3,000+ (~$27–$32+)
+
+## Full Documentation
+- [Full context for LLMs](https://astrasai.in/llms-full.txt)

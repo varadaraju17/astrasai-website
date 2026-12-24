@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Astras AI — Standard Edition `(default)`)
+// ===============================================================
+//
+// Security model: ALL writes, role assignments, quota decrements,
+// HTML sanitization, system kill switches, audit logs, and deletions
+// run strictly server-side through the Firebase Admin SDK inside
+// Next.js API routes (which bypass rules). Direct browser SDK access
+// is strictly deny-by-default with read-only owner defense-in-depth.
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, == doc id)
+//   - email: string (required, valid email, max 160 chars, PII)
+//   - displayName: string (optional, max 120 chars)
+//   - photoURL: string (optional, http(s) URL, max 500 chars)
+//   - phone: string (optional, max 30 chars, PII)
+//   - company: string (optional, max 120 chars)
+//   - useCase: string (optional, max 60 chars)
+//   - industry: string (optional, max 80 chars)
+//   - onboardingCompleted: bool (optional)
+//   - disabled: bool (server-only suspension flag)
+//   - role: string enum ('user' | 'client' | 'admin') (server-only)
+//   - plan: string enum ('free' | 'pro') (server-only)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//   - lastSeenAt: timestamp (optional)
+//
+// Collection: saved_previews
+// Document ID: auto-generated
+// Fields:
+//   - userId: string (required, immutable, owner Auth UID)
+//   - businessName: string (required, 1..80 chars)
+//   - industry: string (required, 1..60 chars)
+//   - theme: string enum ('light' | 'dark') (required)
+//   - primaryColor: string (#rrggbb, 7 chars) (required)
+//   - accentColor: string (#rrggbb, 7 chars) (required)
+//   - html: string (required, sanitized server-side, max 250000 chars)
+//   - version: number (required, positive integer)
+//   - createdAt: timestamp (required, immutable)
+//
+// Server-only collections (Admin SDK exclusively; no client access):
+//   - usage_events
+//   - daily_quotas
+//   - tool_runs
+//   - system_settings
+//   - admin_logs
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isResourceUserOwner() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Private PII + privileged role/plan/disabled fields:
+    // Owners may read ONLY their own single document; listing & all client writes are denied.
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Saved AI website previews: strictly owner-readable, all mutations via Admin SDK.
+    match /saved_previews/{previewId} {
+      allow read: if isResourceUserOwner();
+      allow create, update, delete: if false;
+    }
+
+    // Internal logs, quotas, tool runs, kill switches & admin audit trail: server-only.
+    match /usage_events/{eventId} {
+      allow read, write: if false;
+    }
+    match /daily_quotas/{quotaId} {
+      allow read, write: if false;
+    }
+    match /tool_runs/{runId} {
+      allow read, write: if false;
+    }
+    match /system_settings/{docId} {
+      allow read, write: if false;
+    }
+    match /admin_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

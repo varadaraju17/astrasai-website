@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useState } from 'react';
+import { CheckCircle2, KeyRound, Loader2, Save, UserX } from 'lucide-react';
+import type { SessionUserProfile } from '@/components/features/auth/AuthContext';
+
+const USE_CASES = [
+  'Founder / Startup',
+  'Business Owner',
+  'Agency / Freelancer',
+  'Product / Developer',
+  'Student / Researcher',
+];
+
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#60A5FA]/30';
+
+interface ProfileSettingsTabProps {
+  profile: SessionUserProfile;
+  onSaved: () => Promise<void>;
+  onResetPassword: (email: string) => Promise<void>;
+  onAccountDeleted: () => Promise<void>;
+}
+
+export default function ProfileSettingsTab({
+  profile,
+  onSaved,
+  onResetPassword,
+  onAccountDeleted,
+}: ProfileSettingsTabProps) {
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [phone, setPhone] = useState(profile.phone);
+  const [company, setCompany] = useState(profile.company);
+  const [industry, setIndustry] = useState(profile.industry);
+  const [useCase, setUseCase] = useState(profile.useCase || USE_CASES[0]);
+  const [saving, setSaving] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          phone: phone.trim(),
+          company: company.trim(),
+          industry: industry.trim(),
+          useCase,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setStatusMsg({ ok: false, text: data?.error || 'Could not save profile.' });
+        return;
+      }
+      await onSaved();
+      setStatusMsg({ ok: true, text: 'Profile updated successfully.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (deleteText !== 'DELETE') return;
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/account', { method: 'DELETE' });
+      if (res.ok) {
+        await onAccountDeleted();
+      } else {
+        setStatusMsg({ ok: false, text: 'Could not delete account right now.' });
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <form
+        onSubmit={(e) => void handleSave(e)}
+        className="rounded-[24px] border border-white/[0.08] bg-[#0B101C] p-6 sm:p-7 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-[#F5F7FB]">Profile Details</h2>
+            <p className="text-xs text-[#94A3B8]">Keep your workspace profile up to date.</p>
+          </div>
+          {statusMsg && (
+            <span
+              className={`text-xs font-medium inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${
+                statusMsg.ok
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+              }`}
+            >
+              {statusMsg.ok && <CheckCircle2 className="w-3.5 h-3.5" />}
+              {statusMsg.text}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="prof-name" className="block text-xs font-medium text-[#CBD5E1]">
+              Full Name
+            </label>
+            <input
+              id="prof-name"
+              required
+              minLength={2}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-email" className="block text-xs font-medium text-[#CBD5E1]">
+              Email (read-only)
+            </label>
+            <input
+              id="prof-email"
+              value={profile.email}
+              disabled
+              className={`${INPUT_CLASS} opacity-60 cursor-not-allowed`}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-phone" className="block text-xs font-medium text-[#CBD5E1]">
+              Phone / WhatsApp
+            </label>
+            <input
+              id="prof-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-company" className="block text-xs font-medium text-[#CBD5E1]">
+              Company / Brand
+            </label>
+            <input
+              id="prof-company"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="Acme Studio"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-industry" className="block text-xs font-medium text-[#CBD5E1]">
+              Industry
+            </label>
+            <input
+              id="prof-industry"
+              value={industry}
+              onChange={(e) => setIndustry(e.target.value)}
+              placeholder="SaaS, Healthcare, Retail..."
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-usecase" className="block text-xs font-medium text-[#CBD5E1]">
+              Primary Role
+            </label>
+            <select
+              id="prof-usecase"
+              value={useCase}
+              onChange={(e) => setUseCase(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              {USE_CASES.map((opt) => (
+                <option key={opt} value={opt} className="bg-[#0B101C]">
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-1">
+          <button
+            type="submit"
+            disabled={saving}
+            className="aurora-btn px-5 py-2.5 rounded-xl disabled:opacity-60 text-sm font-semibold inline-flex items-center gap-2"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Save Changes
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await onResetPassword(profile.email);
+              setResetSent(true);
+            }}
+            className="px-4 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-2"
+          >
+            <KeyRound className="w-4 h-4" />
+            {resetSent ? 'Reset Email Sent' : 'Send Password Reset Email'}
+          </button>
+        </div>
+      </form>
+
+      <div className="rounded-[24px] border border-rose-500/25 bg-rose-500/[0.04] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-rose-200">Danger Zone — Delete Account</h3>
+            <p className="text-xs text-[#94A3B8] mt-0.5">
+              Permanently removes your profile and all saved website previews.
+            </p>
+          </div>
+          {!showDeleteConfirm && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="px-4 py-2 rounded-xl border border-rose-500/35 text-xs font-semibold text-rose-300 hover:bg-rose-500/15 inline-flex items-center gap-1.5"
+            >
+              <UserX className="w-3.5 h-3.5" />
+              Delete Account
+            </button>
+          )}
+        </div>
+        {showDeleteConfirm && (
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-rose-500/20">
+            <input
+              type="text"
+              value={deleteText}
+              onChange={(e) => setDeleteText(e.target.value)}
+              placeholder='Type "DELETE" to confirm'
+              className="px-3.5 py-2 rounded-xl bg-[#05070E] border border-rose-500/35 text-xs text-white focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={deleteText !== 'DELETE' || deleting}
+              onClick={() => void handleDelete()}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-semibold"
+            >
+              {deleting ? 'Deleting...' : 'Confirm Permanent Delete'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeleteConfirm(false);
+                setDeleteText('');
+              }}
+              className="px-3 py-2 text-xs text-[#94A3B8] hover:text-white"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

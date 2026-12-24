@@ -1,0 +1,107 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
+
+/** @type {import('next').NextConfig} */
+const isDev = process.env.NODE_ENV !== 'production';
+
+const baseScriptSrc = `'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://www.googletagmanager.com https://www.google-analytics.com https://va.vercel-scripts.com https://apis.google.com`;
+const baseImgSrc =
+  "'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://lh3.googleusercontent.com";
+const baseConnectSrc =
+  "'self' https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://vitals.vercel-insights.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firestore.googleapis.com";
+const baseFrameSrc =
+  'https://www.googletagmanager.com https://astras-ai-main.firebaseapp.com https://accounts.google.com';
+
+const defaultCsp = [
+  "default-src 'self'",
+  `script-src ${baseScriptSrc}`,
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  `img-src ${baseImgSrc}`,
+  `connect-src ${baseConnectSrc}`,
+  `frame-src ${baseFrameSrc}`,
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "worker-src blob:",
+  "child-src blob:",
+].join('; ');
+
+// Route-scoped CSP for /demo-preview so the sandboxed srcDoc iframe can load Tailwind CDN & Google Fonts
+const demoPreviewCsp = [
+  "default-src 'self'",
+  `script-src ${baseScriptSrc} https://cdn.tailwindcss.com`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  `img-src ${baseImgSrc}`,
+  `connect-src ${baseConnectSrc}`,
+  `frame-src ${baseFrameSrc}`,
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "worker-src blob:",
+  "child-src blob:",
+].join('; ');
+
+const nextConfig = {
+  allowedDevOrigins: ['127.0.0.1'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'clsx'],
+  },
+  async redirects() {
+    return [
+      { source: '/index.html', destination: '/', permanent: true },
+      { source: '/index.php', destination: '/', permanent: true },
+      { source: '/en/:path*', destination: '/:path*', permanent: true },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          { key: 'Content-Security-Policy', value: defaultCsp },
+        ],
+      },
+      {
+        source: '/demo-preview',
+        headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
+      },
+      {
+        source: '/services/:path*.(webp|png|jpg|jpeg|svg|avif)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/:file(logo|logo192|logo512|og-image|holographic_neural_hub|apple-touch-icon).:ext(webp|png|jpg)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
+      },
+    ];
+  },
+};
+
+export default withSentryConfig(nextConfig, {
+  org: 'astras-ai',
+  project: 'javascript-nextjs',
+  silent: !process.env.CI,
+  telemetry: false,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+  },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeTracing: true,
+    excludeReplayShadowDom: true,
+    excludeReplayIframe: true,
+    excludeReplayWorker: true,
+  },
+});

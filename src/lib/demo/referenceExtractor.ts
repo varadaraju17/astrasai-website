@@ -1,0 +1,292 @@
+import http from 'node:http';
+import https from 'node:https';
+import type { ReferenceSummary } from '@/types';
+import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
+import { resolvePublicHost } from '@/lib/demo/urlSafety';
+
+const MAX_REF_HTML_BYTES = 512 * 1024;
+const MAX_REF_REDIRECTS = 2;
+const REF_CACHE_TTL_SECONDS = 3600;
+const ALLOWED_PORTS = new Set(['', '80', '443']);
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 && n < 128 ? String.fromCharCode(n) : ' ';
+    });
+}
+
+function stripTags(html: string): string {
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractReferenceSummaryFromHtml(
+  html: string,
+  url: string
+): ReferenceSummary | null {
+  if (!html || html.length < 100) return null;
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? stripTags(titleMatch[1]).slice(0, 140) : '';
+
+  const metaDescMatch =
+    html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i) ||
+    html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i);
+  const metaDescription = metaDescMatch ? stripTags(metaDescMatch[1]).slice(0, 260) : '';
+
+  const colorMatches = html.match(/#[0-9a-fA-F]{6}\b/g) || [];
+  const colorCounts = new Map<string, number>();
+  for (const c of colorMatches) {
+    const lower = c.toLowerCase();
+    if (lower === '#ffffff' || lower === '#000000') continue;
+    colorCounts.set(lower, (colorCounts.get(lower) || 0) + 1);
+  }
+  const colorHints = Array.from(colorCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([hex]) => hex);
+
+  const sanitizedHtml = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+
+  const navItems: string[] = [];
+  const navBlockMatch = sanitizedHtml.match(/<nav[\s\S]*?<\/nav>/i);
+  if (navBlockMatch) {
+    const linkMatches = Array.from(navBlockMatch[0].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi));
+    for (const m of linkMatches) {
+      const label = stripTags(m[1]).slice(0, 40);
+      if (label && !navItems.includes(label)) navItems.push(label);
+      if (navItems.length >= 8) break;
+    }
+  }
+
+  const headings: string[] = [];
+  const headingMatches = Array.from(sanitizedHtml.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi));
+  for (const m of headingMatches) {
+    const text = stripTags(m[1]).slice(0, 120);
+    if (text && !headings.includes(text)) headings.push(text);
+    if (headings.length >= 12) break;
+  }
+
+  const bodyMatch = sanitizedHtml.match(/<body[\s\S]*?<\/body>/i);
+  const bodyExcerpt = stripTags(bodyMatch ? bodyMatch[0] : sanitizedHtml).slice(0, 1600);
+
+  return {
+    url,
+    title,
+    metaDescription,
+    headings,
+    navItems,
+    colorHints,
+    bodyExcerpt,
+  };
+}
+
+interface PinnedResponse {
+  status: number;
+  location: string;
+  contentType: string;
+  body: string;
+}
+
+/**
+ * Fetches a URL while pinning DNS resolution to the pre-validated public IP,
+ * preserving TLS SNI/certificate verification and defeating DNS rebinding (TOCTOU).
+ */
+function fetchPinnedHtml(url: URL, pinnedIp: string, family: 4 | 6): Promise<PinnedResponse> {
+  return new Promise((resolve, reject) => {
+    const isHttps = url.protocol === 'https:';
+    const client = isHttps ? https : http;
+
+    const req = client.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port ? Number(url.port) : isHttps ? 443 : 80,
+        path: `${url.pathname}${url.search}`,
+        method: 'GET',
+        servername: isHttps ? url.hostname : undefined,
+        lookup: (_hostname, _opts, cb) => {
+          cb(null, pinnedIp, family);
+        },
+        headers: {
+          Host: url.host,
+          'User-Agent': 'AstrasAI-PreviewBot/1.0 (+https://astrasai.in)',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Encoding': 'identity',
+        },
+        timeout: 6000,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const location = typeof res.headers.location === 'string' ? res.headers.location : '';
+        const contentType =
+          typeof res.headers['content-type'] === 'string'
+            ? res.headers['content-type'].toLowerCase()
+            : '';
+
+        if (status >= 300 && status < 400) {
+          res.resume();
+          resolve({ status, location, contentType, body: '' });
+          return;
+        }
+        if (
+          status >= 400 ||
+          (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml'))
+        ) {
+          res.resume();
+          resolve({ status, location, contentType, body: '' });
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        let received = 0;
+        res.on('data', (chunk: Buffer) => {
+          received += chunk.byteLength;
+          if (received <= MAX_REF_HTML_BYTES) {
+            chunks.push(chunk);
+          } else {
+            res.destroy();
+          }
+        });
+        res.on('end', () => {
+          resolve({
+            status,
+            location,
+            contentType,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+        res.on('close', () => {
+          resolve({
+            status,
+            location,
+            contentType,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+        res.on('error', reject);
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error('Request timed out'));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+export async function fetchReferenceSummary(
+  startUrl: URL
+): Promise<{ summary: ReferenceSummary | null; note?: string }> {
+  const cacheKey = buildCacheKey('ref', hashCacheKey(startUrl.toString()));
+  const cached = await cacheGet<ReferenceSummary>(cacheKey);
+  if (cached) {
+    return { summary: cached };
+  }
+
+  let currentUrl = startUrl;
+
+  for (let hop = 0; hop <= MAX_REF_REDIRECTS; hop++) {
+    if (!ALLOWED_PORTS.has(currentUrl.port)) {
+      return {
+        summary: null,
+        note: 'Reference URL must use standard HTTP/HTTPS ports (80 or 443). Generated from your brief instead.',
+      };
+    }
+
+    const resolved = await resolvePublicHost(currentUrl.hostname);
+    if (!resolved.ok) {
+      return {
+        summary: null,
+        note: 'Reference URL must point to a public website (private or local addresses are blocked). Generated from your brief instead.',
+      };
+    }
+
+    let res: PinnedResponse;
+    try {
+      res = await fetchPinnedHtml(currentUrl, resolved.address, resolved.family);
+    } catch {
+      return {
+        summary: null,
+        note: 'Could not reach the reference website (timed out or blocked). Generated from your brief instead.',
+      };
+    }
+
+    if (res.status >= 300 && res.status < 400) {
+      if (!res.location || hop === MAX_REF_REDIRECTS) {
+        return {
+          summary: null,
+          note: 'Reference website redirected too many times. Generated from your brief instead.',
+        };
+      }
+      try {
+        const nextUrl = new URL(res.location, currentUrl);
+        if (
+          (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') ||
+          nextUrl.username ||
+          nextUrl.password ||
+          !ALLOWED_PORTS.has(nextUrl.port)
+        ) {
+          return {
+            summary: null,
+            note: 'Reference website redirected to an unsupported URL. Generated from your brief instead.',
+          };
+        }
+        currentUrl = nextUrl;
+        continue;
+      } catch {
+        return {
+          summary: null,
+          note: 'Reference website returned an invalid redirect. Generated from your brief instead.',
+        };
+      }
+    }
+
+    if (res.status >= 400 || res.status === 0) {
+      return {
+        summary: null,
+        note: `Reference website returned HTTP ${res.status}. Generated from your brief instead.`,
+      };
+    }
+
+    if (
+      !res.contentType.includes('text/html') &&
+      !res.contentType.includes('application/xhtml+xml')
+    ) {
+      return {
+        summary: null,
+        note: 'Reference URL did not return an HTML webpage. Generated from your brief instead.',
+      };
+    }
+
+    const summary = extractReferenceSummaryFromHtml(res.body, currentUrl.toString());
+    if (!summary) {
+      return {
+        summary: null,
+        note: 'Reference website returned very little HTML content. Generated from your brief instead.',
+      };
+    }
+    await cacheSet(cacheKey, summary, REF_CACHE_TTL_SECONDS);
+    return { summary };
+  }
+
+  return {
+    summary: null,
+    note: 'Could not read reference website. Generated from your brief instead.',
+  };
+}
