@@ -35,6 +35,23 @@ export default function DemoPreviewBuilder() {
   const [error, setError] = useState('');
   const [cooldownLeft, setCooldownLeft] = useState(0);
 
+  // Ensure /demo-preview always loads with its own route-scoped CSP header
+  // (Next.js soft navigation inherits the previous page's stricter CSP, which blocks Tailwind CDN in srcDoc).
+  useEffect(() => {
+    try {
+      const navEntry = window.performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      if (!navEntry?.name) return;
+      const initialPath = new URL(navEntry.name).pathname;
+      if (initialPath !== '/demo-preview') {
+        window.location.replace(window.location.href);
+      }
+    } catch {
+      // Ignore navigation timing errors in restricted environments
+    }
+  }, []);
+
   useEffect(() => {
     if (cooldownLeft <= 0) return;
     const id = window.setInterval(() => {
