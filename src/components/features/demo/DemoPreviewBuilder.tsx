@@ -211,7 +211,7 @@ export default function DemoPreviewBuilder() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <DesignBriefForm
           businessName={businessName}
           setBusinessName={setBusinessName}

@@ -51,7 +51,7 @@ export default function PreviewStage(props: PreviewStageProps) {
   } = props;
 
   return (
-    <div className="lg:col-span-8 rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col">
+    <div className="lg:col-span-8 h-full rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col">
       <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#0D1426] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <div className="inline-flex p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
