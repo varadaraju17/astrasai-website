@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
-import type { DemoInput } from '@/types';
+import type { DemoInput, TokenUsage } from '@/types';
 import { getOptionalAuthUser } from '@/lib/auth/session';
 import { TIER_QUOTAS } from '@/data/quotas';
 import { proxyGenerateDemoToFastApi } from '@/lib/demo/fastApiProxy';
@@ -31,7 +31,12 @@ function withRequestId(res: NextResponse, requestId: string): NextResponse {
   return res;
 }
 
-async function recordUsageEvent(userId: string, provider: string, ok: boolean): Promise<void> {
+async function recordUsageEvent(
+  userId: string,
+  provider: string,
+  ok: boolean,
+  usage?: TokenUsage
+): Promise<void> {
   const db = getAdminDb();
   if (!db) return;
   try {
@@ -40,6 +45,13 @@ async function recordUsageEvent(userId: string, provider: string, ok: boolean): 
       tool: 'generate-demo',
       provider,
       ok,
+      ...(usage
+        ? {
+            promptTokens: usage.promptTokens,
+            completionTokens: usage.completionTokens,
+            totalTokens: usage.totalTokens,
+          }
+        : {}),
       createdAt: FieldValue.serverTimestamp(),
     });
   } catch {
@@ -204,6 +216,7 @@ export async function POST(req: Request) {
       primaryColor: normalizeHex(parsed.data.primaryColor, '#2563eb'),
       accentColor: normalizeHex(parsed.data.accentColor, '#06b6d4'),
       theme: parsed.data.theme,
+      referenceMode: parsed.data.referenceMode,
     };
 
     const ip = getClientIp(req);
@@ -267,7 +280,7 @@ export async function POST(req: Request) {
       requestId,
     });
     if (local.html) {
-      void recordUsageEvent(user.uid, local.provider, true);
+      void recordUsageEvent(user.uid, local.provider, true, local.usage);
       return withRequestId(
         NextResponse.json(
           {

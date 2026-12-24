@@ -19,6 +19,22 @@ export default function AdminLogsTab({ usageLogs, adminLogs }: AdminLogsTabProps
     });
   }, [usageLogs, filter]);
 
+  const tokenTotals = useMemo(() => {
+    let prompt = 0;
+    let completion = 0;
+    let total = 0;
+    let trackedCount = 0;
+    for (const l of filteredUsage) {
+      if (typeof l.totalTokens === 'number' && l.totalTokens > 0) {
+        prompt += l.promptTokens ?? 0;
+        completion += l.completionTokens ?? 0;
+        total += l.totalTokens;
+        trackedCount += 1;
+      }
+    }
+    return { prompt, completion, total, trackedCount };
+  }, [filteredUsage]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <div className="rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 space-y-4">
@@ -41,6 +57,18 @@ export default function AdminLogsTab({ usageLogs, adminLogs }: AdminLogsTabProps
             ))}
           </div>
         </div>
+        {tokenTotals.trackedCount > 0 && (
+          <div className="px-3.5 py-2 rounded-xl border border-white/[0.08] bg-[#05070E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <span className="text-[#94A3B8]">
+              Tracked ({tokenTotals.trackedCount} runs)
+            </span>
+            <span className="text-[#CBD5E1]">
+              <strong className="text-cyan-300">{tokenTotals.total.toLocaleString('en-IN')}</strong>{' '}
+              tokens ({tokenTotals.prompt.toLocaleString('en-IN')} in ·{' '}
+              {tokenTotals.completion.toLocaleString('en-IN')} out)
+            </span>
+          </div>
+        )}
         <div className="max-h-[420px] overflow-y-auto divide-y divide-white/[0.06] pr-1">
           {filteredUsage.length === 0 ? (
             <p className="text-xs text-[#94A3B8] py-8 text-center">No matching usage events.</p>
@@ -56,6 +84,13 @@ export default function AdminLogsTab({ usageLogs, adminLogs }: AdminLogsTabProps
                       {log.tool} <span className="font-mono font-normal text-[#94A3B8]">· {log.provider}</span>
                     </p>
                     <p className="text-[11px] text-[#94A3B8] truncate font-mono">{log.userId}</p>
+                    {typeof log.totalTokens === 'number' && log.totalTokens > 0 && (
+                      <p className="text-[10px] font-mono text-cyan-300/90 mt-0.5">
+                        {log.totalTokens.toLocaleString('en-IN')} tok (
+                        {(log.promptTokens ?? 0).toLocaleString('en-IN')} in ·{' '}
+                        {(log.completionTokens ?? 0).toLocaleString('en-IN')} out)
+                      </p>
+                    )}
                   </div>
                 </div>
                 <span className="text-[11px] text-[#94A3B8] shrink-0">

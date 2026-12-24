@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Lock, Sparkles } from 'lucide-react';
-import type { ThemeMode, ViewportMode } from '@/types';
+import type { ReferenceMode, ThemeMode, ViewportMode } from '@/types';
 import { useAuth } from '@/components/features/auth/AuthContext';
 import DesignBriefForm from '@/components/features/demo/DesignBriefForm';
 import PreviewStage from '@/components/features/demo/PreviewStage';
@@ -19,6 +19,7 @@ export default function DemoPreviewBuilder() {
   const [services, setServices] = useState('');
   const [contact, setContact] = useState('');
   const [referenceUrl, setReferenceUrl] = useState('');
+  const [referenceMode, setReferenceMode] = useState<ReferenceMode>('preserve');
   const [primaryColor, setPrimaryColor] = useState('#2563eb');
   const [accentColor, setAccentColor] = useState('#06b6d4');
   const [theme, setTheme] = useState<ThemeMode>('light');
@@ -112,6 +113,7 @@ export default function DemoPreviewBuilder() {
           services: services.trim(),
           contact: contact.trim(),
           referenceUrl: referenceUrl.trim(),
+          referenceMode,
           primaryColor,
           accentColor,
           theme,
@@ -257,6 +259,8 @@ export default function DemoPreviewBuilder() {
           setContact={setContact}
           referenceUrl={referenceUrl}
           setReferenceUrl={setReferenceUrl}
+          referenceMode={referenceMode}
+          setReferenceMode={setReferenceMode}
           primaryColor={primaryColor}
           setPrimaryColor={setPrimaryColor}
           accentColor={accentColor}

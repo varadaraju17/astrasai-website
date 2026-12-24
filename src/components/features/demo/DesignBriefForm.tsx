@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { AlertCircle, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
-import type { ThemeMode } from '@/types';
+import type { ReferenceMode, ThemeMode } from '@/types';
 import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
 import LogoUploader from '@/components/features/demo/LogoUploader';
 import { getContrastTextColor } from '@/components/features/demo/presets';
@@ -22,6 +22,8 @@ interface DesignBriefFormProps {
   setContact: (v: string) => void;
   referenceUrl: string;
   setReferenceUrl: (v: string) => void;
+  referenceMode: ReferenceMode;
+  setReferenceMode: (v: ReferenceMode) => void;
   primaryColor: string;
   setPrimaryColor: (v: string) => void;
   accentColor: string;
@@ -54,6 +56,8 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
     setContact,
     referenceUrl,
     setReferenceUrl,
+    referenceMode,
+    setReferenceMode,
     primaryColor,
     setPrimaryColor,
     accentColor,
@@ -185,6 +189,34 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
           <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">
             We&apos;ll read public headings, copy &amp; nav items to redesign it with your chosen style.
           </p>
+          {referenceUrl.trim() && (
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
+              <button
+                type="button"
+                aria-pressed={referenceMode === 'preserve'}
+                onClick={() => setReferenceMode('preserve')}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
+                  referenceMode === 'preserve'
+                    ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                Keep Original Copy
+              </button>
+              <button
+                type="button"
+                aria-pressed={referenceMode === 'rewrite'}
+                onClick={() => setReferenceMode('rewrite')}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
+                  referenceMode === 'rewrite'
+                    ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                Rewrite &amp; Modernize
+              </button>
+            </div>
+          )}
         </div>
 
         <ColorThemePicker

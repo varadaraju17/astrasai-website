@@ -152,10 +152,12 @@ describe('injectLogo', () => {
     expect(withLogo).toContain('alt="Acme &quot;Co&quot; logo"');
 
     const replaced = applyLogoToHtml(withLogo, validPng, 'Acme');
-    expect(replaced.match(/data-astras-logo="true"/g)?.length).toBe(1);
+    expect(replaced.match(/<img\b[^>]*data-astras-logo="true"/g)?.length).toBe(1);
+    expect(replaced.match(/<style\b[^>]*data-astras-logo-style="true"/g)?.length).toBe(1);
 
     const removed = applyLogoToHtml(replaced, '', 'Acme');
     expect(removed).not.toContain('data-astras-logo="true"');
+    expect(removed).not.toContain('data-astras-logo-style="true"');
   });
 
   it('rejects non-raster or unsafe logo URIs', () => {

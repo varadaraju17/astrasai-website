@@ -1,12 +1,18 @@
+import type { TokenUsage } from '@/types';
 import { SYSTEM_PROMPT, extractHtmlDocument } from '@/lib/demo/prompt';
 
 export const GEMINI_FREE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
+
+export interface ProviderResult {
+  html: string | null;
+  usage?: TokenUsage;
+}
 
 export async function callGemini(
   apiKey: string,
   model: string,
   userPrompt: string
-): Promise<string | null> {
+): Promise<ProviderResult> {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -25,9 +31,14 @@ export async function callGemini(
       }
     );
 
-    if (!res.ok) return null;
+    if (!res.ok) return { html: null };
     const data = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+      };
     } | null;
 
     const text =
@@ -35,13 +46,26 @@ export async function callGemini(
         ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
         .join('') ?? '';
 
-    return extractHtmlDocument(text);
+    const meta = data?.usageMetadata;
+    const usage: TokenUsage | undefined =
+      meta && typeof meta.totalTokenCount === 'number'
+        ? {
+            promptTokens: Number(meta.promptTokenCount || 0),
+            completionTokens: Number(meta.candidatesTokenCount || 0),
+            totalTokens: Number(meta.totalTokenCount || 0),
+          }
+        : undefined;
+
+    return { html: extractHtmlDocument(text), usage };
   } catch {
-    return null;
+    return { html: null };
   }
 }
 
-export async function callOpenRouter(apiKey: string, userPrompt: string): Promise<string | null> {
+export async function callOpenRouter(
+  apiKey: string,
+  userPrompt: string
+): Promise<ProviderResult> {
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -62,12 +86,28 @@ export async function callOpenRouter(apiKey: string, userPrompt: string): Promis
       signal: AbortSignal.timeout(25000),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) return { html: null };
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+      };
     } | null;
-    return extractHtmlDocument(data?.choices?.[0]?.message?.content ?? '');
+
+    const meta = data?.usage;
+    const usage: TokenUsage | undefined =
+      meta && typeof meta.total_tokens === 'number'
+        ? {
+            promptTokens: Number(meta.prompt_tokens || 0),
+            completionTokens: Number(meta.completion_tokens || 0),
+            totalTokens: Number(meta.total_tokens || 0),
+          }
+        : undefined;
+
+    return { html: extractHtmlDocument(data?.choices?.[0]?.message?.content ?? ''), usage };
   } catch {
-    return null;
+    return { html: null };
   }
 }

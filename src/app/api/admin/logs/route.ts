@@ -25,6 +25,9 @@ export async function GET(req: Request) {
           tool?: string;
           provider?: string;
           ok?: boolean;
+          promptTokens?: number;
+          completionTokens?: number;
+          totalTokens?: number;
           createdAt?: { toDate?: () => Date };
         };
         const dt = d.createdAt?.toDate ? d.createdAt.toDate() : new Date(0);
@@ -34,6 +37,11 @@ export async function GET(req: Request) {
           tool: d.tool || 'unknown',
           provider: d.provider || 'n/a',
           ok: Boolean(d.ok),
+          ...(typeof d.promptTokens === 'number' ? { promptTokens: d.promptTokens } : {}),
+          ...(typeof d.completionTokens === 'number'
+            ? { completionTokens: d.completionTokens }
+            : {}),
+          ...(typeof d.totalTokens === 'number' ? { totalTokens: d.totalTokens } : {}),
           createdAt: dt.toISOString(),
           sortMs: dt.getTime(),
         };

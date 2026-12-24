@@ -81,8 +81,11 @@ export function extractReferenceSummaryFromHtml(
     if (headings.length >= 12) break;
   }
 
+  const mainMatch = sanitizedHtml.match(/<main[\s\S]*?<\/main>/i);
   const bodyMatch = sanitizedHtml.match(/<body[\s\S]*?<\/body>/i);
-  const bodyExcerpt = stripTags(bodyMatch ? bodyMatch[0] : sanitizedHtml).slice(0, 1600);
+  const bodyExcerpt = stripTags(
+    mainMatch ? mainMatch[0] : bodyMatch ? bodyMatch[0] : sanitizedHtml
+  ).slice(0, 3500);
 
   return {
     url,

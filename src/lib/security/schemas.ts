@@ -37,6 +37,7 @@ export const generateDemoSchema = z.object({
   services: z.string().trim().max(300).optional().default(''),
   contact: z.string().trim().max(120).optional().default(''),
   referenceUrl: z.string().trim().max(300).optional().default(''),
+  referenceMode: z.enum(['preserve', 'rewrite']).optional().default('preserve'),
   primaryColor: z.string().trim().optional().default('#2563eb'),
   accentColor: z.string().trim().optional().default('#06b6d4'),
   theme: z.enum(['light', 'dark']).catch('light'),

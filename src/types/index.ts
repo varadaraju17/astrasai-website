@@ -1,9 +1,16 @@
 export type Currency = 'INR' | 'USD';
 export type ThemeMode = 'light' | 'dark';
 export type ViewportMode = 'desktop' | 'mobile';
+export type ReferenceMode = 'preserve' | 'rewrite';
 export type UserRole = 'user' | 'client' | 'admin';
 export type UserPlan = 'free' | 'pro';
 export type TierKey = 'guest' | 'free' | 'pro' | 'admin';
+
+export interface TokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
 
 export interface ReferenceSummary {
   url: string;
@@ -24,6 +31,7 @@ export interface DemoInput {
   primaryColor: string;
   accentColor: string;
   theme: ThemeMode;
+  referenceMode?: ReferenceMode;
 }
 
 export interface ChatMessage {
@@ -86,6 +94,9 @@ export interface UsageLogRow {
   provider: string;
   ok: boolean;
   createdAt: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
 }
 
 export interface AdminAuditLogRow {
