@@ -77,6 +77,10 @@ const nextConfig = {
         headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
       },
       {
+        source: '/dashboard',
+        headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
+      },
+      {
         source: '/services/:path*.(webp|png|jpg|jpeg|svg|avif)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
       },

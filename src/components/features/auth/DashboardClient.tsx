@@ -54,6 +54,23 @@ export default function DashboardClient() {
   } | null>(null);
   const [resetIn] = useState(getUtcResetCountdown);
 
+  // Ensure /dashboard loads with demoPreviewCsp so saved previews in PreviewModal
+  // can load Tailwind CDN and Google Fonts inside the sandboxed srcDoc iframe.
+  useEffect(() => {
+    try {
+      const navEntry = window.performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      if (!navEntry?.name) return;
+      const initialPath = new URL(navEntry.name).pathname;
+      if (initialPath !== '/dashboard' && initialPath !== '/demo-preview') {
+        window.location.replace(window.location.href);
+      }
+    } catch {
+      // Ignore navigation timing errors in restricted environments
+    }
+  }, []);
+
   useEffect(() => {
     if (!loading && !profile) {
       router.replace('/login?next=/dashboard');

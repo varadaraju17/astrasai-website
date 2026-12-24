@@ -53,7 +53,7 @@ export default function DemoPreviewBuilder() {
         | undefined;
       if (!navEntry?.name) return;
       const initialPath = new URL(navEntry.name).pathname;
-      if (initialPath !== '/demo-preview') {
+      if (initialPath !== '/demo-preview' && initialPath !== '/dashboard') {
         window.location.replace(window.location.href);
       }
     } catch {
