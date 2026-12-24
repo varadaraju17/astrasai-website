@@ -5,6 +5,7 @@ import { assertPublicHost, isPrivateIp, normalizeReferenceUrl } from '@/lib/demo
 import { extractReferenceSummaryFromHtml } from '@/lib/demo/referenceExtractor';
 import { buildUserPrompt, extractHtmlDocument } from '@/lib/demo/prompt';
 import { sanitizeGeneratedHtml } from '@/lib/demo/htmlSanitizer';
+import { applyLogoToHtml } from '@/lib/demo/injectLogo';
 import { INR_PER_USD, convertInrToUsd, formatCurrencyAmount } from '@/data/pricingData';
 import { TIER_QUOTAS, resolveTier } from '@/data/quotas';
 import { isConfiguredValue } from '@/lib/env';
@@ -137,6 +138,30 @@ describe('referenceExtractor', () => {
     expect(summary?.headings).toContain('Ship Great Software');
     expect(summary?.colorHints).toContain('#2563eb');
     expect(summary?.bodyExcerpt).not.toContain('alert');
+  });
+});
+
+describe('injectLogo', () => {
+  const sampleHtml = '<!DOCTYPE html><html><body><header><a href="#top">Acme</a></header></body></html>';
+  const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  it('injects, replaces idempotently, and removes validated raster logos', () => {
+    const withLogo = applyLogoToHtml(sampleHtml, validPng, 'Acme "Co"');
+    expect(withLogo).toContain('data-astras-logo="true"');
+    expect(withLogo).toContain(validPng);
+    expect(withLogo).toContain('alt="Acme &quot;Co&quot; logo"');
+
+    const replaced = applyLogoToHtml(withLogo, validPng, 'Acme');
+    expect(replaced.match(/data-astras-logo="true"/g)?.length).toBe(1);
+
+    const removed = applyLogoToHtml(replaced, '', 'Acme');
+    expect(removed).not.toContain('data-astras-logo="true"');
+  });
+
+  it('rejects non-raster or unsafe logo URIs', () => {
+    expect(applyLogoToHtml(sampleHtml, 'javascript:alert(1)', 'Acme')).not.toContain('data-astras-logo');
+    expect(applyLogoToHtml(sampleHtml, 'data:image/svg+xml;base64,PHN2Zz4=', 'Acme')).not.toContain('data-astras-logo');
+    expect(applyLogoToHtml(sampleHtml, 'https://evil.example/logo.png', 'Acme')).not.toContain('data-astras-logo');
   });
 });
 

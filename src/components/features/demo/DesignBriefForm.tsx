@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { AlertCircle, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ThemeMode } from '@/types';
 import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
+import LogoUploader from '@/components/features/demo/LogoUploader';
 import { getContrastTextColor } from '@/components/features/demo/presets';
 
 interface DesignBriefFormProps {
@@ -11,6 +12,8 @@ interface DesignBriefFormProps {
   setBusinessName: (v: string) => void;
   industry: string;
   setIndustry: (v: string) => void;
+  logoDataUrl: string;
+  setLogoDataUrl: (v: string) => void;
   description: string;
   setDescription: (v: string) => void;
   services: string;
@@ -41,6 +44,8 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
     setBusinessName,
     industry,
     setIndustry,
+    logoDataUrl,
+    setLogoDataUrl,
     description,
     setDescription,
     services,
@@ -96,6 +101,8 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
             className={INPUT_CLASS}
           />
         </div>
+
+        <LogoUploader logoDataUrl={logoDataUrl} onChange={setLogoDataUrl} />
 
         <div>
           <label htmlFor="demo-industry" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">

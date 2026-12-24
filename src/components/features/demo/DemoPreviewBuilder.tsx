@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Lock, Sparkles } from 'lucide-react';
 import type { ThemeMode, ViewportMode } from '@/types';
@@ -8,11 +8,13 @@ import { useAuth } from '@/components/features/auth/AuthContext';
 import DesignBriefForm from '@/components/features/demo/DesignBriefForm';
 import PreviewStage from '@/components/features/demo/PreviewStage';
 import { slugify } from '@/components/features/demo/presets';
+import { applyLogoToHtml } from '@/lib/demo/injectLogo';
 
 export default function DemoPreviewBuilder() {
   const { profile, quotas, loading: authLoading, refreshSession } = useAuth();
   const [businessName, setBusinessName] = useState('');
   const [industry, setIndustry] = useState('');
+  const [logoDataUrl, setLogoDataUrl] = useState('');
   const [description, setDescription] = useState('');
   const [services, setServices] = useState('');
   const [contact, setContact] = useState('');
@@ -22,9 +24,14 @@ export default function DemoPreviewBuilder() {
   const [theme, setTheme] = useState<ThemeMode>('light');
 
   const [viewport, setViewport] = useState<ViewportMode>('desktop');
-  const [previewHtml, setPreviewHtml] = useState('');
+  const [rawPreviewHtml, setRawPreviewHtml] = useState('');
   const [previewVersion, setPreviewVersion] = useState(0);
   const [previewName, setPreviewName] = useState('');
+
+  const previewHtml = useMemo(
+    () => applyLogoToHtml(rawPreviewHtml, logoDataUrl, previewName || businessName),
+    [rawPreviewHtml, logoDataUrl, previewName, businessName]
+  );
   const [referenceNotice, setReferenceNotice] = useState<{
     status: 'used' | 'unavailable';
     note: string;
@@ -131,7 +138,7 @@ export default function DemoPreviewBuilder() {
         return;
       }
 
-      setPreviewHtml(data.html);
+      setRawPreviewHtml(data.html);
       setPreviewVersion((v) => v + 1);
       setPreviewName(businessName.trim());
       if (data.referenceStatus && data.referenceNote) {
@@ -234,6 +241,14 @@ export default function DemoPreviewBuilder() {
           setBusinessName={setBusinessName}
           industry={industry}
           setIndustry={setIndustry}
+          logoDataUrl={logoDataUrl}
+          setLogoDataUrl={(next) => {
+            setLogoDataUrl(next);
+            if (rawPreviewHtml) {
+              setIsSaved(false);
+              setPreviewVersion((v) => v + 1);
+            }
+          }}
           description={description}
           setDescription={setDescription}
           services={services}
