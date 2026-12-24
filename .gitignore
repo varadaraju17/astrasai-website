@@ -16,6 +16,10 @@ next-env.d.ts
 # Local environment & secrets
 .env
 .env*.local
+*firebase-adminsdk*.json
+*serviceAccount*.json
+*.pem
+*.key
 
 # Debug & OS files
 npm-debug.log*
