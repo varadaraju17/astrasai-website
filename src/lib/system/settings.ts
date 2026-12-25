@@ -1,12 +1,39 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
 import { z } from 'zod';
-import type { SystemSettings } from '@/types';
+import type { AgentSkillId, SystemSettings } from '@/types';
 import { getAdminDb } from '@/lib/firebase/admin';
+
+const enabledSkillsPatchSchema = z
+  .object({
+    chat: z.boolean().optional(),
+    fetch_url: z.boolean().optional(),
+    website_builder: z.boolean().optional(),
+    seo_snapshot: z.boolean().optional(),
+    invoice_auditor: z.boolean().optional(),
+    doc_studio: z.boolean().optional(),
+    brand_snapshot: z.boolean().optional(),
+    claim_evidence: z.boolean().optional(),
+  })
+  .strict();
+
+export const DEFAULT_ENABLED_SKILLS: Record<AgentSkillId, boolean> = {
+  chat: true,
+  fetch_url: true,
+  website_builder: true,
+  // New skills default OFF — ship safely dark and enable per-skill in /admin
+  seo_snapshot: false,
+  invoice_auditor: false,
+  doc_studio: false,
+  brand_snapshot: false,
+  claim_evidence: false,
+};
 
 export const settingsPatchSchema = z.object({
   demoEnabled: z.boolean().optional(),
   askEnabled: z.boolean().optional(),
+  agentEnabled: z.boolean().optional(),
+  enabledSkills: enabledSkillsPatchSchema.optional(),
   maintenanceMessage: z.string().trim().max(240).optional(),
   demoDailyLimit: z.number().int().min(1).max(100_000).optional(),
   askDailyLimit: z.number().int().min(1).max(500_000).optional(),
@@ -27,12 +54,21 @@ export function getDefaultSystemSettings(): SystemSettings {
   return {
     demoEnabled: true,
     askEnabled: true,
+    agentEnabled: true,
+    enabledSkills: { ...DEFAULT_ENABLED_SKILLS },
     maintenanceMessage: '',
     demoDailyLimit: configuredCap(process.env.DEMO_GLOBAL_DAILY_LIMIT, 200, 100_000),
     askDailyLimit: configuredCap(process.env.ASK_GLOBAL_DAILY_LIMIT, 1500, 500_000),
     updatedAt: '',
     updatedBy: 'system',
   };
+}
+
+export function isSkillEnabled(settings: SystemSettings, skillId: AgentSkillId): boolean {
+  if (settings.agentEnabled === false) return false;
+  const overrides = settings.enabledSkills || {};
+  if (typeof overrides[skillId] === 'boolean') return overrides[skillId];
+  return DEFAULT_ENABLED_SKILLS[skillId];
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {
@@ -55,6 +91,10 @@ export async function getSystemSettings(): Promise<SystemSettings> {
     return {
       ...defaults,
       ...validated,
+      enabledSkills: {
+        ...DEFAULT_ENABLED_SKILLS,
+        ...(validated.enabledSkills || {}),
+      },
       updatedAt,
       updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : 'system',
     };

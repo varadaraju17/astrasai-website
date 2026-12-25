@@ -75,6 +75,36 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/agent`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/seo-snapshot`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/invoice-auditor`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/doc-studio`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/claim-evidence`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/faq`,
       lastModified: UPDATED_CORE,
       changeFrequency: 'monthly',

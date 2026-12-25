@@ -65,6 +65,7 @@ export const NAV_SERVICES: NavServiceItem[] = [
 ];
 
 export const NAV_LINKS: NavLinkItem[] = [
+  { name: 'AI Agent', href: '/agent' },
   { name: 'AI Tools', href: '/tools' },
   { name: 'Live Demo', href: '/demo-preview' },
   { name: 'About', href: '/about' },

@@ -61,9 +61,21 @@ export interface UserQuotaStatus {
   savedPreviewsLimit: number;
 }
 
+export type AgentSkillId =
+  | 'chat'
+  | 'fetch_url'
+  | 'website_builder'
+  | 'seo_snapshot'
+  | 'invoice_auditor'
+  | 'doc_studio'
+  | 'brand_snapshot'
+  | 'claim_evidence';
+
 export interface SystemSettings {
   demoEnabled: boolean;
   askEnabled: boolean;
+  agentEnabled?: boolean;
+  enabledSkills?: Partial<Record<AgentSkillId, boolean>>;
   maintenanceMessage: string;
   demoDailyLimit: number;
   askDailyLimit: number;

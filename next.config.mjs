@@ -92,6 +92,10 @@ const nextConfig = {
         headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
       },
       {
+        source: '/agent',
+        headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
+      },
+      {
         source: '/sw.js',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },

@@ -1,0 +1,247 @@
+import { FieldValue } from 'firebase-admin/firestore';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import type { BrandMentionSample } from '@/lib/agent/types';
+import { requireActiveUser } from '@/lib/auth/authorize';
+import { getAdminDb } from '@/lib/firebase/admin';
+import {
+  forbiddenOriginResponse,
+  isAllowedOrigin,
+  payloadTooLargeResponse,
+  rateLimitedResponse,
+  readJsonWithLimit,
+} from '@/lib/security/http';
+import { reserveProviderCall } from '@/lib/security/providerBudget';
+import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+
+export const runtime = 'nodejs';
+export const maxDuration = 35;
+
+const brandSnapshotSchema = z.object({
+  brandName: z.string().trim().min(2).max(80),
+  industry: z.string().trim().min(2).max(80),
+  region: z.string().trim().max(60).optional().default('India'),
+  consentFreeTierAi: z.literal(true),
+});
+
+async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
+  const budget = await reserveProviderCall('gemini');
+  if (!budget.ok) return null;
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 320, temperature: 0.4 },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    } | null;
+    const text =
+      data?.candidates?.[0]?.content?.parts
+        ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
+        .join('')
+        .trim() ?? '';
+    if (!text) return null;
+    return {
+      provider: 'Gemini',
+      modelNote: 'gemini-3.5-flash-lite (sampled reply)',
+      prompt,
+      mentioned: false,
+      sentiment: 'absent',
+      excerpt: text.slice(0, 500),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
+  const budget = await reserveProviderCall('groq');
+  if (!budget.ok) return null;
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b',
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 320,
+        temperature: 0.4,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    } | null;
+    const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
+    if (!text) return null;
+    return {
+      provider: 'Groq',
+      modelNote: 'openai/gpt-oss-20b (sampled reply)',
+      prompt,
+      mentioned: false,
+      sentiment: 'absent',
+      excerpt: text.slice(0, 500),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function queryOpenRouterSample(
+  prompt: string,
+  apiKey: string
+): Promise<BrandMentionSample | null> {
+  const budget = await reserveProviderCall('openrouter');
+  if (!budget.ok) return null;
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': 'https://astrasai.in',
+        'X-Title': 'Astras AI Brand Mention Snapshot',
+      },
+      body: JSON.stringify({
+        model: 'openrouter/free',
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 320,
+        temperature: 0.4,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as {
+      model?: string;
+      choices?: Array<{ message?: { content?: string } }>;
+    } | null;
+    const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
+    if (!text) return null;
+    return {
+      provider: 'OpenRouter Free',
+      modelNote: `${data?.model || 'openrouter/free'} (router varies underlying model)`,
+      prompt,
+      mentioned: false,
+      sentiment: 'absent',
+      excerpt: text.slice(0, 500),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(req: Request) {
+  if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
+
+  const auth = await requireActiveUser(req);
+  if (auth.response) return auth.response;
+  const { user } = auth;
+
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'brand_snapshot') && user.role !== 'admin') {
+      return NextResponse.json(
+        { error: 'AI Brand Mention Snapshot is currently paused by the administrator.' },
+        { status: 503 }
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const bodyResult = await readJsonWithLimit(req, 4 * 1024);
+  if (!bodyResult.ok) {
+    return bodyResult.reason === 'too_large'
+      ? payloadTooLargeResponse()
+      : NextResponse.json({ error: 'Invalid JSON request.' }, { status: 400 });
+  }
+
+  const parsed = brandSnapshotSchema.safeParse(bodyResult.data);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Brand name, industry, and explicit free-tier AI consent are required.' },
+      { status: 400 }
+    );
+  }
+
+  const dailyLimit = user.role === 'admin' ? 50 : user.plan === 'pro' ? 15 : 3;
+  const quota = await checkRateLimit(
+    `brand-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400
+  );
+  if (!quota.ok) {
+    return rateLimitedResponse('Daily AI Brand Mention Snapshot limit reached.', quota.retryAfter);
+  }
+
+  const { brandName, industry, region } = parsed.data;
+  const prompt = `List up to 5 well-known ${industry} companies or tools serving ${region}. Keep it concise (bullet points, one line each).`;
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const groqKey = process.env.GROQ_API_KEY?.trim() || '';
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim() || '';
+
+  const results = await Promise.all([
+    geminiKey ? queryGeminiSample(prompt, geminiKey) : Promise.resolve(null),
+    groqKey ? queryGroqSample(prompt, groqKey) : Promise.resolve(null),
+    openRouterKey ? queryOpenRouterSample(prompt, openRouterKey) : Promise.resolve(null),
+  ]);
+
+  const needle = brandName.toLowerCase();
+  const samples = results
+    .filter((item): item is BrandMentionSample => Boolean(item))
+    .map((sample) => {
+      const mentioned = sample.excerpt.toLowerCase().includes(needle);
+      return {
+        ...sample,
+        mentioned,
+        sentiment: mentioned ? ('neutral' as const) : ('absent' as const),
+      };
+    });
+
+  // Record minimal metadata only — never raw prompts or responses
+  const db = getAdminDb();
+  if (db) {
+    void db
+      .collection('usage_events')
+      .add({
+        userId: user.uid,
+        tool: 'brand_snapshot',
+        provider: samples.map((s) => s.provider).join(',') || 'none',
+        ok: samples.length > 0,
+        createdAt: FieldValue.serverTimestamp(),
+      })
+      .catch(() => {});
+  }
+
+  if (samples.length === 0) {
+    return NextResponse.json(
+      { error: 'Free-tier AI providers are currently busy or at daily capacity.' },
+      { status: 503 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      brandName,
+      mentionCount: samples.filter((s) => s.mentioned).length,
+      sampleCount: samples.length,
+      samples,
+      disclaimer:
+        'Snapshot of single sampled AI replies only — answers vary across runs and OpenRouter free routing changes underlying models automatically.',
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}

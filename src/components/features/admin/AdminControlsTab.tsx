@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Loader2, Power, Save, XCircle } from 'lucide-react';
-import type { SystemSettings } from '@/types';
+import type { AgentSkillId, SystemSettings } from '@/types';
+import { AGENT_SKILLS } from '@/lib/agent/registry';
 
 interface HealthStatus {
   firebase: boolean;
@@ -29,6 +30,17 @@ export default function AdminControlsTab({
 }: AdminControlsTabProps) {
   const [demoEnabled, setDemoEnabled] = useState(settings.demoEnabled);
   const [askEnabled, setAskEnabled] = useState(settings.askEnabled);
+  const [agentEnabled, setAgentEnabled] = useState(settings.agentEnabled !== false);
+  const [enabledSkills, setEnabledSkills] = useState<Record<AgentSkillId, boolean>>(() => {
+    const base = {} as Record<AgentSkillId, boolean>;
+    for (const s of AGENT_SKILLS) {
+      base[s.id] =
+        typeof settings.enabledSkills?.[s.id] === 'boolean'
+          ? Boolean(settings.enabledSkills[s.id])
+          : s.defaultEnabled;
+    }
+    return base;
+  });
   const [demoDailyLimit, setDemoDailyLimit] = useState(String(settings.demoDailyLimit));
   const [askDailyLimit, setAskDailyLimit] = useState(String(settings.askDailyLimit));
   const [maintenanceMessage, setMaintenanceMessage] = useState(settings.maintenanceMessage);
@@ -43,6 +55,8 @@ export default function AdminControlsTab({
       const saved = await onSaveSettings({
         demoEnabled,
         askEnabled,
+        agentEnabled,
+        enabledSkills,
         demoDailyLimit: Math.max(1, Number(demoDailyLimit) || 200),
         askDailyLimit: Math.max(1, Number(askDailyLimit) || 1500),
         maintenanceMessage: maintenanceMessage.trim(),
@@ -107,6 +121,12 @@ export default function AdminControlsTab({
               checked: askEnabled,
               toggle: () => setAskEnabled((v) => !v),
             },
+            {
+              label: 'Unified Agent Hub (/api/agent/run)',
+              desc: 'Master kill switch for the deterministic Agent Hub and skills.',
+              checked: agentEnabled,
+              toggle: () => setAgentEnabled((v) => !v),
+            },
           ].map((sw) => (
             <div
               key={sw.label}
@@ -132,6 +152,42 @@ export default function AdminControlsTab({
               </button>
             </div>
           ))}
+        </div>
+
+        <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
+            Per-Skill Controls (new skills default OFF)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {AGENT_SKILLS.map((skill) => {
+              const on = enabledSkills[skill.id];
+              return (
+                <button
+                  key={skill.id}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  onClick={() =>
+                    setEnabledSkills((prev) => ({ ...prev, [skill.id]: !prev[skill.id] }))
+                  }
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#05070E] text-left hover:border-white/[0.18] transition-colors"
+                >
+                  <span className="text-xs font-medium text-[#E2E8F0] truncate">
+                    {skill.name}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                      on
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                        : 'bg-white/[0.06] text-[#94A3B8] border border-white/[0.1]'
+                    }`}
+                  >
+                    {on ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -203,6 +203,108 @@ function fetchPinnedHtml(
   });
 }
 
+export async function fetchPublicHtml(
+  startUrl: URL,
+  upstreamSignal?: AbortSignal
+): Promise<{ html: string | null; finalUrl: string; note?: string }> {
+  const signal = AbortSignal.any([
+    ...(upstreamSignal ? [upstreamSignal] : []),
+    AbortSignal.timeout(8_000),
+  ]);
+  if (
+    (startUrl.protocol !== 'https:' && startUrl.protocol !== 'http:') ||
+    startUrl.username ||
+    startUrl.password
+  ) {
+    return {
+      html: null,
+      finalUrl: startUrl.toString(),
+      note: 'URL must point to a public HTTP/HTTPS website.',
+    };
+  }
+
+  let currentUrl = startUrl;
+  for (let hop = 0; hop <= MAX_REF_REDIRECTS; hop++) {
+    if (!ALLOWED_PORTS.has(currentUrl.port)) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        note: 'URL must use standard HTTP/HTTPS ports (80 or 443).',
+      };
+    }
+
+    const resolved = await withinDeadline(resolvePublicHost(currentUrl.hostname), signal).catch(
+      () => ({ ok: false as const })
+    );
+    if (!resolved.ok) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        note: 'URL must point to a public website (private or local addresses are blocked).',
+      };
+    }
+
+    let res: PinnedResponse;
+    try {
+      res = await fetchPinnedHtml(currentUrl, resolved.address, resolved.family, signal);
+    } catch {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        note: 'Could not reach the website (timed out or blocked).',
+      };
+    }
+
+    if (res.status >= 300 && res.status < 400) {
+      if (!res.location || hop === MAX_REF_REDIRECTS) {
+        return { html: null, finalUrl: currentUrl.toString(), note: 'Too many redirects.' };
+      }
+      try {
+        const nextUrl = new URL(res.location, currentUrl);
+        if (
+          (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') ||
+          nextUrl.username ||
+          nextUrl.password ||
+          !ALLOWED_PORTS.has(nextUrl.port)
+        ) {
+          return {
+            html: null,
+            finalUrl: currentUrl.toString(),
+            note: 'Redirected to an unsupported URL.',
+          };
+        }
+        currentUrl = nextUrl;
+        continue;
+      } catch {
+        return { html: null, finalUrl: currentUrl.toString(), note: 'Invalid redirect URL.' };
+      }
+    }
+
+    if (res.status >= 400 || res.status === 0) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        note: `Website returned HTTP ${res.status}.`,
+      };
+    }
+
+    if (
+      !res.contentType.includes('text/html') &&
+      !res.contentType.includes('application/xhtml+xml')
+    ) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        note: 'URL did not return an HTML webpage.',
+      };
+    }
+
+    return { html: res.body, finalUrl: currentUrl.toString() };
+  }
+
+  return { html: null, finalUrl: currentUrl.toString(), note: 'Could not read website.' };
+}
+
 export async function fetchReferenceSummary(
   startUrl: URL,
   upstreamSignal?: AbortSignal
