@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { ChatMessage } from '@/types';
+import { trimHistory } from '@/lib/ai/chatHistory';
 
 export const WELCOME_MESSAGE: ChatMessage = {
   role: 'assistant',
@@ -34,19 +35,25 @@ export function useAstraChat() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    let hasAssistantSlot = false;
     try {
       const response = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: historyToSend, stream: true }),
+        body: JSON.stringify({
+          messages: trimHistory(historyToSend.filter((message) => message !== WELCOME_MESSAGE)),
+          stream: true,
+        }),
         signal: controller.signal,
       });
 
+      if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const contentType = response.headers.get('content-type') || '';
 
       if (contentType.includes('application/json')) {
         const data = (await response.json()) as { error?: string; response?: string };
+        if (controller.signal.aborted) return;
         if (data.error) throw new Error(data.error);
         setMessages((prev) => [
           ...prev,
@@ -56,11 +63,13 @@ export function useAstraChat() {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let accumulated = '';
+        hasAssistantSlot = true;
         setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          if (controller.signal.aborted) return;
           accumulated += decoder.decode(value, { stream: true });
           const snapshot = accumulated;
           setMessages((prev) => {
@@ -70,6 +79,7 @@ export function useAstraChat() {
           });
         }
 
+        if (controller.signal.aborted) return;
         if (!accumulated.trim()) {
           setMessages((prev) => {
             const updated = [...prev];
@@ -81,18 +91,28 @@ export function useAstraChat() {
           });
         }
       }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.',
-        },
-      ]);
+    } catch {
+      if (controller.signal.aborted) return;
+      setMessages((prev) => {
+        const content =
+          'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.';
+        const last = prev.at(-1);
+        if (!hasAssistantSlot) return [...prev, { role: 'assistant', content }];
+        return [
+          ...prev.slice(0, -1),
+          {
+            role: 'assistant',
+            content: last?.content
+              ? `${last.content}\n\nThe response was interrupted. Please try again.`
+              : content,
+          },
+        ];
+      });
     } finally {
-      setIsLoading(false);
-      abortControllerRef.current = null;
+      if (abortControllerRef.current === controller) {
+        setIsLoading(false);
+        abortControllerRef.current = null;
+      }
     }
   };
 

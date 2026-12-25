@@ -29,7 +29,10 @@ const sessionSchema = z.object({
 export async function GET(req: Request) {
   const user = await getOptionalAuthUser(req);
   if (!user) {
-    return NextResponse.json({ user: null, quotas: null }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(
+      { user: null, quotas: null },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
   const day = getUtcDayBucket();
@@ -43,7 +46,11 @@ export async function GET(req: Request) {
   const db = getAdminDb();
   if (db) {
     try {
-      const snap = await db.collection('saved_previews').where('userId', '==', user.uid).count().get();
+      const snap = await db
+        .collection('saved_previews')
+        .where('userId', '==', user.uid)
+        .count()
+        .get();
       savedPreviewsCount = snap.data().count;
     } catch {
       savedPreviewsCount = 0;
@@ -116,18 +123,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const sessionCookie = await adminAuth.createSessionCookie(parsed.data.idToken, {
-      expiresIn: SESSION_MAX_AGE_MS,
-    });
     const profile = await ensureUserProfile(decoded, parsed.data.profile);
 
-    if (profile.disabled) {
+    if (profile.disabled && !profile.deletionPending) {
       return NextResponse.json(
         { error: 'This account has been suspended. Please contact services@astrasai.in.' },
         { status: 403 }
       );
     }
 
+    const sessionCookie = await adminAuth.createSessionCookie(parsed.data.idToken, {
+      expiresIn: SESSION_MAX_AGE_MS,
+    });
     const res = NextResponse.json({ user: profile }, { headers: { 'Cache-Control': 'no-store' } });
     res.cookies.set({
       name: SESSION_COOKIE_NAME,

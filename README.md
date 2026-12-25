@@ -64,8 +64,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 - Health: `http://127.0.0.1:8000/health`
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- Set `FASTAPI_URL` (and optional `FASTAPI_SHARED_SECRET`) in `.env.local` to delegate `/api/generate-demo` to FastAPI; when unset, Next.js runs standalone.
+- Swagger UI: `http://127.0.0.1:8000/docs` in explicit development mode.
+- Set `FASTAPI_URL` and matching `FASTAPI_SHARED_SECRET` values to delegate `/api/generate-demo` to FastAPI. Next.js can generate directly when the backend URL is unset.
 
 ## Verification & Testing
 
@@ -86,3 +86,4 @@ backend/.venv/bin/pytest backend/tests
 - **Vercel Preview (`staging`)**: Every push to `staging` builds with `X-Robots-Tag: noindex, nofollow` and runs `ci.yml`.
 - **Production (`main`)**: Protected by branch ruleset (PR required, force-push & deletion blocked). Merging `staging` → `main` triggers Vercel Production (`astrasai.in`), `deploy-firestore.yml` (when rules change), and `deploy-backend.yml` (when `backend/**` changes).
 - **Required GitHub Actions Secrets**: `GCP_SA_KEY`, `GCP_PROJECT_ID`, and `CLOUD_RUN_REGION`.
+- **Stabilization runbook**: See [operations](docs/OPERATIONS.md) for isolated validation, account and quota behavior, and rollback.

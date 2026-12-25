@@ -15,10 +15,7 @@ const PILLAR_ACCENTS = [
 
 export default function HomePillarsSection() {
   return (
-    <section
-      id="about"
-      className="relative z-10 max-w-7xl mx-auto px-5 md:px-8 py-20"
-    >
+    <section id="about" className="relative z-10 max-w-7xl mx-auto px-5 md:px-8 py-20">
       <div className="aurora-divider mb-20" />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
         <div className="max-w-2xl">
@@ -26,8 +23,7 @@ export default function HomePillarsSection() {
             01 · Who We Are
           </p>
           <h2 className="font-bold text-3xl sm:text-5xl tracking-[-0.035em] text-[#F8FAFC] leading-[1.08]">
-            Architects of the{' '}
-            <span className="aurora-text">Digital Future</span>
+            Architects of the <span className="aurora-text">Digital Future</span>
           </h2>
         </div>
         <p className="text-[#94A3B8] text-sm sm:text-base max-w-md leading-relaxed">
@@ -63,7 +59,9 @@ export default function HomePillarsSection() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#05070E] via-[#05070E]/82 to-[#05070E]/15" />
                 <div className="relative z-10 p-7 flex items-center justify-between">
-                  <span className={`px-3 py-1 rounded-full backdrop-blur-md border text-[11px] font-medium ${accent.badge}`}>
+                  <span
+                    className={`px-3 py-1 rounded-full backdrop-blur-md border text-[11px] font-medium ${accent.badge}`}
+                  >
                     {pillar.benefit}
                   </span>
                   <span className="text-xs font-mono text-[#CBD5E1]">{pillar.index}</span>

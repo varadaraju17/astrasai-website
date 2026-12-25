@@ -25,16 +25,27 @@ const description =
   "Astras AI — Bangalore's #1 AI agency. We build AI websites, mobile apps & autonomous AI agents for startups & enterprises. Get results in weeks, not months.";
 
 const keywords = [
-  'Astras AI', 'Brahmastra AI', 'Sudarshana Chakra',
-  'website development company Bangalore', 'AI website builder India',
-  'custom website development Bangalore', 'Next.js development company India',
-  'mobile app development company Bangalore', 'AI mobile app development India',
-  'Flutter app development Bangalore', 'React Native development company',
-  'AI agent development company India', 'AI automation agency Bangalore',
-  'WhatsApp AI chatbot Bangalore', 'custom AI agent development',
-  'digital marketing agency Bangalore', 'AI digital marketing India',
-  'SEO services Bangalore', 'startup MVP development Bangalore',
-  'artificial intelligence company Bangalore', 'AI software development India',
+  'Astras AI',
+  'Brahmastra AI',
+  'Sudarshana Chakra',
+  'website development company Bangalore',
+  'AI website builder India',
+  'custom website development Bangalore',
+  'Next.js development company India',
+  'mobile app development company Bangalore',
+  'AI mobile app development India',
+  'Flutter app development Bangalore',
+  'React Native development company',
+  'AI agent development company India',
+  'AI automation agency Bangalore',
+  'WhatsApp AI chatbot Bangalore',
+  'custom AI agent development',
+  'digital marketing agency Bangalore',
+  'AI digital marketing India',
+  'SEO services Bangalore',
+  'startup MVP development Bangalore',
+  'artificial intelligence company Bangalore',
+  'AI software development India',
 ];
 
 export const metadata: Metadata = {
@@ -104,11 +115,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   const rawGtmId = process.env.NEXT_PUBLIC_GTM_ID?.trim() || '';
   const rawGa4Id = process.env.NEXT_PUBLIC_GA4_ID?.trim() || '';
   const GTM_ID = /^GTM-[A-Z0-9]+$/.test(rawGtmId) ? rawGtmId : '';

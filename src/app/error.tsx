@@ -22,9 +22,7 @@ export default function GlobalError({
         <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA]">
           Something went wrong
         </p>
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em]">
-          Unexpected error
-        </h1>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em]">Unexpected error</h1>
         <p className="text-sm text-[#94A3B8] leading-relaxed">
           We hit a snag loading this page. Try again or head back to the homepage.
         </p>

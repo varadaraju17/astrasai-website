@@ -57,7 +57,9 @@ export default function PricingGrid({ currency }: PricingGridProps) {
                     <p className="text-[#94A3B8] text-xs sm:text-sm leading-relaxed mb-5">
                       {plan.description}
                     </p>
-                    <div className={`text-3xl sm:text-4xl font-bold font-mono tracking-tight ${plan.highlight ? 'aurora-text' : 'text-[#F8FAFC]'}`}>
+                    <div
+                      className={`text-3xl sm:text-4xl font-bold font-mono tracking-tight ${plan.highlight ? 'aurora-text' : 'text-[#F8FAFC]'}`}
+                    >
                       {formatCurrencyAmount(plan.priceInr, currency)}
                       {plan.suffix || ''}
                     </div>

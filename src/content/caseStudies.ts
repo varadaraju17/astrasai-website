@@ -127,8 +127,18 @@ export const caseStudies: CaseStudyItem[] = [
     solution:
       'Astras AI built a cross-platform Flutter app with real-time patient vitals monitoring, AI-powered anomaly detection alerts, doctor dashboard, and secure patient data storage compliant with healthcare standards — all in 10 weeks.',
     results: [
-      { metric: 'Launch Timeline', before: 'Estimated 6 months', after: '10 weeks', change: '-60%' },
-      { metric: 'Development Cost', before: '₹8,00,000 estimate', after: '₹2,80,000', change: '-65%' },
+      {
+        metric: 'Launch Timeline',
+        before: 'Estimated 6 months',
+        after: '10 weeks',
+        change: '-60%',
+      },
+      {
+        metric: 'Development Cost',
+        before: '₹8,00,000 estimate',
+        after: '₹2,80,000',
+        change: '-65%',
+      },
       { metric: 'Beta Users Onboarded', before: '0', after: '150 hospitals', change: '+150' },
       { metric: 'Seed Round', before: 'Pre-funding', after: '₹1.2Cr raised', change: 'Funded' },
     ],

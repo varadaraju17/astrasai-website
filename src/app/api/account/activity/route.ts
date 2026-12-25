@@ -1,18 +1,23 @@
 import { NextResponse } from 'next/server';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  const authorization = await requireActiveUser(req);
+  if (authorization.response) return authorization.response;
+  const { user } = authorization;
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ events: [] });
 
   try {
-    const snap = await db.collection('usage_events').where('userId', '==', user.uid).limit(40).get();
+    const snap = await db
+      .collection('usage_events')
+      .where('userId', '==', user.uid)
+      .limit(40)
+      .get();
     const events = snap.docs
       .map((doc) => {
         const d = doc.data() as {
@@ -37,6 +42,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ events }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ events: [] });
+    return NextResponse.json({ error: 'Could not load account activity.' }, { status: 503 });
   }
 }

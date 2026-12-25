@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { deleteAccount } from '@/lib/account/deletion';
 import { SESSION_COOKIE_NAME, getOptionalAuthUser } from '@/lib/auth/session';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin } from '@/lib/security/http';
@@ -16,17 +17,14 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: 'Account deletion unavailable.' }, { status: 503 });
   }
 
-  // Delete all user-owned saved previews in a bounded batch loop
-  while (true) {
-    const snap = await db.collection('saved_previews').where('userId', '==', user.uid).limit(100).get();
-    if (snap.empty) break;
-    const batch = db.batch();
-    snap.docs.forEach((doc) => batch.delete(doc.ref));
-    await batch.commit();
+  try {
+    await deleteAccount(db, adminAuth, user.uid);
+  } catch {
+    return NextResponse.json(
+      { error: 'Could not finish deleting your account. Please try again.' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
-
-  await db.collection('users').doc(user.uid).delete();
-  await adminAuth.deleteUser(user.uid);
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set({

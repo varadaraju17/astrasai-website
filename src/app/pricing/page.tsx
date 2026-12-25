@@ -14,9 +14,15 @@ export const metadata: Metadata = {
   description:
     'Transparent INR & USD pricing for AI website development, mobile apps, AI agents, and digital marketing. Starting from ₹15,000 (~$162 USD) with an interactive project cost estimator.',
   keywords: [
-    'AI website cost India', 'AI agency pricing Bangalore', 'AI app development cost USD',
-    'how much AI website costs', 'AI agent development price', 'digital marketing pricing India',
-    'mobile app development cost Bangalore', 'startup MVP price India', 'AI agency cost calculator',
+    'AI website cost India',
+    'AI agency pricing Bangalore',
+    'AI app development cost USD',
+    'how much AI website costs',
+    'AI agent development price',
+    'digital marketing pricing India',
+    'mobile app development cost Bangalore',
+    'startup MVP price India',
+    'AI agency cost calculator',
   ],
   alternates: { canonical: `${domain}/pricing` },
   openGraph: {
@@ -25,7 +31,14 @@ export const metadata: Metadata = {
       'Transparent INR & USD pricing for AI websites, apps, agents, and marketing with an instant cost estimator.',
     url: `${domain}/pricing`,
     locale: 'en_IN',
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Pricing — INR & USD Plans' }],
+    images: [
+      {
+        url: `${domain}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: 'Astras AI Pricing — INR & USD Plans',
+      },
+    ],
   },
 };
 
@@ -71,10 +84,7 @@ export default function PricingPage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.04em] leading-[1.06] text-[#F8FAFC]">
-            Clear{' '}
-            <span className="aurora-text">
-              Pricing Plans
-            </span>
+            Clear <span className="aurora-text">Pricing Plans</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
@@ -92,8 +102,8 @@ export default function PricingPage() {
               Have Pricing Questions?
             </h2>
             <p className="text-[#94A3B8] mb-8 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
-              Every custom build starts with a free 30-minute consultation and a transparent milestone
-              roadmap.
+              Every custom build starts with a free 30-minute consultation and a transparent
+              milestone roadmap.
             </p>
             <div className="flex flex-wrap gap-3.5 justify-center">
               <Link

@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { serializeJsonLd } from '@/lib/security/safeJsonLd';
 import Link from 'next/link';
 import Image from 'next/image';
+import { notFound } from 'next/navigation';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import { ArrowRight, Sparkles, CheckCircle2, Zap } from 'lucide-react';
@@ -36,20 +37,10 @@ export async function generateMetadata({
   };
 }
 
-export default async function ServicePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const config = serviceConfigs.find((s) => s.slug === slug);
-  if (!config) {
-    return (
-      <div className="min-h-screen text-[#F5F7FB] flex items-center justify-center">
-        <p>Service not found. <Link href="/services" className="text-[#60A5FA] underline">View all services →</Link></p>
-      </div>
-    );
-  }
+  if (!config) notFound();
 
   const heroImage = serviceImages[config.slug] || '/holographic_neural_hub.webp';
 
@@ -81,7 +72,8 @@ export default async function ServicePage({
         aria-hidden="true"
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[560px] opacity-[0.18]"
         style={{
-          background: 'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          background:
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
           filter: 'blur(80px)',
         }}
       />
@@ -109,8 +101,8 @@ export default async function ServicePage({
 
             <p className="speakable text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-2xl">
               {config.description.split('.')[0]}. Starting from{' '}
-              <span className="text-[#F5F7FB] font-semibold">{config.startingPrice}</span>. Completed
-              within {config.timeline}.
+              <span className="text-[#F5F7FB] font-semibold">{config.startingPrice}</span>.
+              Completed within {config.timeline}.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -146,11 +138,15 @@ export default async function ServicePage({
               <div className="p-5 grid grid-cols-2 gap-3 text-center border-t border-white/[0.07]">
                 <div>
                   <div className="text-base font-bold text-[#F5F7FB]">{config.startingPrice}</div>
-                  <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Starting From</div>
+                  <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    Starting From
+                  </div>
                 </div>
                 <div className="border-l border-white/[0.08]">
                   <div className="text-base font-bold text-[#60A5FA]">{config.timeline}</div>
-                  <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Timeline</div>
+                  <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    Timeline
+                  </div>
                 </div>
               </div>
             </div>
@@ -240,10 +236,18 @@ export default async function ServicePage({
             Book Free Consultation <ArrowRight className="w-4 h-4" />
           </Link>
           <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Free consultation</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Custom quote in 24hrs</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> No hidden fees</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> 30-day support</span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Free consultation
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Custom quote in 24hrs
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> No hidden fees
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> 30-day support
+            </span>
           </div>
         </div>
       </section>

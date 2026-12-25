@@ -6,7 +6,10 @@ import { CheckCircle2, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 const PERKS = [
   { title: '3 AI Website Previews / day', desc: 'Desktop & mobile live sandbox + HTML export' },
   { title: '3 Saved Cloud Projects', desc: 'Filter, preview, download, and manage anytime' },
-  { title: '30 Astra AI Messages / day', desc: 'Higher limits than guest chat with full tech scope' },
+  {
+    title: '30 Astra AI Messages / day',
+    desc: 'Higher limits than guest chat with full tech scope',
+  },
 ];
 
 export default function AuthShowcasePanel() {

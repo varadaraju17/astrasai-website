@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Zap,
   Shield,
@@ -13,9 +13,9 @@ import {
   Sparkles,
   CheckCircle2,
   ArrowRight,
-} from "lucide-react";
-import { FEATURES } from "@/data/siteData";
-import Breadcrumb from "@/components/ui/Breadcrumb";
+} from 'lucide-react';
+import { FEATURES } from '@/data/siteData';
+import Breadcrumb from '@/components/ui/Breadcrumb';
 
 const FEATURE_ICONS = [Brain, Shield, Zap, Globe, Layers, Sparkles];
 
@@ -29,15 +29,15 @@ export default function Features() {
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)",
-          filter: "blur(80px)",
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          filter: 'blur(80px)',
         }}
       />
 
       <div className="container-width relative z-10">
         <div className="max-w-3xl mx-auto text-center mb-16 space-y-6">
           <div className="flex justify-center">
-            <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Features" }]} />
+            <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Features' }]} />
           </div>
 
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
@@ -46,10 +46,7 @@ export default function Features() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-            Engineered for{" "}
-            <span className="aurora-text">
-              Excellence
-            </span>
+            Engineered for <span className="aurora-text">Excellence</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
@@ -69,14 +66,15 @@ export default function Features() {
                   key={f.id}
                   type="button"
                   onClick={() => setActiveFeature(idx)}
-                  className={`p-6 text-left border-b border-r border-white/[0.06] transition-all relative ${isActive ? "bg-[#121A30]" : "hover:bg-white/[0.025]"
-                    }`}
+                  className={`p-6 text-left border-b border-r border-white/[0.06] transition-all relative ${
+                    isActive ? 'bg-[#121A30]' : 'hover:bg-white/[0.025]'
+                  }`}
                 >
                   {isActive && (
                     <span className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b from-cyan-400 via-indigo-400 to-pink-400" />
                   )}
                   <div className="flex items-center justify-between mb-3">
-                    <Icon className={`w-5 h-5 ${isActive ? "text-[#60A5FA]" : "text-[#94A3B8]"}`} />
+                    <Icon className={`w-5 h-5 ${isActive ? 'text-[#60A5FA]' : 'text-[#94A3B8]'}`} />
                     <span className="text-[11px] font-mono text-[#94A3B8]">{f.num}</span>
                   </div>
                   <h2 className="font-semibold text-[#F5F7FB] text-base mb-1">{f.title}</h2>

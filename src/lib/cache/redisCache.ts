@@ -46,23 +46,30 @@ export function buildCacheKey(namespace: string, identifier: string): string {
   return `${CACHE_PREFIX}${namespace}:${identifier}`;
 }
 
-export async function cacheGet<T>(key: string): Promise<T | null> {
+export async function cacheGet<T>(key: string, signal?: AbortSignal): Promise<T | null> {
+  signal?.throwIfAborted();
   const redis = getRedisConfig();
   if (redis) {
     try {
       const res = await fetch(`${redis.url}/get/${encodeURIComponent(key)}`, {
         headers: { Authorization: `Bearer ${redis.token}` },
-        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+        signal: AbortSignal.any([
+          ...(signal ? [signal] : []),
+          AbortSignal.timeout(REDIS_TIMEOUT_MS),
+        ]),
       });
       if (res.ok) {
-        const payload = (await res.json()) as { result?: string | null };
-        if (typeof payload.result === 'string' && payload.result.length > 0) {
-          return JSON.parse(payload.result) as T;
+        const payload = (await res.json()) as { result?: string | null; error?: unknown } | null;
+        if (payload && !payload.error) {
+          if (typeof payload.result === 'string') return JSON.parse(payload.result) as T;
+          if (payload.result === null) return null;
         }
-        return null;
+        reportCacheDegradation('invalid GET result');
+      } else {
+        reportCacheDegradation(`GET HTTP ${res.status}`);
       }
-      reportCacheDegradation(`GET HTTP ${res.status}`);
     } catch (err) {
+      signal?.throwIfAborted();
       reportCacheDegradation(err instanceof Error ? err.name : 'get_error');
     }
   }
@@ -102,8 +109,20 @@ export async function cacheSet<T>(key: string, value: T, ttlSeconds: number): Pr
         body: JSON.stringify([['SET', key, json, 'EX', Math.ceil(ttlSeconds)]]),
         signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
       });
-      if (res.ok) return;
-      reportCacheDegradation(`SET HTTP ${res.status}`);
+      if (res.ok) {
+        const data = (await res.json()) as Array<{ result?: string; error?: unknown }> | null;
+        if (
+          Array.isArray(data) &&
+          data.length === 1 &&
+          !data[0]?.error &&
+          data[0]?.result === 'OK'
+        ) {
+          return;
+        }
+        reportCacheDegradation('invalid SET pipeline result');
+      } else {
+        reportCacheDegradation(`SET HTTP ${res.status}`);
+      }
     } catch (err) {
       reportCacheDegradation(err instanceof Error ? err.name : 'set_error');
     }

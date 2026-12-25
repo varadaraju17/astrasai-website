@@ -62,7 +62,10 @@ function parseHexMappedIpv4(ipv6: string): string | null {
 }
 
 export function isPrivateIp(ip: string): boolean {
-  const normalized = ip.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const normalized = ip
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   const kind = net.isIP(normalized);
   if (kind === 4) return isPrivateIpv4(normalized);
   if (kind === 6) {
@@ -100,7 +103,10 @@ function isBlockedHostname(host: string): boolean {
 export async function resolvePublicHost(
   hostname: string
 ): Promise<{ ok: true; address: string; family: 4 | 6 } | { ok: false }> {
-  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const host = hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   if (isBlockedHostname(host)) return { ok: false };
 
   const ipKind = net.isIP(host);

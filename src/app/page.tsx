@@ -11,9 +11,14 @@ export const metadata: Metadata = {
   description:
     'Astras AI is the leading AI agency in Bangalore. We build intelligent websites, custom mobile apps, and autonomous AI agents to automate business workflows and grow revenue.',
   keywords: [
-    'Astras AI', 'AstrasAI', 'Astras AI Bangalore', 'Astras AI India',
-    'AI agency Bangalore', 'best AI development company India',
-    'AI website builder Bangalore', 'custom AI agents India',
+    'Astras AI',
+    'AstrasAI',
+    'Astras AI Bangalore',
+    'Astras AI India',
+    'AI agency Bangalore',
+    'best AI development company India',
+    'AI website builder Bangalore',
+    'custom AI agents India',
   ],
   alternates: {
     canonical: domain,
@@ -30,7 +35,14 @@ export const metadata: Metadata = {
     siteName: 'Astras AI',
     locale: 'en_IN',
     type: 'website',
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI — AI Websites, Apps & AI Agents' }],
+    images: [
+      {
+        url: `${domain}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: 'Astras AI — AI Websites, Apps & AI Agents',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',

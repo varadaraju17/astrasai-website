@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import quote
@@ -13,6 +14,16 @@ from app.core.config import get_env
 CACHE_PREFIX = "astras:cache:v1:"
 MAX_MEMORY_ENTRIES = 200
 _memory_store: Dict[str, Tuple[str, float]] = {}
+_logger = logging.getLogger(__name__)
+_last_redis_warning = float("-inf")
+
+
+def _warn_redis_fallback() -> None:
+    global _last_redis_warning
+    now = time.monotonic()
+    if now - _last_redis_warning >= 60:
+        _last_redis_warning = now
+        _logger.warning("FastAPI cache is using in-memory fallback because Redis failed.")
 
 
 def _get_redis_config() -> Optional[Tuple[str, str]]:
@@ -54,12 +65,19 @@ async def cache_get_json(key: str) -> Optional[Any]:
                 )
                 if res.status_code == 200:
                     payload = res.json()
-                    raw = payload.get("result")
-                    if isinstance(raw, str) and raw:
-                        return json.loads(raw)
-                    return None
+                    if (
+                        isinstance(payload, dict)
+                        and not payload.get("error")
+                        and "result" in payload
+                    ):
+                        raw = payload["result"]
+                        if isinstance(raw, str):
+                            return json.loads(raw)
+                        if raw is None:
+                            return None
         except (httpx.HTTPError, ValueError, TypeError):
             pass
+        _warn_redis_fallback()
 
     entry = _memory_store.get(key)
     if not entry:
@@ -97,9 +115,18 @@ async def cache_set_json(key: str, value: Any, ttl_seconds: int) -> None:
                     json=[["SET", key, serialized, "EX", int(ttl_seconds)]],
                 )
                 if res.status_code == 200:
-                    return
+                    data = res.json()
+                    if (
+                        isinstance(data, list)
+                        and len(data) == 1
+                        and isinstance(data[0], dict)
+                        and not data[0].get("error")
+                        and data[0].get("result") == "OK"
+                    ):
+                        return
         except (httpx.HTTPError, ValueError, TypeError):
             pass
+        _warn_redis_fallback()
 
     now = time.monotonic()
     _prune_memory(now)
@@ -108,4 +135,6 @@ async def cache_set_json(key: str, value: Any, ttl_seconds: int) -> None:
 
 def reset_memory_cache() -> None:
     """Helper used by automated tests."""
+    global _last_redis_warning
     _memory_store.clear()
+    _last_redis_warning = float("-inf")

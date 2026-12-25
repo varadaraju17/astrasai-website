@@ -26,6 +26,7 @@ class GenerateDemoRequest(BaseModel):
     services: str = Field(default="", max_length=300)
     contact: str = Field(default="", max_length=120)
     referenceUrl: str = Field(default="", max_length=300)
+    referenceMode: Literal["preserve", "rewrite"] = "preserve"
     primaryColor: str = Field(default="#2563eb", max_length=20)
     accentColor: str = Field(default="#06b6d4", max_length=20)
     theme: Literal["light", "dark"] = "light"

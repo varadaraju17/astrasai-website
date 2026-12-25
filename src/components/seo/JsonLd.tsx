@@ -17,11 +17,7 @@ const sameAsProfiles = [
   SOCIAL_LINKS.googleBusinessProfile,
 ];
 
-export function BreadcrumbJsonLd({
-  items,
-}: {
-  items: { name: string; href?: string }[];
-}) {
+export function BreadcrumbJsonLd({ items }: { items: { name: string; href?: string }[] }) {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -29,7 +25,9 @@ export function BreadcrumbJsonLd({
       '@type': 'ListItem',
       position: idx + 1,
       name: item.name,
-      ...(item.href ? { item: item.href.startsWith('http') ? item.href : `${domain}${item.href}` } : {}),
+      ...(item.href
+        ? { item: item.href.startsWith('http') ? item.href : `${domain}${item.href}` }
+        : {}),
     })),
   };
 
@@ -169,13 +167,6 @@ export default function HomeJsonLd() {
         },
       },
       {
-        '@type': 'BreadcrumbList',
-        '@id': `${domain}/#breadcrumb`,
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: domain },
-        ],
-      },
-      {
         '@type': 'Service',
         name: 'AI-Powered Website Development',
         description:
@@ -254,35 +245,6 @@ export default function HomeJsonLd() {
             priceCurrency: 'INR',
           },
         },
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'What are Astras AI payment terms?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Standard terms are 50% advance to kick off and 50% upon final delivery, with EMI options available for larger custom builds.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'How much does an AI website cost at Astras AI?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Starter AI websites start at ₹15,000 (1–2 weeks), Business AI websites are ₹45,000 (3–4 weeks), and Enterprise web platforms start at ₹1,20,000+ (6–10 weeks).',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'What is the difference between Brahmastra AI and Sudarshana Chakra?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Brahmastra AI is our business-grade suite (AI websites, mobile apps, AI agents, automation, marketing, SEO). Sudarshana Chakra is our individual suite (academic project mentorship, ATS profile makeover, and career mentorship).',
-            },
-          },
-        ],
       },
     ],
   };

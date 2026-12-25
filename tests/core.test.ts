@@ -58,32 +58,49 @@ describe('urlSafety', () => {
 describe('http security helpers', () => {
   it('blocks spoofed *.vercel.app origins while allowing exact astrasai.in origins', () => {
     expect(
-      isAllowedOrigin(new Request('https://astrasai.in/api/ask', { headers: { origin: 'https://evil.vercel.app' } }))
+      isAllowedOrigin(
+        new Request('https://astrasai.in/api/ask', {
+          headers: { origin: 'https://evil.vercel.app' },
+        })
+      )
     ).toBe(false);
     expect(
-      isAllowedOrigin(new Request('https://astrasai.in/api/ask', { headers: { origin: 'https://astrasai.in' } }))
+      isAllowedOrigin(
+        new Request('https://astrasai.in/api/ask', { headers: { origin: 'https://astrasai.in' } })
+      )
     ).toBe(true);
     expect(
-      isAllowedOrigin(new Request('https://astrasai.in/api/ask', { headers: { origin: 'https://www.astrasai.in' } }))
+      isAllowedOrigin(
+        new Request('https://astrasai.in/api/ask', {
+          headers: { origin: 'https://www.astrasai.in' },
+        })
+      )
     ).toBe(true);
 
     const prevBranch = process.env.VERCEL_BRANCH_URL;
-    process.env.VERCEL_BRANCH_URL = 'astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app';
+    process.env.VERCEL_BRANCH_URL =
+      'astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app';
     try {
       expect(
         isAllowedOrigin(
-          new Request('https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session', {
-            headers: {
-              origin: 'https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app',
-            },
-          })
+          new Request(
+            'https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session',
+            {
+              headers: {
+                origin: 'https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app',
+              },
+            }
+          )
         )
       ).toBe(true);
       expect(
         isAllowedOrigin(
-          new Request('https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session', {
-            headers: { origin: 'https://evil-git-staging.vercel.app' },
-          })
+          new Request(
+            'https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.app/api/auth/session',
+            {
+              headers: { origin: 'https://evil-git-staging.vercel.app' },
+            }
+          )
         )
       ).toBe(false);
     } finally {
@@ -142,8 +159,10 @@ describe('referenceExtractor', () => {
 });
 
 describe('injectLogo', () => {
-  const sampleHtml = '<!DOCTYPE html><html><body><header><a href="#top">Acme</a></header></body></html>';
-  const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const sampleHtml =
+    '<!DOCTYPE html><html><body><header><a href="#top">Acme</a></header></body></html>';
+  const validPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
   it('injects, replaces idempotently, and removes validated raster logos', () => {
     const withLogo = applyLogoToHtml(sampleHtml, validPng, 'Acme "Co"');
@@ -161,9 +180,15 @@ describe('injectLogo', () => {
   });
 
   it('rejects non-raster or unsafe logo URIs', () => {
-    expect(applyLogoToHtml(sampleHtml, 'javascript:alert(1)', 'Acme')).not.toContain('data-astras-logo');
-    expect(applyLogoToHtml(sampleHtml, 'data:image/svg+xml;base64,PHN2Zz4=', 'Acme')).not.toContain('data-astras-logo');
-    expect(applyLogoToHtml(sampleHtml, 'https://evil.example/logo.png', 'Acme')).not.toContain('data-astras-logo');
+    expect(applyLogoToHtml(sampleHtml, 'javascript:alert(1)', 'Acme')).not.toContain(
+      'data-astras-logo'
+    );
+    expect(applyLogoToHtml(sampleHtml, 'data:image/svg+xml;base64,PHN2Zz4=', 'Acme')).not.toContain(
+      'data-astras-logo'
+    );
+    expect(applyLogoToHtml(sampleHtml, 'https://evil.example/logo.png', 'Acme')).not.toContain(
+      'data-astras-logo'
+    );
   });
 });
 
@@ -228,10 +253,7 @@ describe('prompt HTML sanitizer & parity', () => {
 
   it('keeps shared/demo-prompt.json identical to backend/app/services/demo_prompt.json', () => {
     const shared = fs.readFileSync(path.resolve('shared/demo-prompt.json'), 'utf8');
-    const backend = fs.readFileSync(
-      path.resolve('backend/app/services/demo_prompt.json'),
-      'utf8'
-    );
+    const backend = fs.readFileSync(path.resolve('backend/app/services/demo_prompt.json'), 'utf8');
     expect(backend).toBe(shared);
   });
 });

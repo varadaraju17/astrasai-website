@@ -9,11 +9,16 @@ export const metadata: Metadata = {
   description:
     "Explore Astras AI's full suite of services: AI-powered websites, mobile app development, custom AI agents, digital marketing, startup MVPs, and business automation.",
   keywords: [
-    'AI services Bangalore', 'website development services India',
-    'mobile app development services Bangalore', 'AI agent development services',
-    'digital marketing services Bangalore', 'Brahmastra AI services',
-    'Sudarshana Chakra services', 'startup MVP development services India',
-    'business automation services Bangalore', 'custom software development India',
+    'AI services Bangalore',
+    'website development services India',
+    'mobile app development services Bangalore',
+    'AI agent development services',
+    'digital marketing services Bangalore',
+    'Brahmastra AI services',
+    'Sudarshana Chakra services',
+    'startup MVP development services India',
+    'business automation services Bangalore',
+    'custom software development India',
   ],
   alternates: {
     canonical: `${domain}/services`,
@@ -23,7 +28,9 @@ export const metadata: Metadata = {
     description:
       'Full-service AI agency in Bangalore building intelligent websites, apps, AI agents, and performance marketing campaigns.',
     url: `${domain}/services`,
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Services' }],
+    images: [
+      { url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Services' },
+    ],
   },
   twitter: {
     card: 'summary_large_image',

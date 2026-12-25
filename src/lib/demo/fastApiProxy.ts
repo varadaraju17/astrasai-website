@@ -1,4 +1,4 @@
-import type { DemoInput } from '@/types';
+import type { DemoInput, TokenUsage } from '@/types';
 import { buildSignedContextHeaders, type AuthenticatedUser } from '@/lib/auth/session';
 import { logAiTelemetry } from '@/lib/ai/telemetry';
 import { sanitizeGeneratedHtml, validatePreviewHtmlStructure } from '@/lib/demo/htmlSanitizer';
@@ -7,6 +7,7 @@ export type FastApiProxyResult =
   | {
       kind: 'ok';
       html: string;
+      usage?: TokenUsage;
       referenceStatus?: 'used' | 'unavailable';
       referenceNote?: string;
     }
@@ -16,7 +17,8 @@ export type FastApiProxyResult =
       error: string;
       retryAfter?: number;
     }
-  | { kind: 'fallback' };
+  | { kind: 'fallback' }
+  | { kind: 'unconfirmed' };
 
 export async function proxyGenerateDemoToFastApi(params: {
   fastApiUrl: string;
@@ -25,12 +27,18 @@ export async function proxyGenerateDemoToFastApi(params: {
   requestId: string;
   input: DemoInput;
   referenceUrl: string;
+  signal: AbortSignal;
+  backendTimeoutMs?: number;
 }): Promise<FastApiProxyResult> {
   const start = Date.now();
   try {
+    params.signal.throwIfAborted();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'x-forwarded-for': params.ip,
+      ...(params.backendTimeoutMs
+        ? { 'X-Generation-Timeout-Ms': String(params.backendTimeoutMs) }
+        : {}),
       ...buildSignedContextHeaders(params.user, params.requestId),
     };
 
@@ -41,7 +49,7 @@ export async function proxyGenerateDemoToFastApi(params: {
         ...params.input,
         referenceUrl: params.referenceUrl,
       }),
-      signal: AbortSignal.timeout(55000),
+      signal: params.signal,
     });
 
     if (proxyRes.status === 400 || proxyRes.status === 422 || proxyRes.status === 429) {
@@ -50,7 +58,9 @@ export async function proxyGenerateDemoToFastApi(params: {
         detail?: string;
         retryAfter?: number;
       } | null;
-      const retryAfter = Number(proxyRes.headers.get('retry-after') || errJson?.retryAfter || 30);
+      const reportedRetry = Number(proxyRes.headers.get('retry-after') || errJson?.retryAfter);
+      const retryAfter =
+        Number.isSafeInteger(reportedRetry) && reportedRetry > 0 ? reportedRetry : 30;
       logAiTelemetry({
         requestId: params.requestId,
         route: '/api/generate-demo',
@@ -63,7 +73,12 @@ export async function proxyGenerateDemoToFastApi(params: {
       return {
         kind: 'passthrough_error',
         status: proxyRes.status,
-        error: errJson?.error || errJson?.detail || 'Request could not be processed.',
+        error:
+          typeof errJson?.error === 'string'
+            ? errJson.error
+            : typeof errJson?.detail === 'string'
+              ? errJson.detail
+              : 'Request could not be processed.',
         ...(proxyRes.status === 429 ? { retryAfter } : {}),
       };
     }
@@ -71,10 +86,11 @@ export async function proxyGenerateDemoToFastApi(params: {
     if (proxyRes.ok) {
       const json = (await proxyRes.json()) as {
         html?: string;
+        usage?: TokenUsage;
         referenceStatus?: 'used' | 'unavailable';
         referenceNote?: string;
       };
-      if (json.html) {
+      if (typeof json?.html === 'string') {
         const safeHtml = sanitizeGeneratedHtml(json.html);
         if (validatePreviewHtmlStructure(safeHtml).valid) {
           logAiTelemetry({
@@ -88,6 +104,7 @@ export async function proxyGenerateDemoToFastApi(params: {
           return {
             kind: 'ok',
             html: safeHtml,
+            usage: readTokenUsage(json.usage),
             referenceStatus: json.referenceStatus,
             referenceNote: json.referenceNote,
           };
@@ -95,6 +112,7 @@ export async function proxyGenerateDemoToFastApi(params: {
       }
     }
 
+    if (!proxyRes.ok) void proxyRes.body?.cancel().catch(() => {});
     logAiTelemetry({
       requestId: params.requestId,
       route: '/api/generate-demo',
@@ -102,8 +120,9 @@ export async function proxyGenerateDemoToFastApi(params: {
       model: 'proxy',
       latencyMs: Date.now() - start,
       ok: false,
-      fallbackReason: `fallback_http_${proxyRes.status}`,
+      fallbackReason: `proxy_http_${proxyRes.status}`,
     });
+    return proxyRes.status === 504 ? { kind: 'unconfirmed' } : { kind: 'fallback' };
   } catch (err) {
     logAiTelemetry({
       requestId: params.requestId,
@@ -114,6 +133,19 @@ export async function proxyGenerateDemoToFastApi(params: {
       ok: false,
       fallbackReason: err instanceof Error ? err.name : 'proxy_error',
     });
+    return { kind: 'unconfirmed' };
   }
-  return { kind: 'fallback' };
+}
+
+function readTokenUsage(usage: TokenUsage | undefined): TokenUsage | undefined {
+  if (!usage) return undefined;
+  const { promptTokens, completionTokens, totalTokens } = usage;
+  if (
+    ![promptTokens, completionTokens, totalTokens].every(
+      (count) => typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+    )
+  ) {
+    return undefined;
+  }
+  return { promptTokens, completionTokens, totalTokens };
 }

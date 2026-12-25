@@ -227,7 +227,12 @@ export const FEATURES = [
     desc: "Systems that don't just follow rules—they learn, adapt, and help you make sharper business decisions.",
     metaphor: 'A digital brain connecting ideas like a constellation of stars.',
     image: '/assets/3d/neural_intelligence.webp',
-    points: ['Natural Language Understanding', 'Pattern Recognition', 'Continuous Learning', 'Adaptive Workflows'],
+    points: [
+      'Natural Language Understanding',
+      'Pattern Recognition',
+      'Continuous Learning',
+      'Adaptive Workflows',
+    ],
   },
   {
     id: 'bank-grade-security',
@@ -237,7 +242,12 @@ export const FEATURES = [
     desc: 'Military-grade encryption and Zero-Trust architecture safeguarding your most valuable proprietary data.',
     metaphor: 'A diamond shield deflecting all incoming threats.',
     image: '/assets/3d/secure_protocols.webp',
-    points: ['256-bit Encryption', 'Zero-Trust Architecture', '24/7 Threat Monitoring', 'Complete Data Privacy'],
+    points: [
+      '256-bit Encryption',
+      'Zero-Trust Architecture',
+      '24/7 Threat Monitoring',
+      'Complete Data Privacy',
+    ],
   },
   {
     id: 'instant-speed',
@@ -247,7 +257,12 @@ export const FEATURES = [
     desc: 'Process data in microseconds and turn customer clicks or market shifts into immediate action.',
     metaphor: 'A lightning bolt striking a microchip, instantly powering a city.',
     image: '/assets/3d/lightning_ux.webp',
-    points: ['Ultra-Low Latency', 'Instant Analytics', 'Real-Time Updates', 'High-Performance Core'],
+    points: [
+      'Ultra-Low Latency',
+      'Instant Analytics',
+      'Real-Time Updates',
+      'High-Performance Core',
+    ],
   },
   {
     id: 'global-scale',
@@ -257,7 +272,12 @@ export const FEATURES = [
     desc: 'Start small, grow massive. Cloud-native infrastructure scales effortlessly from 100 to 100M users.',
     metaphor: 'A tree whose branches reach endlessly into the sky.',
     image: '/assets/3d/infinite_scalability.webp',
-    points: ['Auto-Scaling Servers', 'Worldwide Delivery', 'Traffic Resilience', '99.99% Reliability'],
+    points: [
+      'Auto-Scaling Servers',
+      'Worldwide Delivery',
+      'Traffic Resilience',
+      '99.99% Reliability',
+    ],
   },
   {
     id: 'seamless-integration',
@@ -341,7 +361,12 @@ export const PRICING_TIERS = [
     price: '₹15,000',
     timeline: '1–2 weeks',
     desc: 'Clean, fast, mobile-responsive Next.js site to establish authority and capture leads.',
-    highlights: ['5–7 page responsive build', 'Technical SEO foundation', 'Contact & lead capture', '30 days free support'],
+    highlights: [
+      '5–7 page responsive build',
+      'Technical SEO foundation',
+      'Contact & lead capture',
+      '30 days free support',
+    ],
     featured: false,
   },
   {
@@ -349,7 +374,12 @@ export const PRICING_TIERS = [
     price: '₹45,000',
     timeline: '3–4 weeks',
     desc: 'Our most requested build with custom design, integrated AI chatbot, and advanced SEO.',
-    highlights: ['10–15 page Next.js site', 'Integrated AI chatbot', 'Blog / CMS + WhatsApp', '3 months free support'],
+    highlights: [
+      '10–15 page Next.js site',
+      'Integrated AI chatbot',
+      'Blog / CMS + WhatsApp',
+      '3 months free support',
+    ],
     featured: true,
   },
   {
@@ -357,7 +387,12 @@ export const PRICING_TIERS = [
     price: '₹50,000+',
     timeline: '3–6 weeks',
     desc: 'From idea to investor-ready prototype integrated with core AI workflows and scalable backend.',
-    highlights: ['Full-stack architecture', 'Core AI model integration', 'Investor-demo polished', 'EMI options available'],
+    highlights: [
+      'Full-stack architecture',
+      'Core AI model integration',
+      'Investor-demo polished',
+      'EMI options available',
+    ],
     featured: false,
   },
   {
@@ -365,7 +400,12 @@ export const PRICING_TIERS = [
     price: '₹1,20,000+',
     timeline: '6–10 weeks',
     desc: 'Bespoke portals, autonomous agent ecosystems, and high-availability cloud infrastructure.',
-    highlights: ['Custom AI agents & auth', 'Payment & CRM integration', 'Zero-trust security model', '6 months free support'],
+    highlights: [
+      'Custom AI agents & auth',
+      'Payment & CRM integration',
+      'Zero-trust security model',
+      '6 months free support',
+    ],
     featured: false,
   },
 ];

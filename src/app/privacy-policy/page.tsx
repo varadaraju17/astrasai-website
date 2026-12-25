@@ -1,20 +1,19 @@
 import { Metadata } from 'next';
-import PrivacyPolicyClient from "./PrivacyPolicyClient";
-
-
+import PrivacyPolicyClient from './PrivacyPolicyClient';
 
 const domain = 'https://astrasai.in';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Read the Astras AI Privacy Policy. We are committed to protecting your personal data and ensuring transparency in how we collect, use, and safeguard your information.',
+  description:
+    'Read the Astras AI Privacy Policy. We are committed to protecting your personal data and ensuring transparency in how we collect, use, and safeguard your information.',
   alternates: {
     canonical: `${domain}/privacy-policy`,
   },
   robots: {
     index: false,
     follow: true,
-  }
+  },
 };
 
 export default function PrivacyPolicy() {

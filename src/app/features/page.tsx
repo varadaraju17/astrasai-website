@@ -9,9 +9,12 @@ export const metadata: Metadata = {
   description:
     'Discover what makes Astras AI stand out: cutting-edge AI engineering, rapid delivery, enterprise-grade security, and cloud-native scalability.',
   keywords: [
-    'AI agency features India', 'why choose Astras AI',
-    'AI technology capabilities', 'top AI development features Bangalore',
-    'enterprise AI solutions India', 'AI agency advantages',
+    'AI agency features India',
+    'why choose Astras AI',
+    'AI technology capabilities',
+    'top AI development features Bangalore',
+    'enterprise AI solutions India',
+    'AI agency advantages',
   ],
   alternates: {
     canonical: `${domain}/features`,
@@ -21,7 +24,14 @@ export const metadata: Metadata = {
     description:
       'From AI websites to autonomous agents — discover the technology, process, and engineering behind Astras AI.',
     url: `${domain}/features`,
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Features & Capabilities' }],
+    images: [
+      {
+        url: `${domain}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: 'Astras AI Features & Capabilities',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',

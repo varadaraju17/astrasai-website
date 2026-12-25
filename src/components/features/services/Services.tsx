@@ -1,25 +1,25 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
-import { businessServices, individualServices, type ServiceData } from "@/data/servicesCatalog";
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowUpRight, ArrowRight } from 'lucide-react';
+import { businessServices, individualServices, type ServiceData } from '@/data/servicesCatalog';
 
 const serviceSlugs: Record<string, string> = {
-  "web-dev": "ai-website-development",
-  "app-dev": "mobile-app-development",
-  "software-dev": "custom-software",
-  "ai-ads": "digital-marketing",
-  "ai-agents": "ai-agents",
-  "ai-mvp": "startup-mvp",
-  "ai-social": "social-media",
-  "ai-strategy": "business-automation",
-  "ai-seo": "seo-optimization",
-  "academic": "academic-projects",
-  "profile": "profile-building",
-  "career": "career-mentorship",
+  'web-dev': 'ai-website-development',
+  'app-dev': 'mobile-app-development',
+  'software-dev': 'custom-software',
+  'ai-ads': 'digital-marketing',
+  'ai-agents': 'ai-agents',
+  'ai-mvp': 'startup-mvp',
+  'ai-social': 'social-media',
+  'ai-strategy': 'business-automation',
+  'ai-seo': 'seo-optimization',
+  academic: 'academic-projects',
+  profile: 'profile-building',
+  career: 'career-mentorship',
 };
 
 const ServiceCard = ({ service, index }: { service: ServiceData; index: number }) => {
@@ -69,7 +69,7 @@ const ServiceCard = ({ service, index }: { service: ServiceData; index: number }
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
         <span className="absolute top-3 left-3 text-[10px] font-mono px-2.5 py-1 rounded-full bg-[#05070E]/80 backdrop-blur-md border border-white/10 text-[#CBD5E1]">
-          {String(index + 1).padStart(2, "0")}
+          {String(index + 1).padStart(2, '0')}
         </span>
       </div>
 
@@ -84,7 +84,7 @@ const ServiceCard = ({ service, index }: { service: ServiceData; index: number }
         </p>
         <div className="pt-4 mt-auto border-t border-white/[0.07]">
           <Link
-            href={`/services/${serviceSlugs[service.id] || "ai-website-development"}`}
+            href={`/services/${serviceSlugs[service.id] || 'ai-website-development'}`}
             aria-label={`Know more about ${service.title}`}
             className="text-xs font-semibold text-[#CBD5E1] group-hover:text-[#60A5FA] flex items-center justify-between transition-colors"
           >
@@ -98,11 +98,14 @@ const ServiceCard = ({ service, index }: { service: ServiceData; index: number }
 };
 
 const Services = () => {
-  const [activeSuite, setActiveSuite] = useState<"business" | "individual">("business");
-  const currentServices = activeSuite === "business" ? businessServices : individualServices;
+  const [activeSuite, setActiveSuite] = useState<'business' | 'individual'>('business');
+  const currentServices = activeSuite === 'business' ? businessServices : individualServices;
 
   return (
-    <section id="services" className="min-h-screen pt-32 pb-24 text-[#F5F7FB] relative overflow-hidden">
+    <section
+      id="services"
+      className="min-h-screen pt-32 pb-24 text-[#F5F7FB] relative overflow-hidden"
+    >
       <div className="container-width relative z-10">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-14">
@@ -114,10 +117,7 @@ const Services = () => {
               </div>
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.04em] leading-[1.06] text-[#F8FAFC]">
-              Services Built for{" "}
-              <span className="aurora-text">
-                Measurable Growth
-              </span>
+              Services Built for <span className="aurora-text">Measurable Growth</span>
             </h1>
             <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
               From enterprise AI platforms and autonomous agents to career acceleration—engineered
@@ -126,23 +126,23 @@ const Services = () => {
           </div>
 
           <div className="inline-flex p-1 rounded-full border border-white/[0.12] bg-[#0B101C]/90 self-start lg:self-auto">
-            {(["business", "individual"] as const).map((tab) => (
+            {(['business', 'individual'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveSuite(tab)}
                 className={`relative px-5 py-2 rounded-full text-xs font-semibold transition-colors ${
-                  activeSuite === tab ? "text-white" : "text-[#94A3B8] hover:text-[#F5F7FB]"
+                  activeSuite === tab ? 'text-white' : 'text-[#94A3B8] hover:text-[#F5F7FB]'
                 }`}
               >
                 {activeSuite === tab && (
                   <motion.span
                     layoutId="services-page-pill"
                     className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 shadow-[0_0_20px_rgba(99,102,241,0.45)]"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
                 <span className="relative z-10">
-                  {tab === "business" ? "Brahmastra AI (9)" : "Sudarshana Chakra (3)"}
+                  {tab === 'business' ? 'Brahmastra AI (9)' : 'Sudarshana Chakra (3)'}
                 </span>
               </button>
             ))}
@@ -152,9 +152,9 @@ const Services = () => {
         {/* Suite description */}
         <div className="mb-10 flex items-center gap-4">
           <div className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool shrink-0">
-            {activeSuite === "business"
-              ? "Brahmastra AI · Ultimate Systems for Business Growth"
-              : "Sudarshana Chakra · Precision Tools for Individual Success"}
+            {activeSuite === 'business'
+              ? 'Brahmastra AI · Ultimate Systems for Business Growth'
+              : 'Sudarshana Chakra · Precision Tools for Individual Success'}
           </div>
           <div className="h-px flex-1 aurora-divider" />
         </div>

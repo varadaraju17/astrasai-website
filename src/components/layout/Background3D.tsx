@@ -1,7 +1,10 @@
 // Multi-color Aurora Obsidian ambient backdrop — GPU-friendly radial washes (zero blur filter cost)
 const Background3D = () => {
   return (
-    <div aria-hidden="true" className="fixed inset-0 -z-10 pointer-events-none overflow-hidden bg-[#05070E]">
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 -z-10 pointer-events-none overflow-hidden bg-[#05070E]"
+    >
       {/* Primary electric sapphire overhead crown */}
       <div
         className="absolute -top-48 left-1/2 -translate-x-1/2 w-[1320px] h-[740px]"

@@ -26,7 +26,8 @@ export function buildUserPrompt(input: DemoInput, reference: ReferenceSummary | 
     `Primary Color: ${input.primaryColor}`,
     `Accent Color: ${input.accentColor}`,
   ];
-  if (input.description) dataLines.push(`Short Description: ${cleanUntrustedText(input.description)}`);
+  if (input.description)
+    dataLines.push(`Short Description: ${cleanUntrustedText(input.description)}`);
   if (input.services) {
     dataLines.push(`Services / Offerings (comma-separated): ${cleanUntrustedText(input.services)}`);
   }
@@ -75,7 +76,10 @@ export function buildUserPrompt(input: DemoInput, reference: ReferenceSummary | 
 export function extractHtmlDocument(raw: string): string | null {
   if (!raw) return null;
   let cleaned = raw.trim();
-  cleaned = cleaned.replace(/^```(?:html|xml)?\s*\n?/i, '').replace(/\n?```\s*$/i, '').trim();
+  cleaned = cleaned
+    .replace(/^```(?:html|xml)?\s*\n?/i, '')
+    .replace(/\n?```\s*$/i, '')
+    .trim();
 
   const doctypeIdx = cleaned.search(/<!doctype\s+html/i);
   const htmlStartIdx = cleaned.search(/<html[\s>]/i);

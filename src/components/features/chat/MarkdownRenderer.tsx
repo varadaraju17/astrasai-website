@@ -207,7 +207,10 @@ export default function MarkdownRenderer({ content }: { content: string }) {
                   <thead className="bg-white/[0.06] text-[#93C5FD] font-semibold">
                     <tr>
                       {headerCells.map((cell, hi) => (
-                        <th key={hi} className="px-3 py-2 border-b border-white/10 whitespace-nowrap">
+                        <th
+                          key={hi}
+                          className="px-3 py-2 border-b border-white/10 whitespace-nowrap"
+                        >
                           {renderInline(cell)}
                         </th>
                       ))}
@@ -220,7 +223,10 @@ export default function MarkdownRenderer({ content }: { content: string }) {
                         className="border-b border-white/[0.06] last:border-0 odd:bg-transparent even:bg-white/[0.015]"
                       >
                         {row.map((cell, ci) => (
-                          <td key={ci} className="px-3 py-2 text-slate-200 align-top leading-relaxed">
+                          <td
+                            key={ci}
+                            className="px-3 py-2 text-slate-200 align-top leading-relaxed"
+                          >
                             {renderInline(cell)}
                           </td>
                         ))}
@@ -253,7 +259,10 @@ export default function MarkdownRenderer({ content }: { content: string }) {
           const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
           if (headingMatch) {
             blocks.push(
-              <h4 key={`h-${i}`} className="font-semibold text-white text-[14.5px] tracking-tight pt-1">
+              <h4
+                key={`h-${i}`}
+                className="font-semibold text-white text-[14.5px] tracking-tight pt-1"
+              >
                 {renderInline(headingMatch[2])}
               </h4>
             );

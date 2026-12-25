@@ -13,8 +13,12 @@ export const metadata: Metadata = {
   description:
     "Explore Astras AI's live client websites and case studies. See how we've helped startups and enterprises in Bangalore and across India grow with AI.",
   keywords: [
-    'Astras AI case studies', 'AI agency results India', 'AI website success stories',
-    'AI agent ROI', 'digital marketing case study Bangalore', 'startup AI transformation',
+    'Astras AI case studies',
+    'AI agency results India',
+    'AI website success stories',
+    'AI agent ROI',
+    'digital marketing case study Bangalore',
+    'startup AI transformation',
   ],
   alternates: { canonical: `${domain}/case-studies` },
   openGraph: {
@@ -22,7 +26,14 @@ export const metadata: Metadata = {
     description: 'Explore live websites and AI transformation stories built by Astras AI.',
     url: `${domain}/case-studies`,
     locale: 'en_IN',
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Case Studies & Live Projects' }],
+    images: [
+      {
+        url: `${domain}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: 'Astras AI Case Studies & Live Projects',
+      },
+    ],
   },
 };
 
@@ -56,7 +67,8 @@ export default function CaseStudiesPage() {
         aria-hidden="true"
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
         style={{
-          background: 'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          background:
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
           filter: 'blur(80px)',
         }}
       />
@@ -74,10 +86,7 @@ export default function CaseStudiesPage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-            Real Results for{' '}
-            <span className="aurora-text">
-              Real Businesses
-            </span>
+            Real Results for <span className="aurora-text">Real Businesses</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">

@@ -12,7 +12,7 @@ interface AdminUsersTabProps {
     role?: UserRole;
     plan?: UserPlan;
     disabled?: boolean;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
 }
 
 export default function AdminUsersTab({
@@ -57,7 +57,8 @@ export default function AdminUsersTab({
         <div>
           <h2 className="text-lg font-bold text-[#F5F7FB]">Users &amp; Access Control</h2>
           <p className="text-xs text-[#94A3B8]">
-            Showing {filtered.length} of {users.length} accounts. Changes apply immediately and are logged.
+            Showing {filtered.length} of {users.length} accounts. Changes apply immediately and are
+            logged.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +68,7 @@ export default function AdminUsersTab({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search users"
               placeholder="Search name, email, company..."
               className="pl-8 pr-3 py-1.5 rounded-xl bg-[#05070E] border border-white/[0.1] text-xs text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA]"
             />
@@ -118,7 +120,8 @@ export default function AdminUsersTab({
                   <td className="py-3.5 pr-4 text-[#CBD5E1] space-y-0.5">
                     <p>{u.company || '—'}</p>
                     <p className="text-[#94A3B8]">
-                      {[u.useCase, u.industry, u.phone].filter(Boolean).join(' · ') || 'No extra details'}
+                      {[u.useCase, u.industry, u.phone].filter(Boolean).join(' · ') ||
+                        'No extra details'}
                     </p>
                   </td>
                   <td className="py-3.5 pr-4">
@@ -126,7 +129,9 @@ export default function AdminUsersTab({
                       aria-label={`Role for ${u.email}`}
                       disabled={isSelf || isBusy}
                       value={u.role}
-                      onChange={(e) => void mutate({ uid: u.uid, role: e.target.value as UserRole })}
+                      onChange={(e) =>
+                        void mutate({ uid: u.uid, role: e.target.value as UserRole })
+                      }
                       className="px-2.5 py-1.5 rounded-lg bg-[#05070E] border border-white/[0.12] text-xs text-[#F5F7FB] disabled:opacity-50"
                     >
                       <option value="user">user</option>
@@ -139,7 +144,9 @@ export default function AdminUsersTab({
                       aria-label={`Plan for ${u.email}`}
                       disabled={isBusy}
                       value={u.plan}
-                      onChange={(e) => void mutate({ uid: u.uid, plan: e.target.value as UserPlan })}
+                      onChange={(e) =>
+                        void mutate({ uid: u.uid, plan: e.target.value as UserPlan })
+                      }
                       className="px-2.5 py-1.5 rounded-lg bg-[#05070E] border border-white/[0.12] text-xs text-[#F5F7FB] disabled:opacity-50"
                     >
                       <option value="free">free</option>

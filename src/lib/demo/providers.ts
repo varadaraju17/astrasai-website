@@ -11,9 +11,11 @@ export interface ProviderResult {
 export async function callGemini(
   apiKey: string,
   model: string,
-  userPrompt: string
+  userPrompt: string,
+  signal: AbortSignal
 ): Promise<ProviderResult> {
   try {
+    signal.throwIfAborted();
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
@@ -27,11 +29,14 @@ export async function callGemini(
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: { maxOutputTokens: 8192 },
         }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
       }
     );
 
-    if (!res.ok) return { html: null };
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return { html: null };
+    }
     const data = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       usageMetadata?: {
@@ -64,9 +69,11 @@ export async function callGemini(
 
 export async function callOpenRouter(
   apiKey: string,
-  userPrompt: string
+  userPrompt: string,
+  signal: AbortSignal
 ): Promise<ProviderResult> {
   try {
+    signal.throwIfAborted();
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -83,10 +90,13 @@ export async function callOpenRouter(
         ],
         max_tokens: 8192,
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
     });
 
-    if (!res.ok) return { html: null };
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return { html: null };
+    }
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: {

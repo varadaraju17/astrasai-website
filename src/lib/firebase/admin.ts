@@ -11,8 +11,8 @@ function getPrivateKey(): string {
 export function isFirebaseAdminConfigured(): boolean {
   return Boolean(
     process.env.FIREBASE_PROJECT_ID?.trim() &&
-      process.env.FIREBASE_CLIENT_EMAIL?.trim() &&
-      getPrivateKey().includes('BEGIN PRIVATE KEY')
+    process.env.FIREBASE_CLIENT_EMAIL?.trim() &&
+    getPrivateKey().includes('BEGIN PRIVATE KEY')
   );
 }
 

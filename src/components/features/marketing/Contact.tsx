@@ -1,17 +1,26 @@
-"use client";
+'use client';
 
-import React from "react";
-import { motion } from "framer-motion";
-import { Mail, Phone, MapPin, MessageCircle, Instagram, Linkedin, Youtube, Facebook } from "lucide-react";
-import { BRAND, SOCIAL_LINKS } from "@/data/siteData";
-import { WorkingContactForm } from "@/components/features/home/HomeSections";
-import Breadcrumb from "@/components/ui/Breadcrumb";
+import React from 'react';
+import { motion } from 'framer-motion';
+import {
+  Mail,
+  Phone,
+  MapPin,
+  MessageCircle,
+  Instagram,
+  Linkedin,
+  Youtube,
+  Facebook,
+} from 'lucide-react';
+import { BRAND, SOCIAL_LINKS } from '@/data/siteData';
+import { WorkingContactForm } from '@/components/features/home/HomeSections';
+import Breadcrumb from '@/components/ui/Breadcrumb';
 
 const SOCIALS = [
-  { name: "Instagram", icon: Instagram, href: SOCIAL_LINKS.instagram },
-  { name: "LinkedIn", icon: Linkedin, href: SOCIAL_LINKS.linkedin },
-  { name: "Facebook", icon: Facebook, href: SOCIAL_LINKS.facebook },
-  { name: "YouTube", icon: Youtube, href: SOCIAL_LINKS.youtube },
+  { name: 'Instagram', icon: Instagram, href: SOCIAL_LINKS.instagram },
+  { name: 'LinkedIn', icon: Linkedin, href: SOCIAL_LINKS.linkedin },
+  { name: 'Facebook', icon: Facebook, href: SOCIAL_LINKS.facebook },
+  { name: 'YouTube', icon: Youtube, href: SOCIAL_LINKS.youtube },
 ];
 
 export default function Contact() {
@@ -25,14 +34,14 @@ export default function Contact() {
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)",
-          filter: "blur(80px)",
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          filter: 'blur(80px)',
         }}
       />
 
       <div className="container-width relative z-10">
         <div className="mb-6">
-          <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Contact" }]} />
+          <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Contact' }]} />
         </div>
 
         <div className="grid lg:grid-cols-12 gap-12 items-start">
@@ -49,10 +58,7 @@ export default function Contact() {
             </div>
 
             <h1 className="text-4xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-              Let&apos;s Build{" "}
-              <span className="aurora-text">
-                The Future
-              </span>
+              Let&apos;s Build <span className="aurora-text">The Future</span>
             </h1>
 
             <p className="text-base text-[#94A3B8] leading-relaxed">
@@ -128,7 +134,12 @@ export default function Contact() {
                   aria-label="X (Twitter)"
                   className="p-2.5 rounded-xl bg-[#0B101C] border border-white/[0.08] text-[#94A3B8] hover:text-[#60A5FA] hover:border-[#3B82F6]/40 transition-colors"
                 >
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="w-4 h-4"
+                    aria-hidden="true"
+                  >
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                   </svg>
                 </a>

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { buildCacheKey, cacheGet, cacheSet } from '@/lib/cache/redisCache';
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { getSystemSettings } from '@/lib/system/settings';
@@ -31,9 +31,8 @@ interface OverviewPayload {
 }
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
 
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   const settings = await getSystemSettings();
@@ -61,22 +60,22 @@ export async function GET(req: Request) {
 
   if (db) {
     try {
-      const [usersSnap, previewsCountSnap, eventsSnap] = await Promise.all([
-        db.collection('users').limit(500).get(),
+      const users = db.collection('users');
+      const events = db.collection('usage_events');
+      const [usersCount, activeCount, previewsCount, eventsCount, errorsCount] = await Promise.all([
+        users.count().get(),
+        users.where('lastSeenAt', '>=', todayStart).count().get(),
         db.collection('saved_previews').count().get(),
-        db.collection('usage_events').limit(500).get(),
+        events.count().get(),
+        events.where('ok', '==', false).count().get(),
       ]);
-      totalUsers = usersSnap.size;
-      activeToday = usersSnap.docs.filter((doc) => {
-        const ts = (doc.data() as { lastSeenAt?: { toDate?: () => Date } }).lastSeenAt;
-        const dt = ts?.toDate ? ts.toDate() : null;
-        return Boolean(dt && dt >= todayStart);
-      }).length;
-      totalPreviews = previewsCountSnap.data().count;
-      totalUsageEvents = eventsSnap.size;
-      errorEvents = eventsSnap.docs.filter((d) => !(d.data() as { ok?: boolean }).ok).length;
+      totalUsers = usersCount.data().count;
+      activeToday = activeCount.data().count;
+      totalPreviews = previewsCount.data().count;
+      totalUsageEvents = eventsCount.data().count;
+      errorEvents = errorsCount.data().count;
     } catch {
-      // Leave default zeros if a query fails
+      return NextResponse.json({ error: 'Could not load admin overview.' }, { status: 503 });
     }
   }
 

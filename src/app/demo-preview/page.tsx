@@ -57,12 +57,7 @@ export default function DemoPreviewPage() {
         {/* Header */}
         <div className="max-w-3xl mx-auto text-center mb-12 space-y-5">
           <div className="flex justify-center">
-            <Breadcrumb
-              items={[
-                { label: 'Home', href: '/' },
-                { label: 'Live Demo Preview' },
-              ]}
-            />
+            <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Live Demo Preview' }]} />
           </div>
 
           <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-cyan-400/50 via-indigo-400/50 to-pink-400/50">
@@ -73,10 +68,7 @@ export default function DemoPreviewPage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.04em] leading-[1.06] text-[#F8FAFC]">
-            Live AI Website{' '}
-            <span className="aurora-text">
-              Design Preview
-            </span>
+            Live AI Website <span className="aurora-text">Design Preview</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
@@ -94,8 +86,8 @@ export default function DemoPreviewPage() {
               Love the Direction? Let&apos;s Build the Production Version.
             </h2>
             <p className="text-[#94A3B8] mb-7 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
-              We turn your concept into a fast, SEO-ready Next.js website with custom AI agents, CMS,
-              and analytics—starting from ₹15,000 (~$162 USD).
+              We turn your concept into a fast, SEO-ready Next.js website with custom AI agents,
+              CMS, and analytics—starting from ₹15,000 (~$162 USD).
             </p>
             <div className="flex flex-wrap gap-3.5 justify-center">
               <Link

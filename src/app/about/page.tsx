@@ -1,7 +1,17 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Brain, Shield, Zap, MapPin, Target, Calendar, Award, ArrowRight, Linkedin } from 'lucide-react';
+import {
+  Brain,
+  Shield,
+  Zap,
+  MapPin,
+  Target,
+  Calendar,
+  Award,
+  ArrowRight,
+  Linkedin,
+} from 'lucide-react';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 
@@ -12,9 +22,13 @@ export const metadata: Metadata = {
   description:
     'Learn about Astras AI — an elite AI innovation studio based in Bangalore. We build intelligent websites, mobile apps, AI agents, and automation solutions that help businesses grow exponentially.',
   keywords: [
-    'about Astras AI', 'AI company Bangalore', 'AI innovation studio India',
-    'best AI agency India', 'technology company Bangalore',
-    'AI development team India', 'elite software company Bangalore',
+    'about Astras AI',
+    'AI company Bangalore',
+    'AI innovation studio India',
+    'best AI agency India',
+    'technology company Bangalore',
+    'AI development team India',
+    'elite software company Bangalore',
   ],
   alternates: { canonical: `${domain}/about` },
   openGraph: {
@@ -24,7 +38,14 @@ export const metadata: Metadata = {
     url: `${domain}/about`,
     locale: 'en_IN',
     alternateLocale: 'en_US',
-    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: "About Astras AI — Bangalore's AI Innovation Studio" }],
+    images: [
+      {
+        url: `${domain}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: "About Astras AI — Bangalore's AI Innovation Studio",
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
@@ -79,7 +100,8 @@ export default function AboutPage() {
         aria-hidden="true"
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
         style={{
-          background: 'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          background:
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
           filter: 'blur(80px)',
         }}
       />
@@ -97,10 +119,7 @@ export default function AboutPage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-            Architects of the{' '}
-            <span className="aurora-text">
-              Intelligent Future
-            </span>
+            Architects of the <span className="aurora-text">Intelligent Future</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">
@@ -140,13 +159,14 @@ export default function AboutPage() {
               <p>
                 Astras AI was founded in <strong className="text-[#F5F7FB]">2024</strong> in the
                 heart of Bangalore. Our name draws inspiration from the Sanskrit term{' '}
-                <em className="text-[#CBD5E1]">&ldquo;Astras&rdquo;</em> — powerful, precision-guided
-                weapons. In the modern digital landscape, the ultimate advantage is intelligence.
+                <em className="text-[#CBD5E1]">&ldquo;Astras&rdquo;</em> — powerful,
+                precision-guided weapons. In the modern digital landscape, the ultimate advantage is
+                intelligence.
               </p>
               <p>
-                We saw traditional development models were too slow, static, and expensive.
-                Startups and businesses were investing in legacy software destined to fall behind
-                in a world powered by generative AI and autonomous systems.
+                We saw traditional development models were too slow, static, and expensive. Startups
+                and businesses were investing in legacy software destined to fall behind in a world
+                powered by generative AI and autonomous systems.
               </p>
               <p>
                 We built Astras AI to combine deep engineering craft with modern AI orchestration—

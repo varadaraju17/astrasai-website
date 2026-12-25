@@ -18,13 +18,19 @@ export const blogPosts: Record<string, BlogPost> = {
     slug: 'ai-website-cost-india',
     title: 'How Much Does an AI Website Cost in India? (2026 Complete Guide)',
     seoTitle: 'AI Website Cost in India (2026 Pricing Guide)',
-    excerpt: 'A transparent breakdown of AI website development costs in India — from ₹15,000 (~$162 USD) Starter sites to ₹1,20,000+ (~$1,298+ USD) Enterprise platforms.',
+    excerpt:
+      'A transparent breakdown of AI website development costs in India — from ₹15,000 (~$162 USD) Starter sites to ₹1,20,000+ (~$1,298+ USD) Enterprise platforms.',
     category: 'Web Development',
     readTime: '3 min read',
     date: 'May 30, 2026',
     dateIso: '2026-05-30',
     tags: ['AI Website', 'Pricing', 'India'],
-    keywords: ['AI website cost India', 'website development cost Bangalore', 'how much does a website cost India', 'Next.js website cost India'],
+    keywords: [
+      'AI website cost India',
+      'website development cost Bangalore',
+      'how much does a website cost India',
+      'Next.js website cost India',
+    ],
     contentHtml: `
       <h2>The Short Answer: Website Costs in India (2026)</h2>
       <p>In India in 2026, a Starter AI-ready business website starts at <strong>₹15,000 (~$162 USD)</strong>, a full Business AI website with an integrated chatbot and CMS costs <strong>₹45,000 (~$487 USD)</strong>, and custom Enterprise web applications start from <strong>₹1,20,000+ (~$1,298+ USD)</strong> (approximate rate: 1 USD ≈ ₹92.45 INR).</p>
@@ -64,20 +70,30 @@ export const blogPosts: Record<string, BlogPost> = {
       <p>Adding standalone chatbots starts at <strong>₹25,000 (~$270 USD)</strong>; autonomous LLM agents connected to your CRM and WhatsApp start at <strong>₹75,000 (~$811 USD)</strong>. Try our <a href="/pricing#estimator">interactive Project Cost Estimator</a> for an instant range, or explore <a href="/services/ai-website-development">AI Website Development</a>.</p>
     `,
     faq: [
-      { question: 'How much does an AI website cost in India?', answer: 'At Astras AI in 2026, Starter AI websites start at ₹15,000 (~$162 USD), Business AI websites with an integrated chatbot and CMS are ₹45,000 (~$487 USD), and Enterprise web platforms start at ₹1,20,000+ (~$1,298+ USD).' }
-    ]
+      {
+        question: 'How much does an AI website cost in India?',
+        answer:
+          'At Astras AI in 2026, Starter AI websites start at ₹15,000 (~$162 USD), Business AI websites with an integrated chatbot and CMS are ₹45,000 (~$487 USD), and Enterprise web platforms start at ₹1,20,000+ (~$1,298+ USD).',
+      },
+    ],
   },
   'what-is-an-ai-agent': {
     slug: 'what-is-an-ai-agent',
     title: 'What is an AI Agent? How It Can Transform Your Business in 2026',
     seoTitle: 'What Is an AI Agent? Business Guide (2026)',
-    excerpt: 'A plain-English explanation of AI agents — what they are, how they work, and how businesses automate support, leads, and operations 24/7.',
+    excerpt:
+      'A plain-English explanation of AI agents — what they are, how they work, and how businesses automate support, leads, and operations 24/7.',
     category: 'AI Agents',
     readTime: '3 min read',
     date: 'May 28, 2026',
     dateIso: '2026-05-28',
     tags: ['AI Agents', 'Automation', 'Business'],
-    keywords: ['what is an AI agent', 'AI agents business India', 'custom AI chatbot Bangalore', 'intelligent automation agency'],
+    keywords: [
+      'what is an AI agent',
+      'AI agents business India',
+      'custom AI chatbot Bangalore',
+      'intelligent automation agency',
+    ],
     contentHtml: `
       <h2>Autonomous Execution vs Simple Chatbots</h2>
       <p>An <strong>AI agent</strong> is software powered by Large Language Models (LLMs) that combines reasoning, memory, and tool access to complete multi-step business workflows autonomously—unlike rigid rule-based chat widgets.</p>
@@ -98,20 +114,30 @@ export const blogPosts: Record<string, BlogPost> = {
       <p>Explore our <a href="/services/ai-agents">Custom AI Agent Development</a> options (starting at ₹25,000 / ~$270 USD for chatbots and ₹75,000 / ~$811 USD for smart agents).</p>
     `,
     faq: [
-      { question: 'What is an AI Agent?', answer: 'An AI Agent is an autonomous program powered by LLMs that can observe inputs, make structured decisions, and execute actions using external tools like APIs, databases, and third-party apps.' }
-    ]
+      {
+        question: 'What is an AI Agent?',
+        answer:
+          'An AI Agent is an autonomous program powered by LLMs that can observe inputs, make structured decisions, and execute actions using external tools like APIs, databases, and third-party apps.',
+      },
+    ],
   },
   'best-ai-agencies-bangalore': {
     slug: 'best-ai-agencies-bangalore',
     title: 'How to Choose an AI Agency in Bangalore (2026 Buyer Guide)',
     seoTitle: 'Choosing an AI Agency in Bangalore (2026)',
-    excerpt: 'A practical breakdown of the 3 types of AI development partners in Bangalore, typical budgets, and what to evaluate before hiring.',
+    excerpt:
+      'A practical breakdown of the 3 types of AI development partners in Bangalore, typical budgets, and what to evaluate before hiring.',
     category: 'Industry',
     readTime: '3 min read',
     date: 'May 25, 2026',
     dateIso: '2026-05-25',
     tags: ['Bangalore', 'AI Agency', 'Buyer Guide'],
-    keywords: ['best AI agency Bangalore', 'AI companies Bangalore', 'AI development company India', 'AI web developers Bangalore'],
+    keywords: [
+      'best AI agency Bangalore',
+      'AI companies Bangalore',
+      'AI development company India',
+      'AI web developers Bangalore',
+    ],
     contentHtml: `
       <h2>Three Types of AI Partners in Bangalore</h2>
       <p>Bangalore offers deep engineering talent across three distinct agency models. Choosing the right fit depends on your budget, timeline, and whether you need custom model training or fast production systems.</p>
@@ -129,20 +155,30 @@ export const blogPosts: Record<string, BlogPost> = {
       </ul>
     `,
     faq: [
-      { question: 'What should startups look for in an AI agency in Bangalore?', answer: 'Prioritize live production links, clear fixed-price milestones, modern frameworks (such as Next.js and Flutter), full code/IP ownership, and transparent post-launch support terms.' }
-    ]
+      {
+        question: 'What should startups look for in an AI agency in Bangalore?',
+        answer:
+          'Prioritize live production links, clear fixed-price milestones, modern frameworks (such as Next.js and Flutter), full code/IP ownership, and transparent post-launch support terms.',
+      },
+    ],
   },
   'nextjs-vs-wordpress-ai-websites': {
     slug: 'nextjs-vs-wordpress-ai-websites',
     title: 'Next.js vs WordPress for AI Websites: Which Should You Choose in 2026?',
     seoTitle: 'Next.js vs WordPress for AI Websites (2026)',
-    excerpt: 'A practical comparison of Next.js and WordPress for AI-powered websites covering speed, streaming AI UX, security, and SEO.',
+    excerpt:
+      'A practical comparison of Next.js and WordPress for AI-powered websites covering speed, streaming AI UX, security, and SEO.',
     category: 'Web Development',
     readTime: '3 min read',
     date: 'May 22, 2026',
     dateIso: '2026-05-22',
     tags: ['Next.js', 'WordPress', 'Web Dev'],
-    keywords: ['Next.js vs WordPress', 'best framework for AI website', 'Nextjs performance SEO', 'WordPress AI integration'],
+    keywords: [
+      'Next.js vs WordPress',
+      'best framework for AI website',
+      'Nextjs performance SEO',
+      'WordPress AI integration',
+    ],
     contentHtml: `
       <h2>Core Architecture Differences</h2>
       <p>For static brochures or editor-heavy newsrooms, WordPress remains familiar. For AI-powered platforms with streaming chat, interactive calculators, and fast Core Web Vitals, <strong>Next.js</strong> has a decisive technical edge.</p>
@@ -154,19 +190,25 @@ export const blogPosts: Record<string, BlogPost> = {
       </ul>
       <h3>WordPress (PHP)</h3>
       <p>Quick to launch for simple content sites, but stacking multiple plugins for forms, SEO, caching, and AI embeds often drags down mobile INP/LCP and introduces plugin conflicts. Ready to build fast? Compare our <a href="/services/ai-website-development">AI Website Development</a> plans.</p>
-    `
+    `,
   },
   'startup-mvp-with-ai-30-days': {
     slug: 'startup-mvp-with-ai-30-days',
     title: 'How to Build a Startup MVP with AI in 30 Days (Step-by-Step)',
     seoTitle: 'Build an AI Startup MVP in 30 Days',
-    excerpt: 'The structured 4-week sprint Astras AI uses to take founders from idea to investor-ready MVP with core AI features.',
+    excerpt:
+      'The structured 4-week sprint Astras AI uses to take founders from idea to investor-ready MVP with core AI features.',
     category: 'Startups',
     readTime: '3 min read',
     date: 'May 18, 2026',
     dateIso: '2026-05-18',
     tags: ['Startup', 'MVP', 'AI Development'],
-    keywords: ['build startup MVP fast', 'AI MVP in 30 days', 'rapid software prototyping Bangalore', 'minimum viable product cost'],
+    keywords: [
+      'build startup MVP fast',
+      'AI MVP in 30 days',
+      'rapid software prototyping Bangalore',
+      'minimum viable product cost',
+    ],
     contentHtml: `
       <h2>The 4-Week Sprint Formula</h2>
       <p>Shipping an MVP fast means validating one sharp value proposition—not cramming 50 features into v1. Our <a href="/services/startup-mvp">Startup MVP Acceleration</a> service starts at <strong>₹50,000 (~$541 USD)</strong> and follows four focused weeks:</p>
@@ -184,19 +226,25 @@ export const blogPosts: Record<string, BlogPost> = {
           <span class="text-[#CBD5E1] text-sm">End-to-end testing, responsive polish, SEO metadata, and global edge deployment ready for early users.</span>
         </div>
       </div>
-    `
+    `,
   },
   'flutter-vs-react-native-ai-apps': {
     slug: 'flutter-vs-react-native-ai-apps',
     title: 'Flutter vs React Native for AI Mobile Apps in 2026 — Which is Better?',
     seoTitle: 'Flutter vs React Native for AI Apps (2026)',
-    excerpt: 'Comparing Flutter and React Native for AI-enabled iOS and Android apps — rendering speed, ecosystem fit, and when to pick each.',
+    excerpt:
+      'Comparing Flutter and React Native for AI-enabled iOS and Android apps — rendering speed, ecosystem fit, and when to pick each.',
     category: 'Mobile Development',
     readTime: '3 min read',
     date: 'May 15, 2026',
     dateIso: '2026-05-15',
     tags: ['Flutter', 'React Native', 'Mobile'],
-    keywords: ['Flutter vs React Native mobile apps', 'AI mobile app development India', 'hybrid app compiler latency', 'best cross-platform framework'],
+    keywords: [
+      'Flutter vs React Native mobile apps',
+      'AI mobile app development India',
+      'hybrid app compiler latency',
+      'best cross-platform framework',
+    ],
     contentHtml: `
       <h2>Choosing Your Cross-Platform Stack</h2>
       <p>Both Flutter and React Native ship iOS and Android from one codebase, cutting MVP build costs substantially. The right choice depends on UI complexity and your team's existing web stack.</p>
@@ -204,6 +252,6 @@ export const blogPosts: Record<string, BlogPost> = {
       <p>Compiles ahead-of-time to native machine code and renders with its own engine (Impeller), making it strong for animation-heavy AI UIs, live voice visualizers, and uniform pixel control across Android devices.</p>
       <h3>React Native (JavaScript / TypeScript)</h3>
       <p>Ideal if your product already shares TypeScript types, API clients, and React talent with a Next.js web app. Modern architecture (Fabric/JSI) removes most legacy bridge bottlenecks. See our <a href="/services/mobile-app-development">Mobile App Development</a> plans starting from ₹50,000 (~$541 USD).</p>
-    `
-  }
+    `,
+  },
 };

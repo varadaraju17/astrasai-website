@@ -4,7 +4,8 @@ import LoginCard from '@/components/features/auth/LoginCard';
 
 export const metadata: Metadata = {
   title: 'Sign In',
-  description: 'Sign in or create a free account to access Astras AI Lab tools, saved website previews, and higher daily AI limits.',
+  description:
+    'Sign in or create a free account to access Astras AI Lab tools, saved website previews, and higher daily AI limits.',
   robots: { index: false, follow: false },
 };
 

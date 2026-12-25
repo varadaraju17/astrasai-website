@@ -37,7 +37,7 @@ export default function ChatMessageItem({
         animate={{ opacity: 1, y: 0 }}
         className="flex justify-end"
       >
-        <div className="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-md bg-[#3B82F6]/20 border border-[#60A5FA]/30 text-[#F5F7FB] text-[13.5px] sm:text-[14px] leading-relaxed">
+        <div className="max-w-[82%] break-words px-4 py-2.5 rounded-2xl rounded-br-md bg-[#3B82F6]/20 border border-[#60A5FA]/30 text-[#F5F7FB] text-[13.5px] sm:text-[14px] leading-relaxed">
           {msg.content}
         </div>
       </motion.div>

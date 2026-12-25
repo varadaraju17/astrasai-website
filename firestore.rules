@@ -65,17 +65,22 @@ service cloud.firestore {
       return isAuthenticated() && resource.data.userId == request.auth.uid;
     }
 
+    function isActiveProfile(data) {
+      return data.get('disabled', false) == false && data.get('deletionPending', false) == false;
+    }
+
     // Private PII + privileged role/plan/disabled fields:
     // Owners may read ONLY their own single document; listing & all client writes are denied.
     match /users/{uid} {
-      allow get: if isOwner(uid);
+      allow get: if isOwner(uid) && isActiveProfile(resource.data);
       allow list: if false;
       allow create, update, delete: if false;
     }
 
     // Saved AI website previews: strictly owner-readable, all mutations via Admin SDK.
     match /saved_previews/{previewId} {
-      allow read: if isResourceUserOwner();
+      allow read: if isResourceUserOwner()
+        && isActiveProfile(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
       allow create, update, delete: if false;
     }
 
@@ -93,6 +98,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /admin_logs/{logId} {
+      allow read, write: if false;
+    }
+    match /account_deletions/{deletionId} {
       allow read, write: if false;
     }
 

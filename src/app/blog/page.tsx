@@ -12,13 +12,18 @@ export const metadata: Metadata = {
   description:
     'The Astras AI blog — practical guides on AI websites, mobile apps, AI agents, digital marketing, and startup growth in India.',
   keywords: [
-    'AI blog India', 'AI agency blog Bangalore', 'AI website tutorial India',
-    'AI agent guide', 'digital marketing AI blog', 'startup AI India',
+    'AI blog India',
+    'AI agency blog Bangalore',
+    'AI website tutorial India',
+    'AI agent guide',
+    'digital marketing AI blog',
+    'startup AI India',
   ],
   alternates: { canonical: `${domain}/blog` },
   openGraph: {
     title: 'Blog — Astras AI | AI Insights & Guides',
-    description: "Practical AI tutorials, guides, and pricing breakdowns from Bangalore's AI agency.",
+    description:
+      "Practical AI tutorials, guides, and pricing breakdowns from Bangalore's AI agency.",
     url: `${domain}/blog`,
     locale: 'en_IN',
     images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI Blog' }],
@@ -104,7 +109,8 @@ export default function BlogPage() {
         aria-hidden="true"
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
         style={{
-          background: 'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          background:
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
           filter: 'blur(80px)',
         }}
       />
@@ -122,10 +128,7 @@ export default function BlogPage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-            AI Insights &amp;{' '}
-            <span className="aurora-text">
-              Expert Guides
-            </span>
+            AI Insights &amp; <span className="aurora-text">Expert Guides</span>
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
@@ -160,9 +163,12 @@ export default function BlogPage() {
             <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors leading-snug tracking-tight">
               {featured.title}
             </h2>
-            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">{featured.excerpt}</p>
+            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
+              {featured.excerpt}
+            </p>
             <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#60A5FA] pt-1">
-              Read Article <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              Read Article{' '}
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </span>
           </div>
         </Link>
@@ -197,7 +203,9 @@ export default function BlogPage() {
                   {post.excerpt}
                 </p>
                 <div className="pt-4 mt-2 border-t border-white/[0.07] flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
-                  <span>{post.readTime} · {post.date}</span>
+                  <span>
+                    {post.readTime} · {post.date}
+                  </span>
                   <ArrowUpRight className="w-4 h-4 text-[#60A5FA]" />
                 </div>
               </div>

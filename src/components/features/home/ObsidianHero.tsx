@@ -35,18 +35,15 @@ export default function ObsidianHero() {
           </div>
 
           <h1 className="font-bold text-4xl sm:text-6xl xl:text-[4.25rem] leading-[1.05] tracking-[-0.04em] text-[#F8FAFC]">
-            We build{' '}
-            <span className="aurora-text">
-              AI-Powered Digital Weapons
-            </span>{' '}
-            that multiply your growth
+            We build <span className="aurora-text">AI-Powered Digital Weapons</span> that multiply
+            your growth
           </h1>
 
           <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl leading-relaxed">
-            High-converting <span className="text-cyan-200 font-medium">AI Websites</span>, cross-platform{' '}
-            <span className="text-indigo-200 font-medium">Mobile Apps</span>, and autonomous{' '}
-            <span className="text-fuchsia-200 font-medium">AI Agents</span>. Engineered with precision
-            architecture that multiplies your throughput.
+            High-converting <span className="text-cyan-200 font-medium">AI Websites</span>,
+            cross-platform <span className="text-indigo-200 font-medium">Mobile Apps</span>, and
+            autonomous <span className="text-fuchsia-200 font-medium">AI Agents</span>. Engineered
+            with precision architecture that multiplies your throughput.
           </p>
 
           <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -76,7 +73,13 @@ export default function ObsidianHero() {
 
           <div className="flex flex-wrap gap-2 pt-3">
             {HERO_TAGS.map((tag, i) => {
-              const dotColors = ['bg-cyan-400', 'bg-blue-400', 'bg-violet-400', 'bg-pink-400', 'bg-emerald-400'];
+              const dotColors = [
+                'bg-cyan-400',
+                'bg-blue-400',
+                'bg-violet-400',
+                'bg-pink-400',
+                'bg-emerald-400',
+              ];
               return (
                 <span
                   key={tag}
@@ -123,19 +126,25 @@ export default function ObsidianHero() {
                 <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-[#05070E]/82 backdrop-blur-xl border border-white/[0.12] p-4 grid grid-cols-3 gap-3 text-center">
                   <div>
                     <div className="text-lg font-bold font-mono text-[#F8FAFC]">99.99%</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Uptime</div>
+                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                      Uptime
+                    </div>
                   </div>
                   <div className="border-x border-white/10">
                     <div className="text-lg font-bold font-mono bg-gradient-to-r from-cyan-300 to-blue-400 bg-clip-text text-transparent">
                       60%
                     </div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Cost Cut</div>
+                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                      Cost Cut
+                    </div>
                   </div>
                   <div>
                     <div className="text-lg font-bold font-mono bg-gradient-to-r from-violet-300 to-pink-400 bg-clip-text text-transparent">
                       24/7
                     </div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">AI Agents</div>
+                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                      AI Agents
+                    </div>
                   </div>
                 </div>
               </div>
@@ -149,7 +158,9 @@ export default function ObsidianHero() {
         <div className="grid grid-cols-2 md:grid-cols-4 rounded-[15px] bg-[#0B101C]/90 backdrop-blur-md overflow-hidden divide-x divide-y md:divide-y-0 divide-white/[0.08]">
           {METRICS.map((item) => (
             <div key={item.v} className="px-6 py-5 text-center md:text-left">
-              <div className={`text-2xl font-bold font-mono tracking-tight bg-gradient-to-r ${item.cls} bg-clip-text text-transparent`}>
+              <div
+                className={`text-2xl font-bold font-mono tracking-tight bg-gradient-to-r ${item.cls} bg-clip-text text-transparent`}
+              >
                 {item.k}
               </div>
               <div className="text-xs text-[#94A3B8] mt-1">{item.v}</div>

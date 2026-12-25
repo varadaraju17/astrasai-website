@@ -1,6 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import type { ReferenceSummary } from '@/types';
+import { withinDeadline } from '@/lib/ai/deadline';
 import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
 import { resolvePublicHost } from '@/lib/demo/urlSafety';
 
@@ -109,7 +110,12 @@ interface PinnedResponse {
  * Fetches a URL while pinning DNS resolution to the pre-validated public IP,
  * preserving TLS SNI/certificate verification and defeating DNS rebinding (TOCTOU).
  */
-function fetchPinnedHtml(url: URL, pinnedIp: string, family: 4 | 6): Promise<PinnedResponse> {
+function fetchPinnedHtml(
+  url: URL,
+  pinnedIp: string,
+  family: 4 | 6,
+  signal?: AbortSignal
+): Promise<PinnedResponse> {
   return new Promise((resolve, reject) => {
     const isHttps = url.protocol === 'https:';
     const client = isHttps ? https : http;
@@ -132,6 +138,7 @@ function fetchPinnedHtml(url: URL, pinnedIp: string, family: 4 | 6): Promise<Pin
           'Accept-Encoding': 'identity',
         },
         timeout: 6000,
+        signal,
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -194,10 +201,11 @@ function fetchPinnedHtml(url: URL, pinnedIp: string, family: 4 | 6): Promise<Pin
 }
 
 export async function fetchReferenceSummary(
-  startUrl: URL
+  startUrl: URL,
+  signal?: AbortSignal
 ): Promise<{ summary: ReferenceSummary | null; note?: string }> {
   const cacheKey = buildCacheKey('ref', hashCacheKey(startUrl.toString()));
-  const cached = await cacheGet<ReferenceSummary>(cacheKey);
+  const cached = await cacheGet<ReferenceSummary>(cacheKey, signal);
   if (cached) {
     return { summary: cached };
   }
@@ -212,7 +220,9 @@ export async function fetchReferenceSummary(
       };
     }
 
-    const resolved = await resolvePublicHost(currentUrl.hostname);
+    signal?.throwIfAborted();
+    const resolution = resolvePublicHost(currentUrl.hostname);
+    const resolved = await (signal ? withinDeadline(resolution, signal) : resolution);
     if (!resolved.ok) {
       return {
         summary: null,
@@ -222,7 +232,7 @@ export async function fetchReferenceSummary(
 
     let res: PinnedResponse;
     try {
-      res = await fetchPinnedHtml(currentUrl, resolved.address, resolved.family);
+      res = await fetchPinnedHtml(currentUrl, resolved.address, resolved.family, signal);
     } catch {
       return {
         summary: null,
@@ -284,7 +294,9 @@ export async function fetchReferenceSummary(
         note: 'Reference website returned very little HTML content. Generated from your brief instead.',
       };
     }
-    await cacheSet(cacheKey, summary, REF_CACHE_TTL_SECONDS);
+    const cacheWrite = cacheSet(cacheKey, summary, REF_CACHE_TTL_SECONDS);
+    if (signal) await withinDeadline(cacheWrite, signal).catch(() => {});
+    else await cacheWrite;
     return { summary };
   }
 

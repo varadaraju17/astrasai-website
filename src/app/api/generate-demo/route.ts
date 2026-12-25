@@ -1,9 +1,12 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import type { DemoInput, TokenUsage } from '@/types';
+import { recordUserUsage } from '@/lib/account/usage';
+import { withinDeadline } from '@/lib/ai/deadline';
 import { getOptionalAuthUser } from '@/lib/auth/session';
 import { TIER_QUOTAS } from '@/data/quotas';
+import { hashCacheKey } from '@/lib/cache/redisCache';
 import { proxyGenerateDemoToFastApi } from '@/lib/demo/fastApiProxy';
 import { generateDemoLocally } from '@/lib/demo/localGenerator';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
@@ -18,11 +21,13 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import { checkGlobalDailyLimit, checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { reserveAiQuota } from '@/lib/security/rateLimit';
 import { generateDemoSchema, normalizeHex } from '@/lib/security/schemas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
+const REQUEST_TIMEOUT_MS = 56_000;
+const PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS = 30_000;
 const MAX_BODY_BYTES = 16 * 1024;
 const GLOBAL_DAILY_LIMIT = Math.max(1, Number(process.env.DEMO_GLOBAL_DAILY_LIMIT || 200));
 
@@ -40,8 +45,7 @@ async function recordUsageEvent(
   const db = getAdminDb();
   if (!db) return;
   try {
-    await db.collection('usage_events').add({
-      userId,
+    await recordUserUsage(db, userId, {
       tool: 'generate-demo',
       provider,
       ok,
@@ -61,10 +65,11 @@ async function recordUsageEvent(
 
 export async function POST(req: Request) {
   const requestId = getRequestId(req);
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
   try {
     if (!isAllowedOrigin(req)) return withRequestId(forbiddenOriginResponse(), requestId);
 
-    const user = await getOptionalAuthUser(req);
+    const user = await withinDeadline(getOptionalAuthUser(req), signal);
     if (!user) {
       return withRequestId(
         NextResponse.json(
@@ -87,7 +92,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const sysSettings = await getSystemSettings();
+    const sysSettings = await withinDeadline(getSystemSettings(), signal);
     if (!sysSettings.demoEnabled && user.role !== 'admin') {
       return withRequestId(
         NextResponse.json(
@@ -102,7 +107,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const bodyResult = await readJsonWithLimit(req, MAX_BODY_BYTES);
+    const bodyResult = await withinDeadline(readJsonWithLimit(req, MAX_BODY_BYTES), signal);
     if (!bodyResult.ok) {
       if (bodyResult.reason === 'too_large') {
         return withRequestId(payloadTooLargeResponse(), requestId);
@@ -145,7 +150,9 @@ export async function POST(req: Request) {
       openRouterKey && openRouterKey !== 'your_openrouter_api_key_here'
     );
 
-    if (!hasGemini && !hasOpenRouter) {
+    const fastApiUrl = process.env.FASTAPI_URL?.trim().replace(/\/+$/, '') || '';
+    const hasLocalProvider = hasGemini || hasOpenRouter;
+    if (!fastApiUrl && !hasLocalProvider) {
       return withRequestId(
         NextResponse.json(
           {
@@ -158,53 +165,72 @@ export async function POST(req: Request) {
       );
     }
 
+    const idempotencyKey = req.headers.get('Idempotency-Key');
+    if (idempotencyKey !== null && !/^[a-zA-Z0-9._-]{1,128}$/.test(idempotencyKey)) {
+      return withRequestId(
+        NextResponse.json({ error: 'Invalid Idempotency-Key header.' }, { status: 400 }),
+        requestId
+      );
+    }
+
     const tierConfig = TIER_QUOTAS[user.tier];
-    if (tierConfig.previewCooldownSeconds > 0) {
-      const cooldown = await checkRateLimit(
-        'generate-demo-cd',
-        user.uid,
-        1,
-        tierConfig.previewCooldownSeconds
-      );
-      if (!cooldown.ok) {
-        return withRequestId(
-          rateLimitedResponse(
-            `Please wait ${cooldown.retryAfter} second${cooldown.retryAfter === 1 ? '' : 's'} before generating another preview.`,
-            cooldown.retryAfter
-          ),
-          requestId
-        );
-      }
-    }
-
-    const dailyLimit = await checkRateLimit(
-      `demo-day:${getUtcDayBucket()}`,
-      user.uid,
-      tierConfig.previewsPerDay,
-      86_400
-    );
-    if (!dailyLimit.ok) {
-      return withRequestId(
-        rateLimitedResponse(
-          `You have reached your daily limit of ${tierConfig.previewsPerDay} preview${tierConfig.previewsPerDay === 1 ? '' : 's'} (${tierConfig.label}). Upgrade for higher daily limits or try again tomorrow.`,
-          dailyLimit.retryAfter
-        ),
-        requestId
-      );
-    }
-
-    const globalLimit = await checkGlobalDailyLimit(
+    const quota = await reserveAiQuota(
       'generate-demo',
-      sysSettings.demoDailyLimit || GLOBAL_DAILY_LIMIT
+      user.uid,
+      {
+        cooldown: tierConfig.previewCooldownSeconds,
+        daily: tierConfig.previewsPerDay,
+        global: sysSettings.demoDailyLimit || GLOBAL_DAILY_LIMIT,
+        idempotencyKey: idempotencyKey ? hashCacheKey(idempotencyKey) : undefined,
+      },
+      signal
     );
-    if (!globalLimit.ok) {
-      return withRequestId(
-        rateLimitedResponse(
-          'Daily preview capacity has been reached. Please try again shortly or contact services@astrasai.in.',
-          globalLimit.retryAfter
-        ),
-        requestId
-      );
+    if (!quota.ok) {
+      switch (quota.reason) {
+        case 'duplicate':
+          return withRequestId(
+            NextResponse.json(
+              { error: 'This preview request has already been submitted.' },
+              { status: 409 }
+            ),
+            requestId
+          );
+        case 'unavailable':
+          return withRequestId(
+            NextResponse.json(
+              {
+                error:
+                  'The preview generator is temporarily unavailable. Please try again shortly.',
+              },
+              { status: 503 }
+            ),
+            requestId
+          );
+        case 'cooldown':
+          return withRequestId(
+            rateLimitedResponse(
+              `Please wait ${quota.retryAfter} second${quota.retryAfter === 1 ? '' : 's'} before generating another preview.`,
+              quota.retryAfter
+            ),
+            requestId
+          );
+        case 'daily':
+          return withRequestId(
+            rateLimitedResponse(
+              `You have reached your daily limit of ${tierConfig.previewsPerDay} preview${tierConfig.previewsPerDay === 1 ? '' : 's'} (${tierConfig.label}). Upgrade for higher daily limits or try again tomorrow.`,
+              quota.retryAfter
+            ),
+            requestId
+          );
+        case 'global':
+          return withRequestId(
+            rateLimitedResponse(
+              'Daily preview capacity has been reached. Please try again shortly or contact services@astrasai.in.',
+              quota.retryAfter
+            ),
+            requestId
+          );
+      }
     }
 
     const input: DemoInput = {
@@ -219,25 +245,44 @@ export async function POST(req: Request) {
       referenceMode: parsed.data.referenceMode,
     };
 
-    const ip = getClientIp(req);
-    const fastApiUrl = process.env.FASTAPI_URL?.trim().replace(/\/+$/, '') || '';
     if (fastApiUrl) {
-      const proxyResult = await proxyGenerateDemoToFastApi({
-        fastApiUrl,
-        user,
-        ip,
-        requestId,
-        input,
-        referenceUrl: refParsed.url ? refParsed.url.toString() : '',
-      });
+      const proxySignal = hasLocalProvider
+        ? AbortSignal.any([signal, AbortSignal.timeout(PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS)])
+        : signal;
+      const proxyResult = await withinDeadline(
+        proxyGenerateDemoToFastApi({
+          fastApiUrl,
+          user,
+          ip: getClientIp(req),
+          requestId,
+          input,
+          referenceUrl: parsed.data.referenceUrl,
+          signal: proxySignal,
+          backendTimeoutMs: hasLocalProvider
+            ? PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS - 2_000
+            : undefined,
+        }),
+        signal
+      );
+      if (proxyResult.kind === 'unconfirmed') {
+        after(() => recordUsageEvent(user.uid, 'fastapi', false));
+        return withRequestId(
+          NextResponse.json(
+            {
+              error:
+                'The preview generator could not confirm the result in time. Please try again shortly.',
+            },
+            { status: 504 }
+          ),
+          requestId
+        );
+      }
       if (proxyResult.kind === 'passthrough_error') {
         return withRequestId(
           NextResponse.json(
             {
               error: proxyResult.error,
-              ...(proxyResult.status === 429
-                ? { retryAfter: proxyResult.retryAfter ?? 30 }
-                : {}),
+              ...(proxyResult.status === 429 ? { retryAfter: proxyResult.retryAfter ?? 30 } : {}),
             },
             {
               status: proxyResult.status,
@@ -251,7 +296,7 @@ export async function POST(req: Request) {
         );
       }
       if (proxyResult.kind === 'ok') {
-        void recordUsageEvent(user.uid, 'fastapi', true);
+        after(() => recordUsageEvent(user.uid, 'fastapi', true, proxyResult.usage));
         return withRequestId(
           NextResponse.json(
             {
@@ -270,17 +315,23 @@ export async function POST(req: Request) {
       }
     }
 
-    const local = await generateDemoLocally({
-      input,
-      referenceUrl: refParsed.url,
-      hasGemini,
-      geminiKey,
-      hasOpenRouter,
-      openRouterKey,
-      requestId,
-    });
-    if (local.html) {
-      void recordUsageEvent(user.uid, local.provider, true, local.usage);
+    const local = hasLocalProvider
+      ? await withinDeadline(
+          generateDemoLocally({
+            input,
+            referenceUrl: refParsed.url,
+            hasGemini,
+            geminiKey,
+            hasOpenRouter,
+            openRouterKey,
+            requestId,
+            signal,
+          }),
+          signal
+        )
+      : null;
+    if (local?.html) {
+      after(() => recordUsageEvent(user.uid, local.provider, true, local.usage));
       return withRequestId(
         NextResponse.json(
           {
@@ -295,7 +346,9 @@ export async function POST(req: Request) {
       );
     }
 
-    void recordUsageEvent(user.uid, 'none', false);
+    after(() =>
+      recordUsageEvent(user.uid, fastApiUrl && !hasLocalProvider ? 'fastapi' : 'none', false)
+    );
     return withRequestId(
       NextResponse.json(
         {
@@ -307,6 +360,15 @@ export async function POST(req: Request) {
       requestId
     );
   } catch (err) {
+    if (signal.aborted) {
+      return withRequestId(
+        NextResponse.json(
+          { error: 'The preview generator took too long to respond. Please try again.' },
+          { status: 504 }
+        ),
+        requestId
+      );
+    }
     Sentry.captureException(err);
     console.error('Error in /api/generate-demo:', err instanceof Error ? err.message : 'Unknown');
     return withRequestId(

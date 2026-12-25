@@ -12,8 +12,12 @@ export const metadata: Metadata = {
   description:
     "Get answers to common questions about Astras AI — Bangalore's leading AI agency. Learn about pricing, timelines, services, AI agents, and how we can help your business.",
   keywords: [
-    'Astras AI FAQ', 'AI agency questions', 'AI website cost India',
-    'AI agent development questions', 'Astras AI pricing', 'AI services Bangalore FAQ',
+    'Astras AI FAQ',
+    'AI agency questions',
+    'AI website cost India',
+    'AI agent development questions',
+    'Astras AI pricing',
+    'AI services Bangalore FAQ',
   ],
   alternates: { canonical: `${domain}/faq` },
   openGraph: {
@@ -123,10 +127,7 @@ export default function FAQPage() {
             </div>
 
             <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
-              Frequently Asked{' '}
-              <span className="aurora-text">
-                Questions
-              </span>
+              Frequently Asked <span className="aurora-text">Questions</span>
             </h1>
 
             <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">

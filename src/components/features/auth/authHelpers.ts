@@ -11,7 +11,7 @@ export const AUTH_INPUT_CLASS =
 
 export function getSafeRedirectPath(raw: string | null): string {
   if (!raw) return '/dashboard';
-  if (raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\')) return raw;
+  if (raw.startsWith('/') && !raw.startsWith('//') && !/[\\\t\r\n]/.test(raw)) return raw;
   return '/dashboard';
 }
 
@@ -40,6 +40,7 @@ export function formatAuthError(err: unknown): string {
   }
   if (msg.includes('weak-password')) return 'Password must be at least 6 characters long.';
   if (msg.includes('invalid-email')) return 'Please enter a valid email address.';
-  if (msg.includes('too-many-requests')) return 'Too many attempts. Please wait a moment and try again.';
+  if (msg.includes('too-many-requests'))
+    return 'Too many attempts. Please wait a moment and try again.';
   return msg || 'Sign-in failed. Please try again.';
 }

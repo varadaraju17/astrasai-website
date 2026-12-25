@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   Activity,
   Clock,
@@ -19,17 +18,13 @@ import { useAuth } from '@/components/features/auth/AuthContext';
 import DashboardOverviewTab from '@/components/features/dashboard/DashboardOverviewTab';
 import PreviewModal from '@/components/features/dashboard/PreviewModal';
 import ProfileSettingsTab from '@/components/features/dashboard/ProfileSettingsTab';
+import { useDashboardData } from '@/components/features/dashboard/useDashboardData';
+import WorkspaceError from '@/components/ui/WorkspaceError';
+import { navigateWithDocumentPolicy } from '@/components/layout/DocumentPolicyBoundary';
+import { downloadPreviewHtml } from '@/lib/demo/downloadPreview';
 import SavedPreviewsTab from '@/components/features/dashboard/SavedPreviewsTab';
 
 type DashTab = 'overview' | 'previews' | 'activity' | 'profile';
-
-interface UserEventItem {
-  id: string;
-  tool: string;
-  provider: string;
-  ok: boolean;
-  createdAt: string;
-}
 
 function getUtcResetCountdown(): string {
   const now = new Date();
@@ -41,12 +36,30 @@ function getUtcResetCountdown(): string {
 }
 
 export default function DashboardClient() {
-  const router = useRouter();
-  const { profile, quotas, loading, signOut, refreshSession, sendPasswordReset } = useAuth();
+  const {
+    profile,
+    quotas,
+    loading,
+    signOut,
+    refreshSession,
+    sendPasswordReset,
+    sessionError,
+    sessionExpired,
+    expireSession,
+  } = useAuth();
   const [activeTab, setActiveTab] = useState<DashTab>('overview');
-  const [previews, setPreviews] = useState<SavedPreviewSummary[]>([]);
-  const [events, setEvents] = useState<UserEventItem[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const [actionError, setActionError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+  const dashboard = useDashboardData(profile?.uid, expireSession);
+  const {
+    previews,
+    events,
+    previewsError,
+    activityError,
+    loadingPreviews,
+    loadingActivity,
+    retry,
+  } = dashboard;
   const [modalPreview, setModalPreview] = useState<{
     title: string;
     industry: string;
@@ -54,84 +67,87 @@ export default function DashboardClient() {
   } | null>(null);
   const [resetIn] = useState(getUtcResetCountdown);
 
-  // Ensure /dashboard loads with demoPreviewCsp so saved previews in PreviewModal
-  // can load Tailwind CDN and Google Fonts inside the sandboxed srcDoc iframe.
   useEffect(() => {
-    try {
-      const navEntry = window.performance.getEntriesByType('navigation')[0] as
-        | PerformanceNavigationTiming
-        | undefined;
-      if (!navEntry?.name) return;
-      const initialPath = new URL(navEntry.name).pathname;
-      if (initialPath !== '/dashboard' && initialPath !== '/demo-preview') {
-        window.location.replace(window.location.href);
-      }
-    } catch {
-      // Ignore navigation timing errors in restricted environments
+    if (!loading && !profile && !sessionError && !signingOut) {
+      navigateWithDocumentPolicy(
+        sessionExpired ? '/login?next=/dashboard&expired=1' : '/login?next=/dashboard',
+        'replace'
+      );
     }
-  }, []);
-
-  useEffect(() => {
-    if (!loading && !profile) {
-      router.replace('/login?next=/dashboard');
-      return;
-    }
-    if (!profile) return;
-
-    let active = true;
-    Promise.all([
-      fetch('/api/previews', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/account/activity', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
-    ])
-      .then(([prevData, actData]: [{ previews?: SavedPreviewSummary[] } | null, { events?: UserEventItem[] } | null]) => {
-        if (!active) return;
-        if (prevData?.previews) setPreviews(prevData.previews);
-        if (actData?.events) setEvents(actData.events);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingData(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [loading, profile, router]);
+  }, [loading, profile, sessionError, sessionExpired, signingOut]);
 
   const triggerDownload = (title: string, html: string) => {
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'preview'}.html`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadPreviewHtml(
+      html,
+      `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'preview'}.html`
+    );
+  };
+
+  const getSavedHtml = async (id: string) => {
+    const res = await fetch(`/api/previews/${id}`, { cache: 'no-store' });
+    if (res.status === 401) {
+      expireSession();
+      return;
+    }
+    if (!res.ok) throw new Error('Saved preview request failed');
+    const data = (await res.json()) as { html?: string };
+    if (!data?.html || typeof data.html !== 'string') throw new Error('Missing saved preview');
+    return data.html;
   };
 
   const openPreview = async (preview: SavedPreviewSummary) => {
-    const res = await fetch(`/api/previews/${preview.id}`);
-    if (!res.ok) return;
-    const data = (await res.json()) as { html?: string };
-    if (data.html) {
-      setModalPreview({ title: preview.businessName, industry: preview.industry, html: data.html });
+    setActionError('');
+    try {
+      const html = await getSavedHtml(preview.id);
+      if (html) setModalPreview({ title: preview.businessName, industry: preview.industry, html });
+    } catch {
+      setActionError('Could not open the saved preview. Please try again.');
     }
   };
 
   const handleDownloadPreview = async (preview: SavedPreviewSummary) => {
-    const res = await fetch(`/api/previews/${preview.id}`);
-    if (!res.ok) return;
-    const data = (await res.json()) as { html?: string };
-    if (data.html) triggerDownload(preview.businessName, data.html);
+    setActionError('');
+    try {
+      const html = await getSavedHtml(preview.id);
+      if (html) triggerDownload(preview.businessName, html);
+    } catch {
+      setActionError('Could not download the saved preview. Please try again.');
+    }
   };
 
   const handleDeletePreview = async (id: string) => {
-    const res = await fetch(`/api/previews/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setPreviews((prev) => prev.filter((p) => p.id !== id));
+    setActionError('');
+    try {
+      const res = await fetch(`/api/previews/${id}`, { method: 'DELETE' });
+      if (res.status === 401) {
+        expireSession();
+        return false;
+      }
+      if (!res.ok) throw new Error('Delete failed');
+      dashboard.removePreview(id);
       await refreshSession();
+      return true;
+    } catch {
+      setActionError('Could not delete the saved preview. Please try again.');
+      return false;
     }
   };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    setActionError('');
+    try {
+      await signOut();
+      navigateWithDocumentPolicy('/');
+    } catch {
+      setActionError('Could not sign out. Please try again.');
+      setSigningOut(false);
+    }
+  };
+
+  if (!profile && sessionError) {
+    return <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />;
+  }
 
   if (loading || !profile) {
     return (
@@ -142,9 +158,18 @@ export default function DashboardClient() {
     );
   }
 
-  const tabs: Array<{ id: DashTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: DashTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'overview', label: 'Overview', icon: Sparkles },
-    { id: 'previews', label: `Saved Previews (${previews.length})`, icon: LayoutGrid },
+    {
+      id: 'previews',
+      label:
+        loadingPreviews || previewsError ? 'Saved Previews' : `Saved Previews (${previews.length})`,
+      icon: LayoutGrid,
+    },
     { id: 'activity', label: 'My Activity', icon: Activity },
     { id: 'profile', label: 'Profile & Settings', icon: Settings },
   ];
@@ -153,70 +178,69 @@ export default function DashboardClient() {
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="rounded-[26px] p-[1px] bg-gradient-to-r from-cyan-400/35 via-indigo-400/35 to-pink-400/35 shadow-[0_24px_70px_rgba(99,102,241,0.14)]">
-      <div className="rounded-[25px] bg-gradient-to-br from-[#0B101C] via-[#0E1328] to-[#0B0F1F] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full"
-          style={{
-            background: 'radial-gradient(circle, rgba(168,85,247,0.22), rgba(34,211,238,0.12) 45%, transparent 72%)',
-          }}
-        />
-        <div className="relative flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-2xl border border-[#60A5FA]/35 bg-[#3B82F6]/15 flex items-center justify-center text-xl font-bold text-[#93C5FD] shrink-0">
-            {profile.displayName.charAt(0).toUpperCase()}
-          </div>
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
-                <Shield className="w-3 h-3" />
-                {quotas?.tierLabel || 'Member'}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
-                <Clock className="w-3 h-3" />
-                Quotas reset in {resetIn}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight truncate">
-              Welcome, {profile.displayName}
-            </h1>
-            <p className="text-xs text-[#94A3B8] truncate">
-              {profile.email}
-              {profile.company ? ` · ${profile.company}` : ''}
-              {profile.useCase ? ` · ${profile.useCase}` : ''}
-            </p>
-          </div>
-        </div>
-
-        <div className="relative flex flex-wrap gap-2.5">
-          {profile.role === 'admin' && (
-            <Link
-              href="/admin"
-              className="px-4 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-sm font-semibold inline-flex items-center gap-1.5"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Admin Console
-            </Link>
-          )}
-          <Link
-            href="/demo-preview"
-            className="aurora-btn px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
-          >
-            <Sparkles className="w-4 h-4" />
-            New Preview
-          </Link>
-          <button
-            type="button"
-            onClick={async () => {
-              await signOut();
-              router.push('/');
+        <div className="rounded-[25px] bg-gradient-to-br from-[#0B101C] via-[#0E1328] to-[#0B0F1F] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(168,85,247,0.22), rgba(34,211,238,0.12) 45%, transparent 72%)',
             }}
-            className="px-3.5 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-1.5"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </button>
+          />
+          <div className="relative flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-2xl border border-[#60A5FA]/35 bg-[#3B82F6]/15 flex items-center justify-center text-xl font-bold text-[#93C5FD] shrink-0">
+              {profile.displayName.charAt(0).toUpperCase()}
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                  <Shield className="w-3 h-3" />
+                  {quotas?.tierLabel || 'Member'}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
+                  <Clock className="w-3 h-3" />
+                  Quotas reset in {resetIn}
+                </span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight truncate">
+                Welcome, {profile.displayName}
+              </h1>
+              <p className="text-xs text-[#94A3B8] truncate">
+                {profile.email}
+                {profile.company ? ` · ${profile.company}` : ''}
+                {profile.useCase ? ` · ${profile.useCase}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative flex flex-wrap gap-2.5">
+            {profile.role === 'admin' && (
+              <Link
+                href="/admin"
+                className="px-4 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Admin Console
+              </Link>
+            )}
+            <Link
+              href="/demo-preview"
+              className="aurora-btn px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              New Preview
+            </Link>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void handleSignOut()}
+              className="px-3.5 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out
+            </button>
+          </div>
         </div>
-      </div>
       </div>
 
       {/* Onboarding Prompt for Google users missing details */}
@@ -233,6 +257,11 @@ export default function DashboardClient() {
             Complete Profile →
           </button>
         </div>
+      )}
+
+      {actionError && <WorkspaceError message={actionError} />}
+      {sessionError && (
+        <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
       )}
 
       {/* Navigation Tabs */}
@@ -271,7 +300,9 @@ export default function DashboardClient() {
       {activeTab === 'previews' && (
         <SavedPreviewsTab
           previews={previews}
-          loading={loadingData}
+          loading={loadingPreviews}
+          error={previewsError}
+          onRetry={retry}
           onOpenPreview={openPreview}
           onDownloadPreview={handleDownloadPreview}
           onDeletePreview={handleDeletePreview}
@@ -282,12 +313,21 @@ export default function DashboardClient() {
       {activeTab === 'activity' && (
         <div className="rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 sm:p-7 space-y-4">
           <h2 className="text-xl font-bold text-[#F5F7FB]">Recent Activity</h2>
-          {events.length === 0 ? (
+          {loadingActivity ? (
+            <p role="status" className="text-sm text-[#94A3B8] py-8 text-center">
+              Loading recent activity...
+            </p>
+          ) : activityError ? (
+            <WorkspaceError message={activityError} onRetry={retry} />
+          ) : events.length === 0 ? (
             <p className="text-sm text-[#94A3B8] py-8 text-center">No activity logged yet.</p>
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {events.map((ev) => (
-                <div key={ev.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div
+                  key={ev.id}
+                  className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
                   <div className="flex items-center gap-2.5">
                     <span
                       className={`w-2 h-2 rounded-full ${ev.ok ? 'bg-emerald-400' : 'bg-rose-400'}`}
@@ -311,9 +351,16 @@ export default function DashboardClient() {
           profile={profile}
           onSaved={refreshSession}
           onResetPassword={sendPasswordReset}
+          onSessionExpired={expireSession}
           onAccountDeleted={async () => {
-            await signOut();
-            router.push('/');
+            setSigningOut(true);
+            try {
+              await signOut();
+              navigateWithDocumentPolicy('/');
+            } catch {
+              setSigningOut(false);
+              throw new Error('Account deleted, but sign-out could not finish. Please try again.');
+            }
           }}
         />
       )}

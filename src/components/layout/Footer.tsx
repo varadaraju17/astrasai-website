@@ -1,10 +1,20 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { Instagram, Linkedin, MessageCircle, Mail, Phone, MapPin, Youtube, Facebook, ExternalLink } from "lucide-react";
-import { BRAND, SOCIAL_LINKS } from "@/data/siteData";
+import React from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  Instagram,
+  Linkedin,
+  MessageCircle,
+  Mail,
+  Phone,
+  MapPin,
+  Youtube,
+  Facebook,
+  ExternalLink,
+} from 'lucide-react';
+import { BRAND, SOCIAL_LINKS } from '@/data/siteData';
 
 const Footer = () => {
   return (
@@ -31,11 +41,11 @@ const Footer = () => {
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {[
-                { name: "Instagram", icon: Instagram, href: SOCIAL_LINKS.instagram },
-                { name: "LinkedIn", icon: Linkedin, href: SOCIAL_LINKS.linkedin },
-                { name: "YouTube", icon: Youtube, href: SOCIAL_LINKS.youtube },
-                { name: "Facebook", icon: Facebook, href: SOCIAL_LINKS.facebook },
-                { name: "WhatsApp", icon: MessageCircle, href: SOCIAL_LINKS.whatsapp },
+                { name: 'Instagram', icon: Instagram, href: SOCIAL_LINKS.instagram },
+                { name: 'LinkedIn', icon: Linkedin, href: SOCIAL_LINKS.linkedin },
+                { name: 'YouTube', icon: Youtube, href: SOCIAL_LINKS.youtube },
+                { name: 'Facebook', icon: Facebook, href: SOCIAL_LINKS.facebook },
+                { name: 'WhatsApp', icon: MessageCircle, href: SOCIAL_LINKS.whatsapp },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -72,14 +82,14 @@ const Footer = () => {
             </h2>
             <ul className="space-y-2.5">
               {[
-                { label: "About", href: "/about" },
-                { label: "Services", href: "/services" },
-                { label: "Pricing", href: "/pricing" },
-                { label: "Live Demo", href: "/demo-preview" },
-                { label: "Case Studies", href: "/case-studies" },
-                { label: "Blog", href: "/blog" },
-                { label: "FAQ", href: "/faq" },
-                { label: "Contact", href: "/contact" },
+                { label: 'About', href: '/about' },
+                { label: 'Services', href: '/services' },
+                { label: 'Pricing', href: '/pricing' },
+                { label: 'Live Demo', href: '/demo-preview' },
+                { label: 'Case Studies', href: '/case-studies' },
+                { label: 'Blog', href: '/blog' },
+                { label: 'FAQ', href: '/faq' },
+                { label: 'Contact', href: '/contact' },
               ].map((item) => (
                 <li key={item.label}>
                   <Link
@@ -100,13 +110,13 @@ const Footer = () => {
             </h2>
             <ul className="space-y-2.5">
               {[
-                { label: "AI Agents", href: "/services/ai-agents" },
-                { label: "Web Development", href: "/services/ai-website-development" },
-                { label: "Mobile Apps", href: "/services/mobile-app-development" },
-                { label: "Digital Marketing", href: "/services/digital-marketing" },
-                { label: "Business Automation", href: "/services/business-automation" },
-                { label: "Startup MVP", href: "/services/startup-mvp" },
-                { label: "SEO Optimization", href: "/services/seo-optimization" },
+                { label: 'AI Agents', href: '/services/ai-agents' },
+                { label: 'Web Development', href: '/services/ai-website-development' },
+                { label: 'Mobile Apps', href: '/services/mobile-app-development' },
+                { label: 'Digital Marketing', href: '/services/digital-marketing' },
+                { label: 'Business Automation', href: '/services/business-automation' },
+                { label: 'Startup MVP', href: '/services/startup-mvp' },
+                { label: 'SEO Optimization', href: '/services/seo-optimization' },
               ].map((item) => (
                 <li key={item.label}>
                   <Link

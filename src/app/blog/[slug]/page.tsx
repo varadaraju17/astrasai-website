@@ -20,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = blogPosts[slug];
+  const post = Object.hasOwn(blogPosts, slug) ? blogPosts[slug] : undefined;
   if (!post) return {};
 
   return {
@@ -48,13 +48,9 @@ export async function generateMetadata({
   };
 }
 
-export default async function BlogPostPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const post = blogPosts[slug];
+  const post = Object.hasOwn(blogPosts, slug) ? blogPosts[slug] : undefined;
   if (!post) notFound();
 
   const articleSchema = {
@@ -80,15 +76,17 @@ export default async function BlogPostPage({
     image: `${domain}/opengraph-image`,
   };
 
-  const faqSchema = post.faq ? {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: post.faq.map((f) => ({
-      '@type': 'Question',
-      name: f.question,
-      acceptedAnswer: { '@type': 'Answer', text: f.answer }
-    }))
-  } : null;
+  const faqSchema = post.faq
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: post.faq.map((f) => ({
+          '@type': 'Question',
+          name: f.question,
+          acceptedAnswer: { '@type': 'Answer', text: f.answer },
+        })),
+      }
+    : null;
 
   return (
     <>
@@ -115,7 +113,8 @@ export default async function BlogPostPage({
           aria-hidden="true"
           className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.16]"
           style={{
-            background: 'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+            background:
+              'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
             filter: 'blur(80px)',
           }}
         />
@@ -210,7 +209,9 @@ export default async function BlogPostPage({
 
           {/* Related Articles */}
           <div className="mt-16 pt-10 border-t border-white/[0.08]">
-            <h3 className="text-xl font-bold text-[#F5F7FB] mb-6 tracking-tight">Related Articles</h3>
+            <h3 className="text-xl font-bold text-[#F5F7FB] mb-6 tracking-tight">
+              Related Articles
+            </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {Object.values(blogPosts)
                 .filter((p) => p.slug !== post.slug)

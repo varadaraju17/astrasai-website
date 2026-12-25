@@ -1,8 +1,8 @@
-import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { TIER_QUOTAS } from '@/data/quotas';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { saveOwnedPreview } from '@/lib/account/previews';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { sanitizeGeneratedHtml, validatePreviewHtmlStructure } from '@/lib/demo/htmlSanitizer';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
@@ -20,17 +20,28 @@ const savePreviewSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
+  const authorization = await requireActiveUser(req);
+  if (authorization.response) return authorization.response;
+  const { user } = authorization;
 
   const db = getAdminDb();
   if (!db) {
     return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
   }
 
-  const snap = await db.collection('saved_previews').where('userId', '==', user.uid).limit(50).get();
+  const snap = await db
+    .collection('saved_previews')
+    .where('userId', '==', user.uid)
+    .select(
+      'businessName',
+      'industry',
+      'theme',
+      'primaryColor',
+      'accentColor',
+      'version',
+      'createdAt'
+    )
+    .get();
   const previews = snap.docs
     .map((doc) => {
       const d = doc.data() as {
@@ -63,15 +74,17 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
-  const user = await getOptionalAuthUser(req);
-  if (!user) {
-    return NextResponse.json({ error: 'Please sign in to save previews.' }, { status: 401 });
-  }
+  const authorization = await requireActiveUser(req);
+  if (authorization.response) return authorization.response;
+  const { user } = authorization;
 
   const bodyResult = await readJsonWithLimit(req, 300 * 1024);
   if (!bodyResult.ok) {
     return NextResponse.json(
-      { error: bodyResult.reason === 'too_large' ? 'Preview is too large to save.' : 'Invalid JSON.' },
+      {
+        error:
+          bodyResult.reason === 'too_large' ? 'Preview is too large to save.' : 'Invalid JSON.',
+      },
       { status: bodyResult.reason === 'too_large' ? 413 : 400 }
     );
   }
@@ -92,9 +105,19 @@ export async function POST(req: Request) {
   }
 
   const maxSaved = TIER_QUOTAS[user.tier].savedPreviewsMax;
-  const countSnap = await db.collection('saved_previews').where('userId', '==', user.uid).count().get();
-  const currentCount = countSnap.data().count;
-  if (currentCount >= maxSaved) {
+  const saved = await saveOwnedPreview(db, user.uid, maxSaved, {
+    businessName: parsed.data.businessName,
+    industry: parsed.data.industry,
+    theme: parsed.data.theme,
+    primaryColor: normalizeHex(parsed.data.primaryColor, '#2563eb'),
+    accentColor: normalizeHex(parsed.data.accentColor, '#06b6d4'),
+    html: safeHtml,
+    version: 1,
+  });
+  if (saved.status === 'suspended') {
+    return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
+  }
+  if (saved.status === 'limited') {
     return NextResponse.json(
       {
         error: `Saved preview limit reached (${maxSaved}/${maxSaved}). Delete an older preview or request Pro access.`,
@@ -103,17 +126,5 @@ export async function POST(req: Request) {
     );
   }
 
-  const docRef = await db.collection('saved_previews').add({
-    userId: user.uid,
-    businessName: parsed.data.businessName,
-    industry: parsed.data.industry,
-    theme: parsed.data.theme,
-    primaryColor: normalizeHex(parsed.data.primaryColor, '#2563eb'),
-    accentColor: normalizeHex(parsed.data.accentColor, '#06b6d4'),
-    html: safeHtml,
-    version: 1,
-    createdAt: FieldValue.serverTimestamp(),
-  });
-
-  return NextResponse.json({ id: docRef.id }, { status: 201 });
+  return NextResponse.json({ id: saved.id }, { status: 201 });
 }

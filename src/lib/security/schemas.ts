@@ -1,15 +1,14 @@
 import { z } from 'zod';
 
+import { MAX_CHAT_MESSAGES, MAX_CHAT_MESSAGE_CHARS } from '@/lib/ai/chatHistory';
+
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-export const MAX_CHAT_MESSAGES = 12;
-export const MAX_CHAT_MESSAGE_CHARS = 1500;
-export const MAX_CHAT_TOTAL_CHARS = 12000;
 
 export const askRequestSchema = z.object({
   messages: z
     .array(
       z.object({
-        role: z.enum(['user', 'assistant']).catch('user'),
+        role: z.enum(['user', 'assistant']),
         content: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARS),
       })
     )
@@ -38,8 +37,8 @@ export const generateDemoSchema = z.object({
   contact: z.string().trim().max(120).optional().default(''),
   referenceUrl: z.string().trim().max(300).optional().default(''),
   referenceMode: z.enum(['preserve', 'rewrite']).optional().default('preserve'),
-  primaryColor: z.string().trim().optional().default('#2563eb'),
-  accentColor: z.string().trim().optional().default('#06b6d4'),
+  primaryColor: z.string().trim().max(20).optional().default('#2563eb'),
+  accentColor: z.string().trim().max(20).optional().default('#06b6d4'),
   theme: z.enum(['light', 'dark']).catch('light'),
 });
 

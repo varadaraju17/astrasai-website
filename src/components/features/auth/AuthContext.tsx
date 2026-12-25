@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -45,6 +45,9 @@ interface AuthContextValue {
   profile: SessionUserProfile | null;
   quotas: UserQuotaStatus | null;
   loading: boolean;
+  sessionError: string;
+  sessionExpired: boolean;
+  expireSession: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (details: SignUpDetails) => Promise<void>;
@@ -85,63 +88,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<SessionUserProfile | null>(null);
   const [quotas, setQuotas] = useState<UserQuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const sessionRequest = useRef(0);
+
+  const expireSession = useCallback(() => {
+    sessionRequest.current += 1;
+    setProfile(null);
+    setQuotas(null);
+    setSessionError('');
+    setSessionExpired(true);
+    setLoading(false);
+  }, []);
 
   const refreshSession = useCallback(async () => {
+    const request = ++sessionRequest.current;
     try {
       const res = await fetch('/api/auth/session', { cache: 'no-store' });
-      if (!res.ok) {
-        setProfile(null);
-        setQuotas(null);
+      if (res.status === 401) {
+        if (request === sessionRequest.current) expireSession();
         return;
       }
+      if (!res.ok) throw new Error('Session request failed');
       const data = (await res.json()) as {
         user: SessionUserProfile | null;
         quotas: UserQuotaStatus | null;
       };
+      if (request !== sessionRequest.current) return;
+      if (!data || (data.user !== null && typeof data.user?.uid !== 'string')) {
+        throw new Error('Invalid session response');
+      }
       setProfile(data.user);
       setQuotas(data.quotas);
+      setSessionError('');
+      if (data.user) setSessionExpired(false);
     } catch {
-      // Keep previous state on transient network failure
+      if (request === sessionRequest.current) {
+        setSessionError('Could not verify your session. Please try again.');
+      }
+    } finally {
+      if (request === sessionRequest.current) setLoading(false);
     }
-  }, []);
+  }, [expireSession]);
 
   useEffect(() => {
-    let active = true;
     const auth = getFirebaseAuth();
     if (!auth) {
-      fetch('/api/auth/session', { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then(
-          (
-            data: {
-              user: SessionUserProfile | null;
-              quotas: UserQuotaStatus | null;
-            } | null
-          ) => {
-            if (!active) return;
-            setProfile(data?.user ?? null);
-            setQuotas(data?.quotas ?? null);
-          }
-        )
-        .catch(() => {})
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-      return () => {
-        active = false;
-      };
+      void Promise.resolve().then(refreshSession);
+      return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!active) return;
+    return onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
-      await refreshSession();
-      if (active) setLoading(false);
+      void refreshSession();
     });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
   }, [refreshSession]);
 
   const signInWithGoogle = useCallback(async () => {
@@ -194,11 +194,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const auth = getFirebaseAuth();
-    await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+    const res = await fetch('/api/auth/session', { method: 'DELETE' });
+    if (!res.ok) throw new Error('Could not sign out. Please try again.');
     if (auth) await firebaseSignOut(auth).catch(() => {});
+    sessionRequest.current += 1;
     setFirebaseUser(null);
     setProfile(null);
     setQuotas(null);
+    setSessionError('');
+    setSessionExpired(false);
   }, []);
 
   return (
@@ -208,6 +212,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         quotas,
         loading,
+        sessionError,
+        sessionExpired,
+        expireSession,
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,

@@ -20,13 +20,20 @@ export async function generateDemoLocally(params: {
   hasOpenRouter: boolean;
   openRouterKey: string;
   requestId: string;
+  signal: AbortSignal;
 }): Promise<LocalGenerationResult> {
   let referenceSummary: ReferenceSummary | null = null;
   let referenceStatus: 'used' | 'unavailable' | undefined;
   let referenceNote: string | undefined;
 
   if (params.referenceUrl) {
-    const refResult = await fetchReferenceSummary(params.referenceUrl);
+    const referenceDeadline = AbortSignal.any([params.signal, AbortSignal.timeout(8000)]);
+    const refResult = await fetchReferenceSummary(params.referenceUrl, referenceDeadline).catch(
+      (): { summary: null; note: string } => ({
+        summary: null,
+        note: 'Could not reach the reference website in time. Generated from your brief instead.',
+      })
+    );
     if (refResult.summary) {
       referenceSummary = refResult.summary;
       referenceStatus = 'used';
@@ -37,12 +44,14 @@ export async function generateDemoLocally(params: {
     }
   }
 
+  params.signal.throwIfAborted();
   const userPrompt = buildUserPrompt(params.input, referenceSummary);
 
   if (params.hasGemini) {
     for (const model of GEMINI_FREE_MODELS) {
+      params.signal.throwIfAborted();
       const start = Date.now();
-      const result = await callGemini(params.geminiKey, model, userPrompt);
+      const result = await callGemini(params.geminiKey, model, userPrompt, params.signal);
       logAiTelemetry({
         requestId: params.requestId,
         route: '/api/generate-demo',
@@ -66,7 +75,7 @@ export async function generateDemoLocally(params: {
 
   if (params.hasOpenRouter) {
     const start = Date.now();
-    const result = await callOpenRouter(params.openRouterKey, userPrompt);
+    const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal);
     logAiTelemetry({
       requestId: params.requestId,
       route: '/api/generate-demo',

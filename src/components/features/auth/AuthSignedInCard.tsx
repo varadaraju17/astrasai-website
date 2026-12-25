@@ -10,11 +10,7 @@ interface AuthSignedInCardProps {
   isAdmin: boolean;
 }
 
-export default function AuthSignedInCard({
-  displayName,
-  email,
-  isAdmin,
-}: AuthSignedInCardProps) {
+export default function AuthSignedInCard({ displayName, email, isAdmin }: AuthSignedInCardProps) {
   return (
     <div className="max-w-lg mx-auto rounded-[28px] border border-white/[0.1] bg-[#0B101C] p-10 text-center space-y-6 shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
       <div className="w-14 h-14 rounded-2xl bg-[#3B82F6]/15 border border-[#60A5FA]/30 mx-auto flex items-center justify-center">

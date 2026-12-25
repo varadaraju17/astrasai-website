@@ -19,7 +19,7 @@ interface HealthStatus {
 interface AdminControlsTabProps {
   settings: SystemSettings;
   health: HealthStatus;
-  onSaveSettings: (patch: Partial<SystemSettings>) => Promise<void>;
+  onSaveSettings: (patch: Partial<SystemSettings>) => Promise<boolean>;
 }
 
 export default function AdminControlsTab({
@@ -40,14 +40,14 @@ export default function AdminControlsTab({
     setSaving(true);
     setSavedNotice(false);
     try {
-      await onSaveSettings({
+      const saved = await onSaveSettings({
         demoEnabled,
         askEnabled,
         demoDailyLimit: Math.max(1, Number(demoDailyLimit) || 200),
         askDailyLimit: Math.max(1, Number(askDailyLimit) || 1500),
         maintenanceMessage: maintenanceMessage.trim(),
       });
-      setSavedNotice(true);
+      setSavedNotice(saved);
     } finally {
       setSaving(false);
     }
@@ -84,7 +84,10 @@ export default function AdminControlsTab({
             </p>
           </div>
           {savedNotice && (
-            <span className="text-xs text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-3 py-1">
+            <span
+              role="status"
+              className="text-xs text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-3 py-1"
+            >
               Saved live
             </span>
           )}
@@ -116,6 +119,7 @@ export default function AdminControlsTab({
               <button
                 type="button"
                 role="switch"
+                aria-label={sw.label}
                 aria-checked={sw.checked}
                 onClick={sw.toggle}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors ${
@@ -189,7 +193,9 @@ export default function AdminControlsTab({
       <div className="lg:col-span-5 rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-[#F5F7FB]">Infrastructure Health</h2>
-          <p className="text-xs text-[#94A3B8]">Live key presence &amp; Cloud Run status (zero secrets exposed).</p>
+          <p className="text-xs text-[#94A3B8]">
+            Live key presence &amp; Cloud Run status (zero secrets exposed).
+          </p>
         </div>
         <div className="space-y-2.5">
           {healthItems.map((item) => (

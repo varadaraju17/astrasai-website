@@ -86,8 +86,7 @@ export default function ToolsPage() {
             </span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC]">
-            AI &amp; ML tools built for{' '}
-            <span className="aurora-text">real business growth</span>
+            AI &amp; ML tools built for <span className="aurora-text">real business growth</span>
           </h1>
           <p className="text-base text-[#94A3B8] leading-relaxed">
             Sign in free to access live generators, save your outputs, and unlock new AI/ML tools as
@@ -118,7 +117,9 @@ export default function ToolsPage() {
                   )}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3">
-                      <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${tool.accent}`}>
+                      <div
+                        className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${tool.accent}`}
+                      >
                         <Icon className="w-5 h-5" />
                       </div>
                       <span
@@ -140,7 +141,9 @@ export default function ToolsPage() {
                       <p className="text-sm text-[#94A3B8] leading-relaxed">{tool.desc}</p>
                     </div>
                   </div>
-                  <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${tool.linkText}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${tool.linkText}`}
+                  >
                     {isLive ? 'Open Tool' : 'Learn More'}
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </span>

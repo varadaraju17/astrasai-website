@@ -3,12 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
-import {
-  TECH_ECOSYSTEM,
-  PROCESS_STEPS,
-  PRICING_TIERS,
-  FAQS,
-} from '@/data/siteData';
+import { TECH_ECOSYSTEM, PROCESS_STEPS, PRICING_TIERS, FAQS } from '@/data/siteData';
 
 export { WorkingContactForm } from '@/components/features/home/WorkingContactForm';
 
@@ -52,8 +47,7 @@ export function ProcessSection() {
               How We Deliver
             </p>
             <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#F8FAFC]">
-              From Concept to{' '}
-              <span className="aurora-text">Launch</span>
+              From Concept to <span className="aurora-text">Launch</span>
             </h2>
           </div>
           <p className="text-sm sm:text-base max-w-md leading-relaxed text-[#94A3B8]">
@@ -104,8 +98,7 @@ export function PricingSection() {
             Transparent Investment
           </p>
           <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#F8FAFC]">
-            Clear Pricing,{' '}
-            <span className="aurora-text">Zero Surprises</span>
+            Clear Pricing, <span className="aurora-text">Zero Surprises</span>
           </h2>
           <p className="text-sm sm:text-base text-[#94A3B8]">
             50% advance, 50% on final delivery · EMI options available for larger builds.
@@ -135,10 +128,14 @@ export function PricingSection() {
 
                 <div className="space-y-1.5 pt-1">
                   <h3 className="font-bold text-base text-[#F8FAFC]">{tier.name}</h3>
-                  <div className={`text-2xl font-bold font-mono tracking-tight ${tier.featured ? 'aurora-text' : 'text-[#F8FAFC]'}`}>
+                  <div
+                    className={`text-2xl font-bold font-mono tracking-tight ${tier.featured ? 'aurora-text' : 'text-[#F8FAFC]'}`}
+                  >
                     {tier.price}
                   </div>
-                  <div className="text-[11px] font-mono text-cyan-300">Timeline: {tier.timeline}</div>
+                  <div className="text-[11px] font-mono text-cyan-300">
+                    Timeline: {tier.timeline}
+                  </div>
                 </div>
 
                 <p className="text-xs leading-relaxed text-[#94A3B8]">{tier.desc}</p>
@@ -224,9 +221,7 @@ export function FaqSection() {
                         transition={{ duration: 0.25 }}
                         className="overflow-hidden"
                       >
-                        <p className="px-6 pb-5 text-sm leading-relaxed text-[#CBD5E1]">
-                          {faq.a}
-                        </p>
+                        <p className="px-6 pb-5 text-sm leading-relaxed text-[#CBD5E1]">{faq.a}</p>
                       </motion.div>
                     )}
                   </AnimatePresence>

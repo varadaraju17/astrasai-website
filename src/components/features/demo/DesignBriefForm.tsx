@@ -78,7 +78,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
   const submitTextColor = useMemo(() => getContrastTextColor(primaryColor), [primaryColor]);
 
   return (
-    <div className="lg:col-span-4 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+    <div className="lg:col-span-4 min-w-0 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-white/[0.08]">
         <div>
           <h2 className="text-lg font-bold text-[#F5F7FB]">Design Brief</h2>
@@ -95,7 +95,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label htmlFor="demo-business-name" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+          <label
+            htmlFor="demo-business-name"
+            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+          >
             Business Name <span className="text-[#60A5FA]">*</span>
           </label>
           <input
@@ -113,7 +116,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         <LogoUploader logoDataUrl={logoDataUrl} onChange={setLogoDataUrl} />
 
         <div>
-          <label htmlFor="demo-industry" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+          <label
+            htmlFor="demo-industry"
+            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+          >
             Industry <span className="text-[#60A5FA]">*</span>
           </label>
           <input
@@ -147,7 +153,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         </div>
 
         <div>
-          <label htmlFor="demo-services" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+          <label
+            htmlFor="demo-services"
+            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+          >
             Services (comma-separated)
           </label>
           <input
@@ -177,7 +186,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         </div>
 
         <div>
-          <label htmlFor="demo-reference-url" className="flex items-center gap-1.5 text-xs font-medium text-[#CBD5E1] mb-1.5">
+          <label
+            htmlFor="demo-reference-url"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#CBD5E1] mb-1.5"
+          >
             <Globe className="w-3.5 h-3.5 text-[#60A5FA]" />
             Old / Reference Website (optional)
           </label>

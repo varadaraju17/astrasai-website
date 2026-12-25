@@ -1,43 +1,29 @@
-export function createSseStream(
-  body: ReadableStream<Uint8Array>,
-  extractDelta: (json: unknown) => string | undefined
-): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
+export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
+  let buffer = '';
 
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let buffer = '';
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const payload = trimmed.slice(5).trim();
-            if (payload === '[DONE]') {
-              controller.close();
-              return;
-            }
-            try {
-              const delta = extractDelta(JSON.parse(payload));
-              if (delta) controller.enqueue(encoder.encode(delta));
-            } catch {
-              // Ignore partial SSE JSON frame
-            }
-          }
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() + '\n' : decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      if (buffer.length > 64 * 1024) throw new Error('Oversized SSE line');
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('data:')) {
+          const payload = trimmed.slice(5).trim();
+          if (payload) yield payload;
         }
-        controller.close();
-      } catch {
-        controller.close();
       }
-    },
-  });
+      if (done) break;
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }
 
 export function fallbackAnswer(q: string): string {

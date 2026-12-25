@@ -20,6 +20,7 @@ interface ProfileSettingsTabProps {
   onSaved: () => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
   onAccountDeleted: () => Promise<void>;
+  onSessionExpired: () => void;
 }
 
 export default function ProfileSettingsTab({
@@ -27,6 +28,7 @@ export default function ProfileSettingsTab({
   onSaved,
   onResetPassword,
   onAccountDeleted,
+  onSessionExpired,
 }: ProfileSettingsTabProps) {
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
@@ -39,6 +41,7 @@ export default function ProfileSettingsTab({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,12 +60,18 @@ export default function ProfileSettingsTab({
         }),
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.status === 401) {
+        onSessionExpired();
+        return;
+      }
       if (!res.ok) {
         setStatusMsg({ ok: false, text: data?.error || 'Could not save profile.' });
         return;
       }
       await onSaved();
       setStatusMsg({ ok: true, text: 'Profile updated successfully.' });
+    } catch {
+      setStatusMsg({ ok: false, text: 'Could not save profile. Please try again.' });
     } finally {
       setSaving(false);
     }
@@ -71,13 +80,23 @@ export default function ProfileSettingsTab({
   const handleDelete = async () => {
     if (deleteText !== 'DELETE') return;
     setDeleting(true);
+    setDeleteError('');
     try {
       const res = await fetch('/api/account', { method: 'DELETE' });
-      if (res.ok) {
-        await onAccountDeleted();
-      } else {
-        setStatusMsg({ ok: false, text: 'Could not delete account right now.' });
+      if (res.status === 401) {
+        onSessionExpired();
+        return;
       }
+      if (!res.ok) {
+        setDeleteError('Could not delete account. Please try again.');
+        return;
+      }
+      setShowDeleteConfirm(false);
+      await onAccountDeleted().catch(() =>
+        setDeleteError('Account deleted. Please sign out to end this session.')
+      );
+    } catch {
+      setDeleteError('Could not delete account. Please try again.');
     } finally {
       setDeleting(false);
     }
@@ -96,6 +115,7 @@ export default function ProfileSettingsTab({
           </div>
           {statusMsg && (
             <span
+              role={statusMsg.ok ? 'status' : 'alert'}
               className={`text-xs font-medium inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${
                 statusMsg.ok
                   ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
@@ -200,8 +220,16 @@ export default function ProfileSettingsTab({
           <button
             type="button"
             onClick={async () => {
-              await onResetPassword(profile.email);
-              setResetSent(true);
+              setStatusMsg(null);
+              try {
+                await onResetPassword(profile.email);
+                setResetSent(true);
+              } catch {
+                setStatusMsg({
+                  ok: false,
+                  text: 'Could not send the password reset email. Please try again.',
+                });
+              }
             }}
             className="px-4 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-2"
           >
@@ -230,12 +258,18 @@ export default function ProfileSettingsTab({
             </button>
           )}
         </div>
+        {deleteError && (
+          <p role="alert" className="text-sm text-rose-200">
+            {deleteError}
+          </p>
+        )}
         {showDeleteConfirm && (
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-rose-500/20">
             <input
               type="text"
               value={deleteText}
               onChange={(e) => setDeleteText(e.target.value)}
+              aria-label="Type DELETE to confirm account deletion"
               placeholder='Type "DELETE" to confirm'
               className="px-3.5 py-2 rounded-xl bg-[#05070E] border border-rose-500/35 text-xs text-white focus:outline-none"
             />
@@ -249,9 +283,11 @@ export default function ProfileSettingsTab({
             </button>
             <button
               type="button"
+              disabled={deleting}
               onClick={() => {
                 setShowDeleteConfirm(false);
                 setDeleteText('');
+                setDeleteError('');
               }}
               className="px-3 py-2 text-xs text-[#94A3B8] hover:text-white"
             >

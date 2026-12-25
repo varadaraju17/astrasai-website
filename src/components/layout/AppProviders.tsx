@@ -1,20 +1,18 @@
 'use client';
 
 import React from 'react';
-import dynamic from 'next/dynamic';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from '@/components/features/auth/AuthContext';
-
-const AskAI = dynamic(() => import('@/components/features/chat/AskAI'), {
-  ssr: false,
-});
+import DocumentPolicyBoundary from '@/components/layout/DocumentPolicyBoundary';
+import AskAIWidget from '@/components/features/chat/AskAIWidget';
 
 export default function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
+        <DocumentPolicyBoundary />
         {children}
-        <AskAI />
+        <AskAIWidget />
       </AuthProvider>
     </MotionConfig>
   );

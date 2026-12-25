@@ -205,7 +205,9 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
             <div className="space-y-2.5 pt-5 border-t border-white/[0.08] text-xs">
               <div className="flex justify-between gap-3">
                 <span className="text-[#94A3B8]">Service</span>
-                <span className="text-[#F5F7FB] font-medium text-right">{currentService.label}</span>
+                <span className="text-[#F5F7FB] font-medium text-right">
+                  {currentService.label}
+                </span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#94A3B8]">Scope</span>

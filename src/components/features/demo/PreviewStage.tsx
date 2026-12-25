@@ -51,12 +51,13 @@ export default function PreviewStage(props: PreviewStageProps) {
   } = props;
 
   return (
-    <div className="lg:col-span-8 h-full rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col">
+    <div className="lg:col-span-8 h-full min-w-0 rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col">
       <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#0D1426] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <div className="inline-flex p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
             <button
               type="button"
+              aria-label="Desktop"
               aria-pressed={viewport === 'desktop'}
               onClick={() => setViewport('desktop')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
@@ -70,6 +71,7 @@ export default function PreviewStage(props: PreviewStageProps) {
             </button>
             <button
               type="button"
+              aria-label="Mobile"
               aria-pressed={viewport === 'mobile'}
               onClick={() => setViewport('mobile')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
@@ -90,6 +92,7 @@ export default function PreviewStage(props: PreviewStageProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-label="Regenerate"
             onClick={onRegenerate}
             disabled={isLoading || !previewHtml || cooldownLeft > 0}
             className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
@@ -101,6 +104,7 @@ export default function PreviewStage(props: PreviewStageProps) {
           {onSave && (
             <button
               type="button"
+              aria-label={isSaved ? 'Saved' : 'Save'}
               onClick={onSave}
               disabled={!previewHtml || isSaving || isSaved}
               className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
@@ -118,6 +122,7 @@ export default function PreviewStage(props: PreviewStageProps) {
 
           <button
             type="button"
+            aria-label="Download HTML"
             onClick={onDownload}
             disabled={!previewHtml}
             className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
@@ -190,7 +195,7 @@ export default function PreviewStage(props: PreviewStageProps) {
           </div>
         ) : (
           <div
-            className="relative transition-[width] duration-300 ease-out rounded-xl overflow-hidden border border-white/[0.1] shadow-2xl bg-white"
+            className="relative transition-[width] duration-300 motion-reduce:transition-none ease-out rounded-xl overflow-hidden border border-white/[0.1] shadow-2xl bg-white"
             style={{
               width: viewport === 'desktop' ? '100%' : '390px',
               maxWidth: '100%',

@@ -18,12 +18,7 @@ import {
   MapPin,
   CheckCircle2,
 } from 'lucide-react';
-import {
-  BRAND,
-  BUSINESS_SERVICES,
-  INDIVIDUAL_SERVICES,
-  FEATURES,
-} from '@/data/siteData';
+import { BRAND, BUSINESS_SERVICES, INDIVIDUAL_SERVICES, FEATURES } from '@/data/siteData';
 import {
   TechTrustBar,
   ProcessSection,
@@ -79,8 +74,9 @@ export default function ObsidianHome() {
               <button
                 key={tab}
                 onClick={() => setSuite(tab)}
-                className={`relative px-5 py-2 rounded-full text-xs font-semibold transition-colors ${suite === tab ? 'text-white' : 'text-[#94A3B8] hover:text-[#F5F7FB]'
-                  }`}
+                className={`relative px-5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                  suite === tab ? 'text-white' : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+                }`}
               >
                 {suite === tab && (
                   <motion.span
@@ -200,14 +196,19 @@ export default function ObsidianHome() {
                 <button
                   key={f.id}
                   onClick={() => setActiveFeature(idx)}
-                  className={`p-6 text-left border-b border-r border-white/[0.06] transition-all relative ${isActive ? 'bg-gradient-to-br from-indigo-500/15 via-[#121A30] to-cyan-500/10' : 'hover:bg-white/[0.03]'
-                    }`}
+                  className={`p-6 text-left border-b border-r border-white/[0.06] transition-all relative ${
+                    isActive
+                      ? 'bg-gradient-to-br from-indigo-500/15 via-[#121A30] to-cyan-500/10'
+                      : 'hover:bg-white/[0.03]'
+                  }`}
                 >
                   {isActive && (
                     <span className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b from-cyan-400 via-indigo-400 to-pink-400" />
                   )}
                   <div className="flex items-center justify-between mb-3">
-                    <Icon className={`w-5 h-5 ${FEATURE_COLORS[idx % FEATURE_COLORS.length]} ${isActive ? 'opacity-100' : 'opacity-70'}`} />
+                    <Icon
+                      className={`w-5 h-5 ${FEATURE_COLORS[idx % FEATURE_COLORS.length]} ${isActive ? 'opacity-100' : 'opacity-70'}`}
+                    />
                     <span className="text-[11px] font-mono text-[#94A3B8]">{f.num}</span>
                   </div>
                   <h3 className="font-semibold text-[#F5F7FB] text-base mb-1">{f.title}</h3>
@@ -248,7 +249,9 @@ export default function ObsidianHome() {
               <ul className="grid grid-cols-2 gap-2 pt-2">
                 {FEATURES[activeFeature].points.map((pt) => (
                   <li key={pt} className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-                    <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${FEATURE_COLORS[activeFeature % FEATURE_COLORS.length]}`} />
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 shrink-0 ${FEATURE_COLORS[activeFeature % FEATURE_COLORS.length]}`}
+                    />
                     <span>{pt}</span>
                   </li>
                 ))}

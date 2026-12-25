@@ -1,7 +1,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
+import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
 import { logAdminAction } from '@/lib/system/settings';
@@ -16,9 +17,8 @@ const updateUserSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
@@ -68,22 +68,26 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
-  const admin = await getOptionalAuthUser(req);
-  if (!admin) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (admin.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
+  const { user: admin } = authorization;
 
   const bodyResult = await readJsonWithLimit(req, 8 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
 
   const parsed = updateUserSchema.safeParse(bodyResult.data);
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
 
   const { uid, role, plan, disabled } = parsed.data;
-  if (uid === admin.uid && (role && role !== 'admin')) {
+  if (uid === admin.uid && role && role !== 'admin') {
     return NextResponse.json({ error: 'Admins cannot demote themselves.' }, { status: 400 });
   }
   if (uid === admin.uid && disabled === true) {
-    return NextResponse.json({ error: 'Admins cannot suspend their own account.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Admins cannot suspend their own account.' },
+      { status: 400 }
+    );
   }
 
   const db = getAdminDb();
@@ -109,11 +113,18 @@ export async function PATCH(req: Request) {
   }
   if (changes.length === 0) return NextResponse.json({ ok: true });
 
-  await ref.set(updates, { merge: true });
+  await ref.update(updates);
 
   if (disabled === true) {
     const adminAuth = getAdminAuth();
-    if (adminAuth) await adminAuth.revokeRefreshTokens(uid).catch(() => {});
+    if (adminAuth) {
+      await adminAuth.revokeRefreshTokens(uid).catch(() => {
+        Sentry.captureMessage(
+          'Firebase token revocation failed for a suspended account.',
+          'warning'
+        );
+      });
+    }
   }
 
   const targetEmail = (existing.data() as { email?: string }).email || uid;

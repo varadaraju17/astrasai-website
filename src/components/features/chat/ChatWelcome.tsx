@@ -31,7 +31,11 @@ const QUICK_CARDS = [
   },
 ];
 
-export default function ChatWelcome({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => void }) {
+export default function ChatWelcome({
+  onSelectPrompt,
+}: {
+  onSelectPrompt: (prompt: string) => void;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}

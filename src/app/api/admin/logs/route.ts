@@ -1,21 +1,20 @@
 import { NextResponse } from 'next/server';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ usageLogs: [], adminLogs: [] });
 
   try {
     const [usageSnap, adminSnap] = await Promise.all([
-      db.collection('usage_events').limit(100).get(),
-      db.collection('admin_logs').limit(100).get(),
+      db.collection('usage_events').orderBy('createdAt', 'desc').limit(60).get(),
+      db.collection('admin_logs').orderBy('createdAt', 'desc').limit(60).get(),
     ]);
 
     const usageLogs = usageSnap.docs
@@ -74,8 +73,11 @@ export async function GET(req: Request) {
       .slice(0, 60)
       .map(({ sortMs: _omit, ...rest }) => rest);
 
-    return NextResponse.json({ usageLogs, adminLogs }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(
+      { usageLogs, adminLogs },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch {
-    return NextResponse.json({ usageLogs: [], adminLogs: [] });
+    return NextResponse.json({ error: 'Could not load admin logs.' }, { status: 503 });
   }
 }

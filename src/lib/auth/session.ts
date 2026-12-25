@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { TierKey, UserPlan, UserRole } from '@/types';
 import { resolveTier } from '@/data/quotas';
+import { accountDeletionRef } from '@/lib/account/deletion';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 
 export const SESSION_COOKIE_NAME = '__astras_session';
@@ -29,6 +30,7 @@ export interface AuthenticatedUser {
   industry: string;
   onboardingCompleted: boolean;
   disabled: boolean;
+  deletionPending?: boolean;
   role: UserRole;
   plan: UserPlan;
   tier: TierKey;
@@ -49,16 +51,19 @@ export async function ensureUserProfile(
   extras?: ProfileExtrasInput
 ): Promise<AuthenticatedUser> {
   const email = (decoded.email || '').trim().toLowerCase();
-  const baseName = (extras?.displayName || decoded.name || email.split('@')[0] || 'Astras User').slice(
-    0,
-    120
-  );
+  const baseName = (
+    extras?.displayName ||
+    decoded.name ||
+    email.split('@')[0] ||
+    'Astras User'
+  ).slice(0, 120);
   const photoURL = typeof decoded.picture === 'string' ? decoded.picture.slice(0, 500) : '';
-  const isBootstrappedAdmin = Boolean(email && parseAdminEmails().has(email));
+  const verifiedEmail = email !== '' && decoded.email_verified === true;
+  const isBootstrappedAdmin = verifiedEmail && parseAdminEmails().has(email);
 
   const db = getAdminDb();
   if (!db) {
-    const role: UserRole = isBootstrappedAdmin ? 'admin' : 'user';
+    const role: UserRole = 'user';
     return {
       uid: decoded.uid,
       email,
@@ -88,7 +93,7 @@ export async function ensureUserProfile(
     const industry = (extras?.industry || '').slice(0, 80);
     const onboardingCompleted = Boolean(useCase || company || extras?.onboardingCompleted);
 
-    await ref.set({
+    const profile = {
       uid: decoded.uid,
       email,
       displayName: baseName,
@@ -101,24 +106,30 @@ export async function ensureUserProfile(
       disabled: false,
       role,
       plan,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-      lastSeenAt: FieldValue.serverTimestamp(),
+    };
+    const result = await db.runTransaction(async (transaction) => {
+      const [current, deletion] = await transaction.getAll(
+        ref,
+        accountDeletionRef(db, decoded.uid)
+      );
+      if (deletion.exists) return 'deleted';
+      if (current.exists) return 'existing';
+      transaction.create(ref, {
+        ...profile,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+        lastSeenAt: FieldValue.serverTimestamp(),
+      });
+      return 'created';
     });
+    if (result === 'existing') return ensureUserProfile(decoded, extras);
+    const deleted = result === 'deleted';
     return {
-      uid: decoded.uid,
-      email,
-      displayName: baseName,
-      photoURL,
-      phone,
-      company,
-      useCase,
-      industry,
-      onboardingCompleted,
-      disabled: false,
-      role,
-      plan,
-      tier: resolveTier(role, plan),
+      ...profile,
+      disabled: deleted,
+      deletionPending: deleted,
+      role: deleted ? 'user' : role,
+      tier: resolveTier(deleted ? 'user' : role, plan),
     };
   }
 
@@ -132,21 +143,22 @@ export async function ensureUserProfile(
     industry: string;
     onboardingCompleted: boolean;
     disabled: boolean;
+    deletionPending: boolean;
     role: UserRole;
     plan: UserPlan;
+    lastSeenAt: { toMillis?: () => number };
   }>;
 
-  const role: UserRole = isBootstrappedAdmin
-    ? 'admin'
-    : data.role === 'admin' || data.role === 'client'
-      ? data.role
-      : 'user';
+  const disabled = data.disabled === true || data.deletionPending === true;
+  const role: UserRole =
+    verifiedEmail && (isBootstrappedAdmin || data.role === 'admin')
+      ? 'admin'
+      : data.role === 'client'
+        ? 'client'
+        : 'user';
   const plan: UserPlan = data.plan === 'pro' ? 'pro' : 'free';
-  const disabled = Boolean(data.disabled) && !isBootstrappedAdmin;
 
-  const updates: Record<string, unknown> = {
-    lastSeenAt: FieldValue.serverTimestamp(),
-  };
+  const updates: Record<string, unknown> = {};
   if (extras?.displayName && extras.displayName !== data.displayName) {
     updates.displayName = extras.displayName.slice(0, 120);
   }
@@ -160,11 +172,16 @@ export async function ensureUserProfile(
   if (photoURL && photoURL !== data.photoURL) updates.photoURL = photoURL;
   if (isBootstrappedAdmin && data.role !== 'admin') updates.role = 'admin';
 
-  // Touch Firestore profile only when meaningful fields changed
-  const hasRealUpdate = Object.keys(updates).length > 1;
-  if (hasRealUpdate) {
+  const hasProfileUpdate = Object.keys(updates).length > 0;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const firstVisitToday = (data.lastSeenAt?.toMillis?.() ?? 0) < today.getTime();
+  if (!disabled && hasProfileUpdate) {
     updates.updatedAt = FieldValue.serverTimestamp();
-    await ref.set(updates, { merge: true });
+    updates.lastSeenAt = FieldValue.serverTimestamp();
+    await ref.update(updates);
+  } else if (!disabled && firstVisitToday) {
+    await ref.update({ lastSeenAt: FieldValue.serverTimestamp() }).catch(() => undefined);
   }
 
   return {
@@ -178,6 +195,7 @@ export async function ensureUserProfile(
     industry: (updates.industry as string) || data.industry || '',
     onboardingCompleted: Boolean(updates.onboardingCompleted || data.onboardingCompleted),
     disabled,
+    deletionPending: data.deletionPending === true,
     role,
     plan,
     tier: resolveTier(role, plan),
@@ -191,7 +209,11 @@ function readCookieFromHeader(cookieHeader: string | null, name: string): string
     if (eq === -1) continue;
     const key = part.slice(0, eq).trim();
     if (key === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -254,10 +276,7 @@ export function buildSignedContextHeaders(
   if (secret) {
     headers['X-Internal-Secret'] = secret;
     const payload = `${user.uid}:${user.tier}:${requestId}`;
-    headers['X-User-Signature'] = crypto
-      .createHmac('sha256', secret)
-      .update(payload)
-      .digest('hex');
+    headers['X-User-Signature'] = crypto.createHmac('sha256', secret).update(payload).digest('hex');
   }
   return headers;
 }

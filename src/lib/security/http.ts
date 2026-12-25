@@ -53,7 +53,10 @@ export function getClientIp(req: Request): string {
 
 export function isAllowedOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
-  if (!origin) return true;
+  if (!origin) {
+    const fetchSite = req.headers.get('sec-fetch-site');
+    return fetchSite === null || fetchSite === 'same-origin';
+  }
   const normalized = origin.trim().replace(/\/+$/, '');
   return buildAllowedOrigins().has(normalized);
 }
@@ -104,7 +107,9 @@ export async function readJsonWithLimit(
   }
 }
 
-export function forbiddenOriginResponse(message = 'Request origin is not permitted.'): NextResponse {
+export function forbiddenOriginResponse(
+  message = 'Request origin is not permitted.'
+): NextResponse {
   return NextResponse.json({ error: message }, { status: 403 });
 }
 

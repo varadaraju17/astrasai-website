@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getOptionalAuthUser } from '@/lib/auth/session';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
 import {
@@ -21,24 +21,24 @@ const settingsSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
   const settings = await getSystemSettings();
   return NextResponse.json({ settings }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PATCH(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
-  const admin = await getOptionalAuthUser(req);
-  if (!admin) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  if (admin.role !== 'admin') return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  const authorization = await requireActiveUser(req, 'admin');
+  if (authorization.response) return authorization.response;
+  const { user: admin } = authorization;
 
   const bodyResult = await readJsonWithLimit(req, 8 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
 
   const parsed = settingsSchema.safeParse(bodyResult.data);
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid settings payload.' }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: 'Invalid settings payload.' }, { status: 400 });
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });

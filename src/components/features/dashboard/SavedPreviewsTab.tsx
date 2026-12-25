@@ -4,18 +4,23 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Download, Eye, Search, Trash2 } from 'lucide-react';
 import type { SavedPreviewSummary } from '@/types';
+import WorkspaceError from '@/components/ui/WorkspaceError';
 
 interface SavedPreviewsTabProps {
   previews: SavedPreviewSummary[];
   loading: boolean;
+  error: string;
+  onRetry: () => void;
   onOpenPreview: (p: SavedPreviewSummary) => Promise<void>;
   onDownloadPreview: (p: SavedPreviewSummary) => Promise<void>;
-  onDeletePreview: (id: string) => Promise<void>;
+  onDeletePreview: (id: string) => Promise<boolean>;
 }
 
 export default function SavedPreviewsTab({
   previews,
   loading,
+  error,
+  onRetry,
   onOpenPreview,
   onDownloadPreview,
   onDeletePreview,
@@ -38,8 +43,7 @@ export default function SavedPreviewsTab({
   const handleDelete = async (id: string) => {
     setDeletingId(id);
     try {
-      await onDeletePreview(id);
-      setConfirmDeleteId(null);
+      if (await onDeletePreview(id)) setConfirmDeleteId(null);
     } finally {
       setDeletingId(null);
     }
@@ -56,6 +60,7 @@ export default function SavedPreviewsTab({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search previews"
               placeholder="Search previews..."
               className="pl-8 pr-3 py-1.5 rounded-xl bg-[#05070E] border border-white/[0.1] text-xs text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA]"
             />
@@ -78,7 +83,11 @@ export default function SavedPreviewsTab({
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-[#94A3B8]">Loading saved previews...</div>
+        <div role="status" className="py-12 text-center text-sm text-[#94A3B8]">
+          Loading saved previews...
+        </div>
+      ) : error ? (
+        <WorkspaceError message={error} onRetry={onRetry} />
       ) : filtered.length === 0 ? (
         <div className="py-12 text-center space-y-3 border border-dashed border-white/[0.1] rounded-2xl">
           <p className="text-sm text-[#94A3B8]">
@@ -110,7 +119,9 @@ export default function SavedPreviewsTab({
                         background: `linear-gradient(135deg, ${p.primaryColor}, ${p.accentColor})`,
                       }}
                     />
-                    <h3 className="text-sm font-semibold text-[#F5F7FB] truncate">{p.businessName}</h3>
+                    <h3 className="text-sm font-semibold text-[#F5F7FB] truncate">
+                      {p.businessName}
+                    </h3>
                   </div>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-white/[0.06] text-[#CBD5E1]">
                     {p.theme}

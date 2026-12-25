@@ -9,9 +9,19 @@ import DesignBriefForm from '@/components/features/demo/DesignBriefForm';
 import PreviewStage from '@/components/features/demo/PreviewStage';
 import { slugify } from '@/components/features/demo/presets';
 import { applyLogoToHtml } from '@/lib/demo/injectLogo';
+import { downloadPreviewHtml } from '@/lib/demo/downloadPreview';
+import WorkspaceError from '@/components/ui/WorkspaceError';
 
 export default function DemoPreviewBuilder() {
-  const { profile, quotas, loading: authLoading, refreshSession } = useAuth();
+  const {
+    profile,
+    quotas,
+    loading: authLoading,
+    refreshSession,
+    sessionError,
+    sessionExpired,
+    expireSession,
+  } = useAuth();
   const [businessName, setBusinessName] = useState('');
   const [industry, setIndustry] = useState('');
   const [logoDataUrl, setLogoDataUrl] = useState('');
@@ -43,23 +53,6 @@ export default function DemoPreviewBuilder() {
   const [isSaved, setIsSaved] = useState(false);
   const [error, setError] = useState('');
   const [cooldownLeft, setCooldownLeft] = useState(0);
-
-  // Ensure /demo-preview always loads with its own route-scoped CSP header
-  // (Next.js soft navigation inherits the previous page's stricter CSP, which blocks Tailwind CDN in srcDoc).
-  useEffect(() => {
-    try {
-      const navEntry = window.performance.getEntriesByType('navigation')[0] as
-        | PerformanceNavigationTiming
-        | undefined;
-      if (!navEntry?.name) return;
-      const initialPath = new URL(navEntry.name).pathname;
-      if (initialPath !== '/demo-preview' && initialPath !== '/dashboard') {
-        window.location.replace(window.location.href);
-      }
-    } catch {
-      // Ignore navigation timing errors in restricted environments
-    }
-  }, []);
 
   useEffect(() => {
     if (cooldownLeft <= 0) return;
@@ -93,6 +86,11 @@ export default function DemoPreviewBuilder() {
         colorHints?: string[];
         error?: string;
       } | null;
+      if (res.status === 401) {
+        expireSession();
+        setError('Your session expired. Sign in again to fetch website info.');
+        return;
+      }
       if (!res.ok) {
         setError(data?.error || 'Could not fetch info from that website.');
         return;
@@ -173,6 +171,11 @@ export default function DemoPreviewBuilder() {
         referenceNote?: string;
       } | null;
 
+      if (res.status === 401) {
+        expireSession();
+        setError('Your session expired. Sign in again to generate a preview.');
+        return;
+      }
       if (!res.ok) {
         if (res.status === 429 && data?.retryAfter) {
           setCooldownLeft(Math.max(1, Number(data.retryAfter)));
@@ -194,7 +197,9 @@ export default function DemoPreviewBuilder() {
       setCooldownLeft(profile.tier === 'admin' ? 0 : profile.tier === 'pro' ? 15 : 60);
       await refreshSession();
     } catch {
-      setError('Network error while generating your preview. Please check your connection and try again.');
+      setError(
+        'Network error while generating your preview. Please check your connection and try again.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -218,12 +223,19 @@ export default function DemoPreviewBuilder() {
         }),
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.status === 401) {
+        expireSession();
+        setError('Your session expired. Sign in again to save your preview.');
+        return;
+      }
       if (!res.ok) {
         setError(data?.error || 'Could not save preview right now.');
         return;
       }
       setIsSaved(true);
       await refreshSession();
+    } catch {
+      setError('Could not save preview. Please check your connection and try again.');
     } finally {
       setIsSaving(false);
     }
@@ -231,20 +243,15 @@ export default function DemoPreviewBuilder() {
 
   const handleDownload = () => {
     if (!previewHtml) return;
-    const blob = new Blob([previewHtml], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${slugify(previewName || businessName)}-preview.html`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadPreviewHtml(previewHtml, `${slugify(previewName || businessName)}-preview.html`);
   };
 
   return (
     <div className="space-y-5">
-      {!authLoading && !profile ? (
+      {sessionError && (
+        <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
+      )}
+      {!authLoading && !profile && !sessionError ? (
         <div className="rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-pink-400/45 shadow-[0_14px_40px_rgba(99,102,241,0.14)]">
           <div className="rounded-[15px] bg-[#0B101C]/95 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -259,7 +266,9 @@ export default function DemoPreviewBuilder() {
               </div>
             </div>
             <Link
-              href="/login?next=/demo-preview"
+              href={
+                sessionExpired ? '/login?next=/demo-preview&expired=1' : '/login?next=/demo-preview'
+              }
               className="aurora-btn px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
             >
               Sign In Free

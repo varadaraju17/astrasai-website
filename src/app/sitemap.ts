@@ -32,16 +32,66 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     { url: baseUrl, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 1.0 },
-    { url: `${baseUrl}/services`, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 0.95 },
-    { url: `${baseUrl}/about`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.85 },
-    { url: `${baseUrl}/contact`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.85 },
-    { url: `${baseUrl}/features`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${baseUrl}/pricing`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.9 },
-    { url: `${baseUrl}/tools`, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${baseUrl}/demo-preview`, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${baseUrl}/faq`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${baseUrl}/case-studies`, lastModified: UPDATED_CORE, changeFrequency: 'monthly', priority: 0.85 },
-    { url: `${baseUrl}/blog`, lastModified: UPDATED_BLOG, changeFrequency: 'weekly', priority: 0.85 },
+    {
+      url: `${baseUrl}/services`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.95,
+    },
+    {
+      url: `${baseUrl}/about`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/contact`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/features`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/pricing`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/demo-preview`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/faq`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/case-studies`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/blog`,
+      lastModified: UPDATED_BLOG,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
 
     ...servicePages.map((slug) => ({
       url: `${baseUrl}/services/${slug}`,

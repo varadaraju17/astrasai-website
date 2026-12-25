@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import React, { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Zap, Sparkles } from "lucide-react";
-import { businessServices, individualServices } from "@/data/servicesCatalog";
-import { motion } from "framer-motion";
+import React, { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowLeft, ArrowRight, CheckCircle2, Zap, Sparkles } from 'lucide-react';
+import { businessServices, individualServices } from '@/data/servicesCatalog';
+import { motion } from 'framer-motion';
 
 const ServiceDetailContent = () => {
   const searchParams = useSearchParams();
-  const id = searchParams.get("id");
+  const id = searchParams.get('id');
 
   interface DetailView {
     id: string;
@@ -80,8 +80,8 @@ const ServiceDetailContent = () => {
         className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.16]"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)",
-          filter: "blur(80px)",
+            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
+          filter: 'blur(80px)',
         }}
       />
 
@@ -121,7 +121,9 @@ const ServiceDetailContent = () => {
                   <Zap className="w-4 h-4 text-[#60A5FA]" />
                   Overview
                 </h3>
-                <p className="text-sm text-[#94A3B8] leading-relaxed">{subService.longDescription}</p>
+                <p className="text-sm text-[#94A3B8] leading-relaxed">
+                  {subService.longDescription}
+                </p>
               </div>
             )}
 
