@@ -15,6 +15,7 @@ import {
 import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
+  isModelOnCooldown,
   recordProviderTokens,
   reserveProviderCall,
   tripModelCooldown,
@@ -148,22 +149,28 @@ async function callCloudflareModel(
   apiToken: string,
   modelId: string,
   body: Record<string, unknown>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  mode: 'json' | 'multipart' = 'json'
 ): Promise<
   | { ok: true; buffer: Buffer; contentType: string }
   | { ok: false; status: number; code: number; retryAfter?: string | null }
 > {
+  const headers: Record<string, string> = { Authorization: `Bearer ${apiToken}` };
+  let payload: BodyInit;
+  if (mode === 'multipart') {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(body)) {
+      if (value !== undefined && value !== null) form.append(key, String(value));
+    }
+    payload = form;
+  } else {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+
   const res = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${modelId}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal,
-    }
+    { method: 'POST', headers, body: payload, signal }
   );
 
   const ctype = (res.headers.get('content-type') || '').toLowerCase();
@@ -276,40 +283,117 @@ export async function generateStudioImage(params: {
     : params.prompt;
   const finalPrompt = `${basePrompt}, ${stylePreset.suffix}`.slice(0, 1800);
 
-  const attempts: Array<{ modelId: string; body: Record<string, unknown>; label: string }> =
+  const prefersTypography =
+    effectiveStyle === 'logo' ||
+    effectiveStyle === 'poster' ||
+    /"[^"]+"|'[^']+'/.test(params.prompt);
+
+  const attempts: Array<{
+    modelId: string;
+    body: Record<string, unknown>;
+    label: string;
+    mode: 'json' | 'multipart';
+  }> =
     params.quality === 'fast'
       ? [
+          {
+            modelId: '@cf/black-forest-labs/flux-2-klein-4b',
+            body: {
+              prompt: finalPrompt,
+              width: aspectPreset.width,
+              height: aspectPreset.height,
+            },
+            label: 'cf/flux-2-klein-4b-fast',
+            mode: 'multipart',
+          },
           {
             modelId: '@cf/black-forest-labs/flux-1-schnell',
             body: { prompt: finalPrompt, steps: 6 },
             label: 'cf/flux-1-schnell-fast',
+            mode: 'json',
           },
         ]
-      : [
-          {
-            modelId: '@cf/leonardo/lucid-origin',
-            body: {
-              prompt: finalPrompt,
-              width: aspectPreset.width,
-              height: aspectPreset.height,
+      : prefersTypography
+        ? [
+            {
+              modelId: '@cf/leonardo/lucid-origin',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/lucid-origin',
+              mode: 'json',
             },
-            label: 'cf/lucid-origin',
-          },
-          {
-            modelId: '@cf/leonardo/phoenix-1.0',
-            body: {
-              prompt: finalPrompt,
-              width: aspectPreset.width,
-              height: aspectPreset.height,
+            {
+              modelId: '@cf/black-forest-labs/flux-2-klein-9b',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/flux-2-klein-9b',
+              mode: 'multipart',
             },
-            label: 'cf/phoenix-1.0',
-          },
-          {
-            modelId: '@cf/black-forest-labs/flux-1-schnell',
-            body: { prompt: finalPrompt, steps: 8 },
-            label: 'cf/flux-1-schnell-hd',
-          },
-        ];
+            {
+              modelId: '@cf/leonardo/phoenix-1.0',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/phoenix-1.0',
+              mode: 'json',
+            },
+            {
+              modelId: '@cf/black-forest-labs/flux-2-klein-4b',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/flux-2-klein-4b',
+              mode: 'multipart',
+            },
+          ]
+        : [
+            {
+              modelId: '@cf/black-forest-labs/flux-2-klein-9b',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/flux-2-klein-9b',
+              mode: 'multipart',
+            },
+            {
+              modelId: '@cf/leonardo/lucid-origin',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/lucid-origin',
+              mode: 'json',
+            },
+            {
+              modelId: '@cf/black-forest-labs/flux-2-klein-4b',
+              body: {
+                prompt: finalPrompt,
+                width: aspectPreset.width,
+                height: aspectPreset.height,
+              },
+              label: 'cf/flux-2-klein-4b',
+              mode: 'multipart',
+            },
+            {
+              modelId: '@cf/black-forest-labs/flux-1-schnell',
+              body: { prompt: finalPrompt, steps: 8 },
+              label: 'cf/flux-1-schnell-hd',
+              mode: 'json',
+            },
+          ];
 
   let lastCode = 0;
   for (let i = 0; i < attempts.length; i++) {
@@ -323,6 +407,20 @@ export async function generateStudioImage(params: {
     );
 
     const attempt = attempts[i];
+    const cooling = await isModelOnCooldown('cloudflare', attempt.modelId).catch(() => false);
+    if (cooling) {
+      logAiTelemetry({
+        requestId,
+        route: 'image-generator',
+        provider: 'cloudflare',
+        model: attempt.label,
+        latencyMs: 0,
+        ok: false,
+        fallbackReason: 'model_cooldown',
+      });
+      continue;
+    }
+
     const started = Date.now();
     try {
       const outcome = await callCloudflareModel(
@@ -330,7 +428,8 @@ export async function generateStudioImage(params: {
         apiToken,
         attempt.modelId,
         attempt.body,
-        AbortSignal.any([deadline, AbortSignal.timeout(perAttemptMs)])
+        AbortSignal.any([deadline, AbortSignal.timeout(perAttemptMs)]),
+        attempt.mode
       );
       if (!outcome.ok) {
         lastCode = outcome.code;
