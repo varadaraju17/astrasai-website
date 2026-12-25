@@ -68,12 +68,26 @@ def sanitize_generated_html(raw_html: str) -> str:
     return html
 
 
+STYLE_TAG_RE = re.compile(r"<style\b[\s\S]*?</style>", re.IGNORECASE)
+JSX_LEAK_RE = re.compile(
+    r"\{\s*\[[\s\S]{0,2000}?\.map\s*\(|\bclassName\s*=|\bkey\s*=\s*\{[^}]+\}|>\s*\{[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*\}\s*<"
+)
+
+
+def has_jsx_leak(html: str) -> bool:
+    markup_only = SCRIPT_TAG_RE.sub(" ", html)
+    markup_only = STYLE_TAG_RE.sub(" ", markup_only)
+    return bool(JSX_LEAK_RE.search(markup_only))
+
+
 def validate_preview_html_structure(html: str) -> bool:
     if not re.search(r"<!doctype\s+html", html, re.IGNORECASE):
         return False
     if not re.search(r"</html>", html, re.IGNORECASE):
         return False
     if len(html) < 400:
+        return False
+    if has_jsx_leak(html):
         return False
     section_hits = sum(
         1

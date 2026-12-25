@@ -59,6 +59,16 @@ export function sanitizeGeneratedHtml(rawHtml: string): string {
   return html;
 }
 
+const JSX_LEAK_RE =
+  /\{\s*\[[\s\S]{0,2000}?\.map\s*\(|\bclassName\s*=|\bkey\s*=\s*\{[^}]+\}|>\s*\{[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*\}\s*</;
+
+export function hasJsxLeak(html: string): boolean {
+  const markupOnly = html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ');
+  return JSX_LEAK_RE.test(markupOnly);
+}
+
 export function validatePreviewHtmlStructure(html: string): {
   valid: boolean;
   reason?: string;
@@ -68,6 +78,9 @@ export function validatePreviewHtmlStructure(html: string): {
   }
   if (html.length < 400) {
     return { valid: false, reason: 'too_short' };
+  }
+  if (hasJsxLeak(html)) {
+    return { valid: false, reason: 'jsx_syntax_leak' };
   }
   const sectionHits = ['services', 'about', 'contact'].filter((id) =>
     new RegExp(`\\bid\\s*=\\s*["']${id}["']`, 'i').test(html)

@@ -193,6 +193,14 @@ describe('injectLogo', () => {
 });
 
 describe('prompt HTML sanitizer & parity', () => {
+  it('rejects React/JSX leaks inside generated HTML while allowing clean static HTML', () => {
+    const padding = 'x'.repeat(420);
+    const jsxHtml = `<!DOCTYPE html><html><body><section id="services">{[{t:'A'}].map((s,i)=>(<div key={i}><h3>{s.t}</h3></div>))}</section><p>${padding}</p></body></html>`;
+    expect(extractHtmlDocument(jsxHtml)).toBeNull();
+
+    const cleanHtml = `<!DOCTYPE html><html><body><section id="services"><div><h3>Teeth Whitening</h3><p>${padding}</p></div></section><script>const x = [1,2].map(n => n);</script></body></html>`;
+    expect(extractHtmlDocument(cleanHtml)).not.toBeNull();
+  });
   it('strips markdown fences and injects preview nav interceptor', () => {
     const raw =
       '```html\n<!DOCTYPE html><html><head><title>Demo</title></head><body>' +
