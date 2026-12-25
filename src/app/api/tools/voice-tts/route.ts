@@ -79,12 +79,14 @@ export async function POST(req: Request) {
     );
   }
 
+  const requestId = req.headers.get('x-request-id')?.trim() || crypto.randomUUID();
   try {
     const res = await fetch(`${fastApiUrl}/tts`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Internal-Secret': sharedSecret,
+        'X-Request-Id': requestId,
       },
       body: JSON.stringify(parsed.data),
       signal: AbortSignal.timeout(25_000),

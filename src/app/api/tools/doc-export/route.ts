@@ -4,10 +4,12 @@ import { docDocumentSchema } from '@/lib/agent/schemas';
 import { documentToCsv, documentToMarkdown } from '@/lib/agent/skills/docStudio';
 import {
   forbiddenOriginResponse,
+  getRequestId,
   isAllowedOrigin,
   payloadTooLargeResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { logEvent } from '@/lib/observability/logger';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -77,7 +79,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const requestId = getRequestId(req);
+  const startedAt = Date.now();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Request-Id': requestId,
+  };
   const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
   if (secret) headers['X-Internal-Secret'] = secret;
 
@@ -88,10 +95,17 @@ export async function POST(req: Request) {
       body: JSON.stringify({ format, document }),
       signal: AbortSignal.timeout(25_000),
     });
+    logEvent({
+      event: 'doc_export',
+      requestId,
+      status: upstream.ok ? 'ok' : 'error',
+      latencyMs: Date.now() - startedAt,
+      meta: { format, httpStatus: upstream.status },
+    });
     if (!upstream.ok) {
       return NextResponse.json(
         { error: 'Could not generate that file format right now. Try CSV or Markdown.' },
-        { status: 502 }
+        { status: 502, headers: { 'X-Request-Id': requestId } }
       );
     }
     const bytes = await upstream.arrayBuffer();
@@ -103,6 +117,7 @@ export async function POST(req: Request) {
         'Content-Type': contentType,
         'Content-Disposition': `attachment; filename="${slug}.${format}"`,
         'X-Content-Type-Options': 'nosniff',
+        'X-Request-Id': requestId,
         'Cache-Control': 'no-store',
       },
     });

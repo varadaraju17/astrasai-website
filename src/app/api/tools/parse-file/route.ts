@@ -5,10 +5,12 @@ import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
   getClientIp,
+  getRequestId,
   isAllowedOrigin,
   payloadTooLargeResponse,
   rateLimitedResponse,
 } from '@/lib/security/http';
+import { logEvent } from '@/lib/observability/logger';
 import { reserveProviderCall } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 
@@ -86,7 +88,9 @@ export async function POST(req: Request) {
     const upstreamForm = new FormData();
     upstreamForm.append('file', entry, filename);
 
-    const headers: Record<string, string> = {};
+    const requestId = getRequestId(req);
+    const startedAt = Date.now();
+    const headers: Record<string, string> = { 'X-Request-Id': requestId };
     const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
     if (secret) headers['X-Internal-Secret'] = secret;
 
@@ -96,6 +100,13 @@ export async function POST(req: Request) {
         headers,
         body: upstreamForm,
         signal: AbortSignal.timeout(25_000),
+      });
+      logEvent({
+        event: 'parse_file',
+        requestId,
+        status: upstream.ok ? 'ok' : 'error',
+        latencyMs: Date.now() - startedAt,
+        meta: { httpStatus: upstream.status },
       });
       const payload = (await upstream.json().catch(() => null)) as {
         detail?: string;

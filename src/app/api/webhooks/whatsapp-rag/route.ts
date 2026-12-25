@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
+import { logEvent } from '@/lib/observability/logger';
+import { getRequestId } from '@/lib/security/http';
 import { handleWhatsAppWebhookPayload } from '@/lib/whatsapp/router';
 
 export const runtime = 'nodejs';
@@ -8,8 +10,8 @@ export const maxDuration = 30;
 /**
  * Meta WhatsApp Business API webhook endpoint.
  * - GET handles Meta's one-time subscription challenge (`WHATSAPP_VERIFY_TOKEN`).
- * - POST validates `X-Hub-Signature-256` HMAC using `WHATSAPP_APP_SECRET`,
- *   then dispatches inbound text, demo requests, voice notes, and receipt photos.
+ * - POST validates `X-Hub-Signature-256` HMAC, replies `200` immediately to Meta,
+ *   and processes voice/image/RAG replies asynchronously via Next.js `after()`.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -25,6 +27,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const requestId = getRequestId(req);
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() || '';
   if (!appSecret) {
     return NextResponse.json(
@@ -46,12 +49,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 });
   }
 
+  let payload: unknown;
   try {
-    const payload = JSON.parse(rawBody) as unknown;
-    await handleWhatsAppWebhookPayload(payload);
+    payload = JSON.parse(rawBody) as unknown;
   } catch {
-    // Always acknowledge valid Meta webhook deliveries to avoid endless retry storms
+    return NextResponse.json({ received: true }, { status: 200 });
   }
 
-  return NextResponse.json({ received: true }, { status: 200 });
+  // Acknowledge Meta immediately (<1s) and execute heavy AI/media tasks via `after()`
+  after(async () => {
+    const startedAt = Date.now();
+    try {
+      const summary = await handleWhatsAppWebhookPayload(payload);
+      logEvent({
+        event: 'whatsapp_webhook_job',
+        requestId,
+        status: 'ok',
+        latencyMs: Date.now() - startedAt,
+        meta: summary,
+      });
+    } catch {
+      logEvent({
+        event: 'whatsapp_webhook_job',
+        requestId,
+        status: 'error',
+        latencyMs: Date.now() - startedAt,
+      });
+    }
+  });
+
+  return NextResponse.json(
+    { received: true, requestId },
+    { status: 200, headers: { 'X-Request-Id': requestId } }
+  );
 }
