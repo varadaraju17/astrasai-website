@@ -111,6 +111,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/tools/url-inspector`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/tools/rag-sandbox`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/faq`,
       lastModified: UPDATED_CORE,
       changeFrequency: 'monthly',

@@ -70,7 +70,8 @@ export type AgentSkillId =
   | 'doc_studio'
   | 'brand_snapshot'
   | 'claim_evidence'
-  | 'voice_studio';
+  | 'voice_studio'
+  | 'rag_sandbox';
 
 export interface SystemSettings {
   demoEnabled: boolean;

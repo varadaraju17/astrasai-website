@@ -23,6 +23,7 @@ const SLASH_MAP: Array<[string, AgentSkillId]> = [
   ['/doc', 'doc_studio'],
   ['/verify', 'claim_evidence'],
   ['/voice', 'voice_studio'],
+  ['/rag', 'rag_sandbox'],
   ['/ask', 'chat'],
 ];
 
@@ -120,6 +121,10 @@ export function routeDeterministically(
 
   if (/\b(transcribe|voice\s+to\s+text|speech\s+to\s+text|text\s+to\s+speech|tts|audio\s+summary|mp3\s+voice)\b/i.test(lower)) {
     return { skillId: 'voice_studio', reason: 'keyword:voice', extractedText: message };
+  }
+
+  if (/\b(rag|knowledge\s+base|chat\s+with\s+(?:my\s+)?docs?|faq\s+bot|support\s+sandbox)\b/i.test(lower)) {
+    return { skillId: 'rag_sandbox', reason: 'keyword:rag', extractedText: message };
   }
 
   if (/\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:website|landing\s+page|homepage)\b/i.test(lower)) {

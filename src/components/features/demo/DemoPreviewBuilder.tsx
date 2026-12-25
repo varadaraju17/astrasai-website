@@ -97,13 +97,20 @@ export default function DemoPreviewBuilder() {
         setError(data?.error || 'Could not fetch info from that website.');
         return;
       }
-      if (data?.businessName && !businessName.trim()) setBusinessName(data.businessName);
+      if (data?.businessName) setBusinessName(data.businessName);
       if (data?.description) setDescription(data.description);
-      if (data?.services && !services.trim()) setServices(data.services);
+      if (data?.services) setServices(data.services);
+      const summaryParts = [
+        data?.businessName ? `Name: ${data.businessName}` : '',
+        data?.services ? `Services updated` : '',
+        data?.colorHints?.length ? `${data.colorHints.length} color hint(s) found` : '',
+      ].filter(Boolean);
       if (data?.url) {
         setReferenceNotice({
           status: 'used',
-          note: `Auto-filled brief from ${data.url}`,
+          note: summaryParts.length
+            ? `Imported from ${data.url} — ${summaryParts.join(' · ')}`
+            : `Fetched ${data.url}, but no public title or service links were found. Try another page or enter details manually.`,
         });
       }
     } catch {
@@ -191,7 +198,7 @@ export default function DemoPreviewBuilder() {
       if (!res.ok) {
         if (
           res.headers.get('X-Generation-Retryable') === 'true' ||
-          [400, 403, 413, 422].includes(res.status)
+          [400, 403, 409, 413, 422, 504].includes(res.status)
         ) {
           pendingGeneration.current = null;
         }
@@ -346,6 +353,7 @@ export default function DemoPreviewBuilder() {
           isFetchingRef={isFetchingRef}
           cooldownLeft={cooldownLeft}
           error={error}
+          referenceNotice={referenceNotice}
           onFetchReference={() => void handleFetchReference()}
           onFillExample={fillExample}
           onSubmit={(e) => {

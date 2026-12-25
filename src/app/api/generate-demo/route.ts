@@ -290,7 +290,7 @@ export async function POST(req: Request) {
               error:
                 'The preview generator could not confirm the result in time. Please try again shortly.',
             },
-            { status: 504 }
+            { status: 504, headers: { 'X-Generation-Retryable': 'true' } }
           ),
           requestId
         );

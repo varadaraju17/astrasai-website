@@ -9,6 +9,7 @@ import { agentRunRequestSchema, validateCardPayload } from '@/lib/agent/schemas'
 import { buildClaimEvidenceKit } from '@/lib/agent/skills/claimEvidence';
 import { parseTextToDocument } from '@/lib/agent/skills/docStudio';
 import { analyzeTechnicalSeo } from '@/lib/agent/skills/seoChecks';
+import { astrasResponder } from '@/lib/ai/responder';
 import { getOptionalAuthUser } from '@/lib/auth/session';
 import { fetchPublicHtml, fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
@@ -283,6 +284,20 @@ export async function POST(req: Request) {
     );
   }
 
+  if (decision.skillId === 'rag_sandbox') {
+    return respond(
+      'missing_fields',
+      {
+        targetSkill: 'rag_sandbox',
+        message:
+          'Open the Custom RAG Chatbot Sandbox to upload FAQs or product docs privately in your browser and test grounded Q&A with exact source citations.',
+        fields: [],
+        studioHref: '/tools/rag-sandbox',
+      },
+      routingProvider
+    );
+  }
+
   if (decision.skillId === 'voice_studio') {
     return respond(
       'missing_fields',
@@ -326,12 +341,27 @@ export async function POST(req: Request) {
     );
   }
 
-  // Default handoff for general chat -> existing /api/ask widget or concise response
+  // Default live AI answer directly inside the Agent Hub (no dead "use the chat bubble" redirect!)
+  const mode = user ? 'authenticated' : 'guest';
+  const answer = await astrasResponder(
+    [{ role: 'user', content: policy.sanitizedText }],
+    requestId,
+    mode,
+    AbortSignal.timeout(22_000)
+  );
+  trace.push({
+    step: 'Generated AI response',
+    status: answer.ok ? 'ok' : 'fallback',
+    detail: answer.provider,
+  });
   return respond(
     'markdown',
+    { content: answer.text },
+    answer.provider,
     {
-      content: `I routed your request to **Astra AI Assistant**.\n\n- For live Q&A, use the **Astra AI Chat bubble** (bottom-right).\n- For structured workflows, pick a Studio on the left or try \`/seo https://example.com\`, \`/fetch https://example.com\`, \`/verify <text>\`, \`/doc <CSV or notes>\`, \`/audit\`, \`/voice\`, or \`/build\`.`,
-    },
-    routingProvider
+      prompt: Number(answer.usage?.promptTokens || 0),
+      completion: Number(answer.usage?.completionTokens || 0),
+      total: Number(answer.usage?.totalTokens || 0),
+    }
   );
 }

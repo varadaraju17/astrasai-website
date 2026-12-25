@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { AlertCircle, Download, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { AlertCircle, ArrowUpRight, CheckCircle2, Download, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReferenceMode, ThemeMode } from '@/types';
 import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
 import LogoUploader from '@/components/features/demo/LogoUploader';
@@ -34,6 +35,7 @@ interface DesignBriefFormProps {
   isFetchingRef: boolean;
   cooldownLeft: number;
   error: string;
+  referenceNotice: { status: 'used' | 'unavailable'; note: string } | null;
   onFetchReference: () => void;
   onFillExample: () => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -70,6 +72,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
     isFetchingRef,
     cooldownLeft,
     error,
+    referenceNotice,
     onFetchReference,
     onFillExample,
     onSubmit,
@@ -207,7 +210,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
               type="button"
               onClick={onFetchReference}
               disabled={!referenceUrl.trim() || isFetchingRef || isLoading}
-              title="Auto-fill brief from this public URL (0 AI tokens)"
+              title="Auto-fill brief from this public URL"
               className="px-3 py-2.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#93C5FD] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 shrink-0"
             >
               {isFetchingRef ? (
@@ -219,8 +222,29 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
             </button>
           </div>
           <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">
-            We&apos;ll read public headings, copy &amp; nav items (0 AI tokens for Fetch Info).
+            Auto-fills public headings, copy &amp; navigation items from the URL.
           </p>
+          {referenceNotice && (
+            <div
+              role="status"
+              className={`mt-2.5 p-2.5 rounded-xl border text-[11px] flex items-start gap-2 leading-snug ${
+                referenceNotice.status === 'used'
+                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                  : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <p className="break-words">{referenceNotice.note}</p>
+                <Link
+                  href="/tools/url-inspector"
+                  className="inline-flex items-center gap-1 font-semibold underline decoration-current/40 hover:decoration-current"
+                >
+                  Open full URL Inspector <ArrowUpRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+          )}
           {referenceUrl.trim() && (
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
               <button

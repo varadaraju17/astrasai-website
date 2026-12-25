@@ -13,6 +13,7 @@ const intentSchema = z.object({
     'brand_snapshot',
     'claim_evidence',
     'voice_studio',
+    'rag_sandbox',
   ]),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(160),
@@ -40,6 +41,7 @@ Skills:
 - brand_snapshot: check whether AI assistants mention a brand or company
 - claim_evidence: fact-check, verify quotes, or pull evidence links from a claim/transcript
 - voice_studio: transcribe audio, convert voice to text, or turn text into speech/MP3
+- rag_sandbox: upload FAQs/docs or test a grounded RAG chatbot
 - chat: general questions, greetings, pricing, or anything ambiguous (confidence <= 0.6)`;
 
 function parseJsonIntent(raw: string): z.infer<typeof intentSchema> | null {

@@ -134,6 +134,7 @@ export const agentRunRequestSchema = z.object({
       'brand_snapshot',
       'claim_evidence',
       'voice_studio',
+      'rag_sandbox',
     ])
     .optional(),
   params: z.record(z.string(), z.string().max(2000)).optional(),

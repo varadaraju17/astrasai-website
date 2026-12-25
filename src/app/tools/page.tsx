@@ -18,7 +18,7 @@ const TOOLS: Array<{
   status: 'Live' | 'Ready' | 'Planned';
   href: string;
   desc: string;
-  kind: 'agent' | 'builder' | 'seo' | 'invoice' | 'docs' | 'evidence' | 'voice' | 'rag';
+  kind: 'agent' | 'builder' | 'seo' | 'invoice' | 'docs' | 'evidence' | 'voice' | 'brand' | 'rag';
   accent: string;
   preview: string[];
 }> = [
@@ -93,14 +93,24 @@ const TOOLS: Array<{
     preview: ['Exact quotes', 'Risk framing', 'Source links'],
   },
   {
+    name: 'URL Inspector',
+    category: 'Web Intelligence',
+    status: 'Live',
+    href: '/tools/url-inspector',
+    desc: 'Extract title, meta description, heading outline, navigation links, and brand hex colors from any public URL.',
+    kind: 'brand',
+    accent: 'text-cyan-300',
+    preview: ['SERP preview', 'Color palette', 'Nav outline'],
+  },
+  {
     name: 'Custom RAG Chatbot Sandbox',
-    category: 'Enterprise AI',
-    status: 'Planned',
-    href: '/services/ai-agents',
-    desc: 'Ground a dedicated AI support agent in your company docs before deploying it across web and WhatsApp.',
+    category: 'Enterprise Knowledge AI',
+    status: 'Ready',
+    href: '/tools/rag-sandbox',
+    desc: 'Upload FAQs or product docs in your browser to test a grounded AI support agent with exact source citations.',
     kind: 'rag',
     accent: 'text-blue-300',
-    preview: ['Private docs', 'Web widget', 'WhatsApp'],
+    preview: ['Private index', 'Source chunks', 'Citations'],
   },
 ];
 

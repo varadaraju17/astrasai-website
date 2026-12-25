@@ -194,8 +194,7 @@ async def generate_demo(payload: GenerateDemoRequest, request: Request):
         remaining = request.state.generation_deadline - started
         if remaining <= 0:
             break
-        budget = min(8.0 if delegated_attempt is not None else 18.0,
-                     remaining * 0.95 / (len(attempts) - index))
+        budget = min(24.0, remaining * 0.95 / (len(attempts) - index))
         try:
             generated = await asyncio.wait_for(call(), budget)
         except (ProviderOutcomeUnknown, asyncio.TimeoutError):

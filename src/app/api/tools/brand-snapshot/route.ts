@@ -36,7 +36,7 @@ async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandM
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 320, temperature: 0.4 },
+          generationConfig: { maxOutputTokens: 700, temperature: 0.35 },
         }),
         signal: AbortSignal.timeout(15_000),
       }
@@ -57,7 +57,7 @@ async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandM
       prompt,
       mentioned: false,
       sentiment: 'absent',
-      excerpt: text.slice(0, 500),
+      excerpt: text.slice(0, 1400),
     };
   } catch {
     return null;
@@ -74,8 +74,8 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 320,
-        temperature: 0.4,
+        max_tokens: 700,
+        temperature: 0.35,
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -91,7 +91,7 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
       prompt,
       mentioned: false,
       sentiment: 'absent',
-      excerpt: text.slice(0, 500),
+      excerpt: text.slice(0, 1400),
     };
   } catch {
     return null;
@@ -116,8 +116,8 @@ async function queryOpenRouterSample(
       body: JSON.stringify({
         model: 'openrouter/free',
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 320,
-        temperature: 0.4,
+        max_tokens: 700,
+        temperature: 0.35,
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -134,7 +134,7 @@ async function queryOpenRouterSample(
       prompt,
       mentioned: false,
       sentiment: 'absent',
-      excerpt: text.slice(0, 500),
+      excerpt: text.slice(0, 1400),
     };
   } catch {
     return null;
@@ -187,7 +187,7 @@ export async function POST(req: Request) {
   }
 
   const { brandName, industry, region } = parsed.data;
-  const prompt = `List up to 5 well-known ${industry} companies or tools serving ${region}. Keep it concise (bullet points, one line each).`;
+  const prompt = `List 5 notable ${industry} companies or platforms serving ${region}. For each item, use one concise bullet formatted as "**Company Name** — one crisp sentence describing what they specialize in." Complete every sentence cleanly.`;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';

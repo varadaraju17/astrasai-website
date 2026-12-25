@@ -15,6 +15,7 @@ const enabledSkillsPatchSchema = z
     brand_snapshot: z.boolean().optional(),
     claim_evidence: z.boolean().optional(),
     voice_studio: z.boolean().optional(),
+    rag_sandbox: z.boolean().optional(),
   })
   .strict();
 
@@ -29,6 +30,7 @@ export const DEFAULT_ENABLED_SKILLS: Record<AgentSkillId, boolean> = {
   brand_snapshot: false,
   claim_evidence: false,
   voice_studio: false,
+  rag_sandbox: false,
 };
 
 export const settingsPatchSchema = z.object({

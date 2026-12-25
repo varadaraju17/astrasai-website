@@ -4,6 +4,7 @@ import { routeDeterministically } from '@/lib/agent/router';
 import { validateCardPayload } from '@/lib/agent/schemas';
 import { buildClaimEvidenceKit } from '@/lib/agent/skills/claimEvidence';
 import { documentToCsv, documentToMarkdown, parseTextToDocument } from '@/lib/agent/skills/docStudio';
+import { chunkKnowledgeText, retrieveTopChunks } from '@/lib/agent/skills/ragEngine';
 import { auditInvoiceLineItems, extractLineItemsFromCsv } from '@/lib/agent/skills/invoiceAudit';
 import { analyzeTechnicalSeo } from '@/lib/agent/skills/seoChecks';
 import { getCandidatesForTask, TASK_MODEL_TIER } from '@/lib/ai/tieredModels';
@@ -32,6 +33,7 @@ describe('default-OFF kill switches', () => {
     expect(DEFAULT_ENABLED_SKILLS.brand_snapshot).toBe(false);
     expect(DEFAULT_ENABLED_SKILLS.claim_evidence).toBe(false);
     expect(DEFAULT_ENABLED_SKILLS.voice_studio).toBe(false);
+    expect(DEFAULT_ENABLED_SKILLS.rag_sandbox).toBe(false);
 
     const defaults = getDefaultSystemSettings();
     expect(isSkillEnabled(defaults, 'seo_snapshot')).toBe(false);
@@ -56,6 +58,8 @@ describe('policyGuard & deterministic router', () => {
     expect(routeDeterministically('/verify Exports grew 12% in 2026.').skillId).toBe('claim_evidence');
     expect(routeDeterministically('/voice').skillId).toBe('voice_studio');
     expect(routeDeterministically('please transcribe my meeting audio').skillId).toBe('voice_studio');
+    expect(routeDeterministically('/rag').skillId).toBe('rag_sandbox');
+    expect(routeDeterministically('test a faq bot on my docs').skillId).toBe('rag_sandbox');
   });
 
   it('validates typed output card payloads at runtime', () => {
@@ -119,5 +123,14 @@ describe('docStudio & claimEvidence', () => {
     expect(kit.claims.length).toBeGreaterThanOrEqual(1);
     expect(kit.claims[0].verificationLinks.length).toBe(3);
     expect(kit.disclaimer).toContain('does NOT issue automated truth verdicts');
+  });
+
+  it('chunks and retrieves grounded RAG passages deterministically', () => {
+    const docs = `Pricing Terms\nWebsites start at INR 15,000 with 50% advance payment.\n\nSupport Policy\nEvery launch includes 30 days of bug-fix support.`;
+    const chunks = chunkKnowledgeText(docs, 80);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    const hits = retrieveTopChunks(chunks, 'What is the advance payment?', 2);
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits[0].text).toContain('50% advance');
   });
 });

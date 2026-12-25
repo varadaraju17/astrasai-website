@@ -8,13 +8,14 @@ import {
   ArrowUpRight,
   CheckCircle2,
   CornerDownLeft,
+  ExternalLink,
   Loader2,
   Send,
   ShieldCheck,
 } from 'lucide-react';
 import { AGENT_SKILLS } from '@/lib/agent/registry';
 import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
-import type { AgentRunResponse } from '@/lib/agent/types';
+import type { AgentRunResponse, ClaimEvidenceItem, DocSection } from '@/lib/agent/types';
 import type { AgentSkillId } from '@/types';
 
 const SKILL_MARK: Record<
@@ -30,12 +31,13 @@ const SKILL_MARK: Record<
   brand_snapshot: 'brand',
   claim_evidence: 'evidence',
   voice_studio: 'voice',
+  rag_sandbox: 'rag',
 };
 
 const QUICK_ACTIONS: Array<{
   label: string;
   command: string;
-  kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'voice' | 'builder';
+  kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'voice' | 'rag' | 'builder';
 }> = [
   { label: 'SEO Audit', command: '/seo https://astrasai.in', kind: 'seo' },
   { label: 'Page Snapshot', command: '/fetch https://astrasai.in', kind: 'brand' },
@@ -43,8 +45,61 @@ const QUICK_ACTIONS: Array<{
   { label: 'Format CSV', command: '/doc Name,Role\nAsha,Founder', kind: 'docs' },
   { label: 'Invoice Audit', command: '/audit', kind: 'invoice' },
   { label: 'Voice Studio', command: '/voice', kind: 'voice' },
+  { label: 'RAG Sandbox', command: '/rag', kind: 'rag' },
   { label: 'Website Builder', command: '/build', kind: 'builder' },
 ];
+
+/** Safe inline bold & code formatter (no dangerouslySetInnerHTML). */
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((p, i) => {
+    if (p.startsWith('**') && p.endsWith('**') && p.length > 4) {
+      return (
+        <strong key={i} className="text-[#F8FAFC] font-semibold">
+          {p.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (p.startsWith('`') && p.endsWith('`') && p.length > 2) {
+      return (
+        <code key={i} className="px-1.5 py-0.5 rounded bg-white/[0.08] font-mono text-[11px] text-cyan-200">
+          {p.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{p}</React.Fragment>;
+  });
+}
+
+function FormattedMarkdown({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  return (
+    <div className="space-y-2 text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return null;
+        const h = line.match(/^#{1,3}\s+(.*)$/);
+        if (h) {
+          return (
+            <h4 key={i} className="text-sm font-bold text-[#F8FAFC] pt-1">
+              {renderInline(h[1])}
+            </h4>
+          );
+        }
+        const b = line.match(/^(?:[-*•]|\d+\.)\s+(.*)$/);
+        if (b) {
+          return (
+            <div key={i} className="flex items-start gap-2 pl-1">
+              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+              <p>{renderInline(b[1])}</p>
+            </div>
+          );
+        }
+        return <p key={i}>{renderInline(line)}</p>;
+      })}
+    </div>
+  );
+}
 
 export default function AgentWorkspace() {
   const [input, setInput] = useState('');
@@ -131,11 +186,7 @@ export default function AgentWorkspace() {
 
       {/* Command Console & Output Stream */}
       <div className="lg:col-span-8 space-y-5">
-        <WindowChrome
-          title="Command Console"
-          subtitle="agent.astrasai.in"
-          badge="Ready"
-        >
+        <WindowChrome title="Command Console" subtitle="agent.astrasai.in" badge="Ready">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -161,7 +212,7 @@ export default function AgentWorkspace() {
               <div className="relative flex-1">
                 <input
                   type="text"
-                  placeholder="Ask Astras or enter a command (e.g. /seo https://your-site.com)"
+                  placeholder="Ask anything or run a command (e.g. /seo https://your-site.com)"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   className="ent-input w-full pl-4 pr-14 py-3.5 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
@@ -208,17 +259,14 @@ export default function AgentWorkspace() {
                   Ready for your first command
                 </h3>
                 <p className="text-xs sm:text-sm text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  Select a quick action above or open any studio on the left. Results appear here as
-                  structured, auditable cards.
+                  Ask a direct question for an instant AI answer, or pick a quick action above to
+                  generate rich, structured cards.
                 </p>
               </div>
             </div>
           ) : (
             runs.map((run) => (
-              <article
-                key={run.requestId}
-                className="ent-panel rounded-[22px] p-5 space-y-4"
-              >
+              <article key={run.requestId} className="ent-panel rounded-[22px] p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -245,62 +293,159 @@ export default function AgentWorkspace() {
                 </div>
 
                 {run.cardType === 'seo_scorecard' && (
-                  <div className="space-y-2 text-xs text-[#CBD5E1]">
-                    <p className="text-base font-bold text-[#F8FAFC]">
-                      SEO Score:{' '}
-                      <span className="text-cyan-300 tabular-nums-strict">
-                        {String(run.data.totalScore)}/100
-                      </span>{' '}
-                      (Grade {String(run.data.grade)})
-                    </p>
-                    <p className="text-[#94A3B8]">{String(run.data.url)}</p>
-                    <ul className="space-y-1 pt-1">
-                      {(run.data.topFixes as string[]).map((fix, i) => (
-                        <li key={i}>• {fix}</li>
-                      ))}
-                    </ul>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 p-4 rounded-xl ent-well">
+                      <div className="w-14 h-14 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-xl font-bold font-mono text-emerald-300 tabular-nums-strict">
+                          {String(run.data.totalScore)}
+                        </span>
+                        <span className="text-[9px] font-mono text-[#94A3B8]">/ 100</span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#F8FAFC]">
+                          Grade {String(run.data.grade)} · {String(run.data.wordCount)} words
+                        </p>
+                        <p className="text-xs text-[#94A3B8] truncate">{String(run.data.url)}</p>
+                      </div>
+                    </div>
+                    {(run.data.topFixes as string[]).length > 0 && (
+                      <div className="space-y-1.5 text-xs text-[#CBD5E1]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-300">
+                          Priority Improvements
+                        </p>
+                        {(run.data.topFixes as string[]).map((fix, i) => (
+                          <div key={i} className="flex items-start gap-2">
+                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                            <p>{fix}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {run.cardType === 'url_summary' && (
-                  <div className="space-y-2 text-xs text-[#CBD5E1]">
-                    <p className="text-sm font-bold text-[#F8FAFC]">
-                      {String(run.data.title || run.data.url)}
-                    </p>
-                    <p>{String(run.data.metaDescription || 'No meta description found.')}</p>
-                    <p className="text-[#94A3B8]">
-                      Headings: {(run.data.headings as string[]).slice(0, 4).join(' · ') || 'None'}
-                    </p>
+                  <div className="space-y-3 text-xs text-[#CBD5E1]">
+                    <div className="p-4 rounded-xl ent-well space-y-1.5">
+                      <p className="text-[11px] font-mono text-emerald-300 truncate">
+                        {String(run.data.url)}
+                      </p>
+                      <p className="text-sm font-bold text-[#F8FAFC]">
+                        {String(run.data.title || run.data.url)}
+                      </p>
+                      <p className="leading-relaxed">
+                        {String(run.data.metaDescription || 'No meta description detected.')}
+                      </p>
+                    </div>
+                    {Array.isArray(run.data.colorHints) && run.data.colorHints.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(run.data.colorHints as string[]).map((hex) => (
+                          <span
+                            key={hex}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#050812] font-mono text-[10px]"
+                          >
+                            <span className="w-3 h-3 rounded border border-white/20" style={{ backgroundColor: hex }} />
+                            {hex}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {Array.isArray(run.data.headings) && run.data.headings.length > 0 && (
+                      <p className="text-[#94A3B8]">
+                        <strong className="text-[#E2E8F0]">Headings:</strong>{' '}
+                        {(run.data.headings as string[]).slice(0, 6).join(' · ')}
+                      </p>
+                    )}
                   </div>
                 )}
 
                 {run.cardType === 'missing_fields' && (
-                  <p className="text-xs text-[#CBD5E1]">{String(run.data.message)}</p>
+                  <div className="space-y-3">
+                    <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+                      {String(run.data.message)}
+                    </p>
+                    {run.meta.studioHref && (
+                      <Link
+                        href={run.meta.studioHref}
+                        className="aurora-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+                      >
+                        Launch Workspace <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                  </div>
                 )}
 
                 {run.cardType === 'claim_evidence' && (
-                  <div className="space-y-2 text-xs text-[#CBD5E1]">
-                    <p className="font-semibold text-[#F8FAFC]">
-                      Extracted {(run.data.claims as unknown[]).length} verifiable claim(s)
-                    </p>
-                    <p className="text-amber-200">{String(run.data.disclaimer)}</p>
+                  <div className="space-y-3">
+                    {(run.data.claims as ClaimEvidenceItem[]).map((claim, idx) => (
+                      <div key={idx} className="p-4 rounded-xl ent-well space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.06em] border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">
+                            {claim.category.replace('_', ' ')}
+                          </span>
+                          <span className="text-[10px] font-mono text-[#94A3B8]">Claim #{idx + 1}</span>
+                        </div>
+                        <blockquote className="border-l-2 border-cyan-400/50 pl-3 text-xs sm:text-sm text-[#F8FAFC]">
+                          &ldquo;{claim.quote}&rdquo;
+                        </blockquote>
+                        <div className="flex flex-wrap gap-1.5">
+                          {claim.verificationLinks.map((lnk) => (
+                            <a
+                              key={lnk.label}
+                              href={lnk.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#0B101C] text-[11px] font-medium text-cyan-200 hover:border-cyan-400/45 inline-flex items-center gap-1"
+                            >
+                              {lnk.label}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-[11px] text-amber-200/90">{String(run.data.disclaimer)}</p>
                   </div>
                 )}
 
                 {run.cardType === 'doc_preview' && (
-                  <div className="space-y-1 text-xs text-[#CBD5E1]">
-                    <p className="font-semibold text-[#F8FAFC]">{String(run.data.title)}</p>
-                    <p className="text-[#94A3B8]">
-                      Structured into {(run.data.sections as unknown[]).length} section(s). Open
-                      Document Studio to export PDF, Excel, Word, PowerPoint, CSV, or Markdown.
-                    </p>
+                  <div className="space-y-3">
+                    <p className="text-sm font-bold text-[#F8FAFC]">{String(run.data.title)}</p>
+                    {(run.data.sections as DocSection[]).slice(0, 4).map((sec, i) => (
+                      <div key={i} className="p-3.5 rounded-xl ent-well space-y-2">
+                        <p className="text-xs font-semibold text-cyan-300">{sec.heading}</p>
+                        {sec.paragraphs.map((p, pi) => (
+                          <p key={pi} className="text-xs text-[#CBD5E1]">{p}</p>
+                        ))}
+                        {sec.table && (
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-[11px]">
+                              <thead>
+                                <tr className="border-b border-white/[0.1] text-[#94A3B8]">
+                                  {sec.table.headers.map((h, hi) => (
+                                    <th key={hi} className="py-1.5 pr-3 font-semibold">{h}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
+                                {sec.table.rows.slice(0, 8).map((r, ri) => (
+                                  <tr key={ri}>
+                                    {r.map((c, ci) => (
+                                      <td key={ci} className="py-1.5 pr-3">{c}</td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
 
                 {run.cardType === 'markdown' && (
-                  <p className="text-xs text-[#CBD5E1] whitespace-pre-wrap leading-relaxed">
-                    {String(run.data.content)}
-                  </p>
+                  <FormattedMarkdown text={String(run.data.content)} />
                 )}
 
                 <details className="text-[11px] text-[#94A3B8] pt-1">

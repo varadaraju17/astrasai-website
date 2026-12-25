@@ -305,7 +305,7 @@ export default function SeoSnapshotStudio() {
       </section>
 
       {/* AI Brand Mention Snapshot */}
-      <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5">
+      <section id="brand-snapshot" className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5 scroll-mt-28">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-300 mb-1.5">
             <Sparkles className="w-3.5 h-3.5" />

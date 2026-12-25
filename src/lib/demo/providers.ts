@@ -36,7 +36,7 @@ export async function callGemini(
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: { maxOutputTokens: 8192 },
+          generationConfig: { maxOutputTokens: 8192, temperature: 0.72 },
         }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
       }

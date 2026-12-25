@@ -85,10 +85,16 @@ export async function POST(req: Request) {
 
   const parts: Array<Record<string, unknown>> = [
     {
-      text: `Extract and organize the user content into STRICT JSON matching this exact schema (no markdown fences, no commentary):
-{"title":"string","subtitle":"optional string","sections":[{"heading":"string","paragraphs":["string"],"bullets":["string"],"table":{"headers":["string"],"rows":[["string"]]}}]}
-Hint title: ${parsed.data.title}
-${parsed.data.text ? `Content:\n${parsed.data.text}` : 'Extract all visible headings, text, and tabular rows accurately from the attached image.'}`,
+      text: `You are an executive document designer and data analyst. Transform the user input into a thorough, polished, boardroom-ready STRICT JSON document (no markdown fences, no commentary) matching this exact schema:
+{"title":"Clear executive title","subtitle":"Concise 1-line summary or document type","sections":[{"heading":"Section title","paragraphs":["Clear, crisp executive prose preserving all key facts"],"bullets":["Concrete highlight, metric, or takeaway"],"table":{"headers":["Column"],"rows":[["Value"]]}}]}
+
+Quality rules:
+- Always include an "Executive Summary" section first with a sharp overview paragraph and key bullet highlights.
+- When extracting from an image (logo, receipt, invoice, whiteboard, chart, screenshot), describe EVERY visible element, text label, color palette/branding details, layout observations, or exact line items with high precision — never return a vague 2-line summary.
+- When tabular data, pricing, metrics, or structured attributes exist, represent them in clean "table" objects.
+- Add a final "Recommended Next Steps" or "Key Observations" section with actionable bullets when helpful.
+- Hint title: ${parsed.data.title}
+${parsed.data.text ? `User Notes / Content:\n${parsed.data.text}` : 'Analyze the attached image thoroughly and extract all visible text, branding, metrics, and structure.'}`,
     },
   ];
 
