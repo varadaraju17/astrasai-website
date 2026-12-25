@@ -189,6 +189,7 @@ def build_pdf_bytes(doc: DocDocument) -> bytes:
 def build_xlsx_bytes(doc: DocDocument) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
 
     wb = Workbook()
     ws = wb.active
@@ -241,9 +242,9 @@ def build_xlsx_bytes(doc: DocDocument) -> bytes:
                 cell.fill = zebra_fill
 
     ws.freeze_panes = "A3"
-    for column_cells in ws.columns:
-        max_len = max((len(str(c.value or "")) for c in column_cells), default=14)
-        ws.column_dimensions[column_cells[0].column_letter].width = min(50, max(14, max_len + 4))
+    for col_idx, column_cells in enumerate(ws.columns, start=1):
+        max_len = max((len(str(c.value or "")) for c in column_cells[1:]), default=14)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(50, max(14, max_len + 4))
 
     buf = io.BytesIO()
     wb.save(buf)

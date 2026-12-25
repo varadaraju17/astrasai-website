@@ -119,7 +119,7 @@ ${parsed.data.text ? `User Notes / Content:\n${parsed.data.text}` : 'Analyze the
         body: JSON.stringify({
           contents: [{ role: 'user', parts }],
           generationConfig: {
-            maxOutputTokens: 4096,
+            maxOutputTokens: 8192,
             temperature: 0.1,
             responseMimeType: 'application/json',
           },

@@ -52,6 +52,12 @@ export default function UrlInspectorView() {
     }
   };
 
+  const isLikelySpa =
+    Boolean(summary) &&
+    summary!.headings.length === 0 &&
+    summary!.navItems.length === 0 &&
+    (!summary!.bodyExcerpt || summary!.bodyExcerpt.length < 200);
+
   const copyColor = async (hex: string) => {
     await navigator.clipboard.writeText(hex);
     setCopiedHex(hex);
@@ -100,7 +106,21 @@ export default function UrlInspectorView() {
       </WindowChrome>
 
       {summary && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="space-y-5">
+          {isLikelySpa && (
+            <div className="p-4 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 text-cyan-100 text-xs flex items-start gap-2.5 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-white">JavaScript-rendered site detected:</strong> this
+                page loads its headings and navigation dynamically in the browser rather than in
+                raw HTML. Metadata and detected brand colors were captured above, while dynamic
+                sections aren&apos;t visible to lightweight static crawlers (a useful SEO insight
+                too — search bots can struggle with client-only shells).
+              </span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Main Summary */}
           <div className="lg:col-span-7 space-y-5">
             <section className="ent-panel rounded-[22px] p-6 space-y-3">
@@ -216,6 +236,7 @@ export default function UrlInspectorView() {
                 </p>
               </section>
             )}
+          </div>
           </div>
         </div>
       )}

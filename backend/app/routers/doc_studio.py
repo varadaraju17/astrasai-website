@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app.core.security import verify_internal_secret
@@ -38,9 +38,8 @@ MIME_TYPES = {
 }
 
 
-@router.post("/export-doc")
-async def export_doc(payload: ExportDocRequest, request: Request) -> Response:
-    verify_internal_secret(request)
+@router.post("/export-doc", dependencies=[Depends(verify_internal_secret)])
+async def export_doc(payload: ExportDocRequest) -> Response:
     fmt = payload.format
     try:
         if fmt == "pdf":
