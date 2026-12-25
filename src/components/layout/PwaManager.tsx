@@ -97,19 +97,19 @@ export default function PwaManager() {
     <div
       role="region"
       aria-label="Install Astras AI app"
-      className="fixed bottom-4 left-4 z-40 max-w-[300px] rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/50 via-indigo-400/50 to-violet-400/50 shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+      className="fixed bottom-4 left-4 z-40 max-w-[300px] rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/50 via-indigo-400/50 to-violet-400/50 shadow-[0_16px_44px_rgba(15,23,42,0.08)]"
     >
-      <div className="rounded-[15px] bg-[#0B101C]/95 backdrop-blur-md px-3.5 py-3 flex items-center gap-3">
+      <div className="rounded-[15px] bg-[#F3F5FA]/95 backdrop-blur-md px-3.5 py-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-[#F5F7FB]">Install Astras AI</p>
+          <p className="text-xs font-semibold text-[#0F172A]">Install Astras AI</p>
           {deferredPrompt ? (
-            <p className="text-[11px] text-[#94A3B8] leading-snug mt-0.5">
+            <p className="text-[11px] text-[#475569] leading-snug mt-0.5">
               One-tap access from your home screen.
             </p>
           ) : (
-            <p className="text-[11px] text-[#94A3B8] leading-snug mt-0.5 flex items-center gap-1 flex-wrap">
-              Tap <Share className="w-3 h-3 text-cyan-300 inline" /> then{' '}
-              <strong className="text-[#CBD5E1]">Add to Home Screen</strong>.
+            <p className="text-[11px] text-[#475569] leading-snug mt-0.5 flex items-center gap-1 flex-wrap">
+              Tap <Share className="w-3 h-3 text-cyan-700 inline" /> then{' '}
+              <strong className="text-[#334155]">Add to Home Screen</strong>.
             </p>
           )}
         </div>
@@ -129,7 +129,7 @@ export default function PwaManager() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss install prompt"
-          className="p-1 rounded-lg text-[#94A3B8] hover:text-white transition-colors shrink-0"
+          className="p-1 rounded-lg text-[#475569] hover:text-[#0F172A] transition-colors shrink-0"
         >
           <X className="w-3.5 h-3.5" />
         </button>

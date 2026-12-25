@@ -118,7 +118,7 @@ export default function AIWebsiteDevelopmentPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqSchema) }}
       />
 
-      <div className="min-h-screen text-[#F5F7FB] relative overflow-hidden">
+      <div className="min-h-screen text-[#0F172A] relative overflow-hidden">
         {/* Ambient sapphire glow */}
         <div
           aria-hidden="true"
@@ -142,19 +142,19 @@ export default function AIWebsiteDevelopmentPage() {
                 ]}
               />
 
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#F3F5FA] text-[#4F46E5] text-xs font-mono uppercase tracking-[0.16em]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
                 Brahmastra AI · Web Platforms
               </div>
 
-              <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
+              <h1 className="font-bold tracking-[-0.035em] text-[#0F172A] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
                 AI-Powered <span className="aurora-text">Web Development</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-2xl">
+              <p className="text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl">
                 Intelligent, high-performance websites built on Next.js 14 with integrated AI
                 chatbots, automated lead capture, and technical SEO precision. Starting from{' '}
-                <span className="text-[#F5F7FB] font-semibold">₹15,000</span>, delivered in 2–6
+                <span className="text-[#0F172A] font-semibold">₹15,000</span>, delivered in 2–6
                 weeks.
               </p>
 
@@ -167,7 +167,7 @@ export default function AIWebsiteDevelopmentPage() {
                 </Link>
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-white/[0.14] bg-[#0B101C] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-slate-900/[0.1] bg-[#F3F5FA] hover:border-[#60A5FA]/50 text-[#0F172A] text-sm font-medium transition-colors"
                 >
                   View Pricing
                 </Link>
@@ -175,7 +175,7 @@ export default function AIWebsiteDevelopmentPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
+              <div className="rounded-[26px] border border-slate-900/[0.1] bg-[#F3F5FA] overflow-hidden shadow-[0_30px_90px_rgba(15,23,42,0.08)]">
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <Image
                     src="/services/web_dev_3d.webp"
@@ -185,24 +185,24 @@ export default function AIWebsiteDevelopmentPage() {
                     sizes="(max-width: 1024px) 100vw, 42vw"
                     className="object-cover saturate-[0.82]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#F3F5FA] via-transparent to-transparent" />
                 </div>
-                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-white/[0.07]">
+                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-slate-900/[0.08]">
                   <div>
-                    <div className="text-base font-bold text-[#F5F7FB]">₹15K+</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    <div className="text-base font-bold text-[#0F172A]">₹15K+</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">
                       Starting
                     </div>
                   </div>
-                  <div className="border-x border-white/[0.08]">
-                    <div className="text-base font-bold text-[#60A5FA]">2–6 wks</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                  <div className="border-x border-slate-900/[0.08]">
+                    <div className="text-base font-bold text-[#2563EB]">2–6 wks</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">
                       Timeline
                     </div>
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#93C5FD]">Next.js 14</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Stack</div>
+                    <div className="text-base font-bold text-[#4F46E5]">Next.js 14</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">Stack</div>
                   </div>
                 </div>
               </div>
@@ -211,13 +211,13 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* What We Build */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-7xl mx-auto">
             <div className="mb-12 max-w-2xl">
-              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#2563EB] mb-3">
                 01 · Capabilities
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold text-[#F5F7FB] tracking-[-0.03em]">
+              <h2 className="text-3xl sm:text-5xl font-bold text-[#0F172A] tracking-[-0.03em]">
                 What We Build
               </h2>
             </div>
@@ -257,17 +257,17 @@ export default function AIWebsiteDevelopmentPage() {
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="group flex flex-col justify-between p-7 rounded-[22px] bg-[#0B101C] border border-white/[0.08] hover:border-[#3B82F6]/45 transition-all duration-300"
+                  className="group flex flex-col justify-between p-7 rounded-[22px] bg-[#F3F5FA] border border-slate-900/[0.08] hover:border-[#3B82F6]/45 transition-all duration-300"
                 >
                   <div>
-                    <h3 className="text-lg font-bold text-[#F5F7FB] mb-3">{item.title}</h3>
-                    <p className="text-[#94A3B8] text-sm leading-relaxed mb-6">{item.desc}</p>
+                    <h3 className="text-lg font-bold text-[#0F172A] mb-3">{item.title}</h3>
+                    <p className="text-[#475569] text-sm leading-relaxed mb-6">{item.desc}</p>
                   </div>
-                  <div className="flex items-center justify-between pt-4 border-t border-white/[0.07]">
-                    <span className="text-[#60A5FA] font-semibold text-sm">{item.price}</span>
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-900/[0.08]">
+                    <span className="text-[#2563EB] font-semibold text-sm">{item.price}</span>
                     <Link
                       href="/contact"
-                      className="text-xs font-semibold text-[#CBD5E1] group-hover:text-[#60A5FA] flex items-center gap-1 transition-colors"
+                      className="text-xs font-semibold text-[#334155] group-hover:text-[#2563EB] flex items-center gap-1 transition-colors"
                     >
                       Request <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
@@ -279,12 +279,12 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* Process */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-7xl mx-auto">
-            <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+            <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#2563EB] mb-3">
               02 · Delivery Process
             </p>
-            <h2 className="text-3xl sm:text-5xl font-bold text-[#F5F7FB] tracking-[-0.03em] mb-12">
+            <h2 className="text-3xl sm:text-5xl font-bold text-[#0F172A] tracking-[-0.03em] mb-12">
               From Kickoff to Launch
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -312,13 +312,13 @@ export default function AIWebsiteDevelopmentPage() {
               ].map((s) => (
                 <div
                   key={s.step}
-                  className="p-6 rounded-[22px] border border-white/[0.08] bg-[#0B101C]"
+                  className="p-6 rounded-[22px] border border-slate-900/[0.08] bg-[#F3F5FA]"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/35 text-[#60A5FA] font-mono text-xs font-bold flex items-center justify-center mb-4">
+                  <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/35 text-[#2563EB] font-mono text-xs font-bold flex items-center justify-center mb-4">
                     {s.step}
                   </div>
-                  <h3 className="text-base font-bold text-[#F5F7FB] mb-2">{s.title}</h3>
-                  <p className="text-[#94A3B8] text-xs sm:text-sm leading-relaxed">{s.desc}</p>
+                  <h3 className="text-base font-bold text-[#0F172A] mb-2">{s.title}</h3>
+                  <p className="text-[#475569] text-xs sm:text-sm leading-relaxed">{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -326,9 +326,9 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* Tech Stack */}
-        <section className="relative py-16 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-16 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-5xl mx-auto text-center">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight mb-6">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight mb-6">
               Technology Blueprint
             </h2>
             <div className="flex flex-wrap justify-center gap-2.5">
@@ -338,7 +338,7 @@ export default function AIWebsiteDevelopmentPage() {
                 'TypeScript',
                 'Tailwind CSS',
                 'Framer Motion',
-                'Groq & OpenAI',
+                'Astras AI Models',
                 'Vercel Edge',
                 'PostgreSQL',
                 'Supabase',
@@ -346,7 +346,7 @@ export default function AIWebsiteDevelopmentPage() {
               ].map((tech) => (
                 <span
                   key={tech}
-                  className="px-4 py-1.5 rounded-full border border-white/[0.1] bg-[#0B101C] text-[#CBD5E1] text-xs font-medium"
+                  className="px-4 py-1.5 rounded-full border border-slate-900/[0.1] bg-[#F3F5FA] text-[#334155] text-xs font-medium"
                 >
                   {tech}
                 </span>
@@ -356,13 +356,13 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* FAQ */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
-              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#2563EB] mb-3">
                 FAQ
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#F5F7FB] tracking-[-0.03em]">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#0F172A] tracking-[-0.03em]">
                 Common Questions
               </h2>
             </div>
@@ -370,13 +370,13 @@ export default function AIWebsiteDevelopmentPage() {
               {faqSchema.mainEntity.map((item, i) => (
                 <details
                   key={i}
-                  className="group border border-white/[0.08] rounded-2xl bg-[#0B101C] overflow-hidden open:border-[#3B82F6]/45 transition-colors"
+                  className="group border border-slate-900/[0.08] rounded-2xl bg-[#F3F5FA] overflow-hidden open:border-[#3B82F6]/45 transition-colors"
                 >
-                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#F5F7FB]">
+                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#0F172A]">
                     <span className="pr-4 text-sm sm:text-base">{item.name}</span>
-                    <ChevronDown className="w-4 h-4 text-[#60A5FA] shrink-0 group-open:rotate-180 transition-transform" />
+                    <ChevronDown className="w-4 h-4 text-[#2563EB] shrink-0 group-open:rotate-180 transition-transform" />
                   </summary>
-                  <div className="px-6 pb-6 text-[#94A3B8] text-sm leading-relaxed border-t border-white/[0.06] pt-4">
+                  <div className="px-6 pb-6 text-[#475569] text-sm leading-relaxed border-t border-slate-900/[0.08] pt-4">
                     {item.acceptedAnswer.text}
                   </div>
                 </details>
@@ -387,11 +387,11 @@ export default function AIWebsiteDevelopmentPage() {
 
         {/* CTA */}
         <section className="relative py-20 px-5 md:px-8 z-10">
-          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-[28px] border border-white/[0.1] bg-[#0B101C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-4xl font-bold text-[#F5F7FB] mb-4">
+          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-[28px] border border-slate-900/[0.1] bg-[#F3F5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <h2 className="text-2xl sm:text-4xl font-bold text-[#0F172A] mb-4">
               Ready to Launch Your Platform?
             </h2>
-            <p className="text-[#94A3B8] mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
+            <p className="text-[#475569] mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
               Book a free consultation. Receive a transparent timeline, technical architecture, and
               custom quote within 24 hours.
             </p>
@@ -401,15 +401,15 @@ export default function AIWebsiteDevelopmentPage() {
             >
               Start Project Development <ArrowRight className="w-4 h-4" />
             </Link>
-            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
+            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#475569]">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Starting ₹15,000
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> Starting ₹15,000
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Delivered in 2–6 weeks
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> Delivered in 2–6 weeks
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> 30 days free support
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> 30 days free support
               </span>
             </div>
           </div>

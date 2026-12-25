@@ -137,17 +137,17 @@ export default function ImageStudioView() {
   return (
     <div className="ent-panel rounded-[28px] overflow-hidden flex flex-col min-h-[680px]">
       {/* Feed / Welcome Area (ChatGPT / Gemini visual style) */}
-      <div className="flex-1 p-5 sm:p-8 space-y-8 overflow-y-auto max-h-[68vh] bg-[#070B15]/80">
+      <div className="flex-1 p-5 sm:p-8 space-y-8 overflow-y-auto max-h-[68vh] bg-[#F8FAFC]/80">
         {items.length === 0 && !loading ? (
           <div className="max-w-2xl mx-auto py-10 flex flex-col items-center text-center space-y-6">
-            <div className="w-16 h-16 rounded-2xl border border-white/[0.12] bg-[#050812] flex items-center justify-center shadow-xl shadow-cyan-950/30">
+            <div className="w-16 h-16 rounded-2xl border border-slate-900/[0.1] bg-[#F8FAFC] flex items-center justify-center shadow-xl shadow-cyan-950/30">
               <StudioMark kind="brand" className="w-9 h-9" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">
                 Describe the visual you want to create
               </h2>
-              <p className="text-sm text-[#94A3B8] max-w-md mx-auto leading-relaxed">
+              <p className="text-sm text-[#475569] max-w-md mx-auto leading-relaxed">
                 Generate studio-quality ad visuals, product photography, social backgrounds, and
                 Story frames — then open any image directly inside Poster Designer.
               </p>
@@ -163,13 +163,13 @@ export default function ImageStudioView() {
                     setStyle(starter.style);
                     setPrompt(starter.prompt);
                   }}
-                  className="p-4 rounded-2xl border border-white/[0.09] bg-[#0B1120] hover:border-cyan-400/45 transition-colors space-y-1.5"
+                  className="p-4 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] hover:border-cyan-400/45 transition-colors space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#F8FAFC]">{starter.title}</span>
-                    <span className="text-[10px] font-mono text-cyan-300">{starter.aspect}</span>
+                    <span className="text-xs font-bold text-[#0F172A]">{starter.title}</span>
+                    <span className="text-[10px] font-mono text-cyan-700">{starter.aspect}</span>
                   </div>
-                  <p className="text-[11px] text-[#94A3B8] line-clamp-2 leading-relaxed">
+                  <p className="text-[11px] text-[#475569] line-clamp-2 leading-relaxed">
                     {starter.prompt}
                   </p>
                 </button>
@@ -189,12 +189,12 @@ export default function ImageStudioView() {
 
                 {/* Generated image card */}
                 <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl border border-white/[0.1] bg-[#050812] flex items-center justify-center shrink-0 mt-0.5">
-                    <ImageIcon className="w-4 h-4 text-cyan-300" />
+                  <div className="w-8 h-8 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] flex items-center justify-center shrink-0 mt-0.5">
+                    <ImageIcon className="w-4 h-4 text-cyan-700" />
                   </div>
-                  <div className="flex-1 min-w-0 rounded-2xl border border-white/[0.1] bg-[#0B1120] p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
-                      <span className="text-cyan-300 font-semibold uppercase tracking-[0.08em]">
+                  <div className="flex-1 min-w-0 rounded-2xl border border-slate-900/[0.1] bg-[#F3F5FA] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#475569]">
+                      <span className="text-cyan-700 font-semibold uppercase tracking-[0.08em]">
                         {IMAGE_STYLE_PRESETS.find((s) => s.id === item.style)?.label || item.style} ·{' '}
                         {item.aspect} · {item.width}×{item.height}
                       </span>
@@ -206,15 +206,15 @@ export default function ImageStudioView() {
                             setCopiedId(item.id);
                             window.setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
                           }}
-                          className="p-1.5 rounded-lg border border-white/[0.08] text-[#94A3B8] hover:text-white"
+                          className="p-1.5 rounded-lg border border-slate-900/[0.08] text-[#475569] hover:text-[#0F172A]"
                           title="Copy art-directed prompt"
                         >
-                          {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                         <button
                           type="button"
                           onClick={() => void generate(item.prompt, item.aspect, item.style)}
-                          className="p-1.5 rounded-lg border border-white/[0.08] text-[#94A3B8] hover:text-white"
+                          className="p-1.5 rounded-lg border border-slate-900/[0.08] text-[#475569] hover:text-[#0F172A]"
                           title="Regenerate"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -222,7 +222,7 @@ export default function ImageStudioView() {
                       </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#050812] flex justify-center">
+                    <div className="overflow-hidden rounded-xl border border-slate-900/[0.08] bg-[#F8FAFC] flex justify-center">
                       <img
                         src={item.dataUrl}
                         alt={item.prompt}
@@ -231,8 +231,8 @@ export default function ImageStudioView() {
                     </div>
 
                     {item.usedPrompt !== item.prompt && (
-                      <p className="text-[11px] text-[#94A3B8] leading-relaxed">
-                        <span className="text-[#CBD5E1] font-medium">Enhanced direction:</span>{' '}
+                      <p className="text-[11px] text-[#475569] leading-relaxed">
+                        <span className="text-[#334155] font-medium">Enhanced direction:</span>{' '}
                         {item.usedPrompt}
                       </p>
                     )}
@@ -241,9 +241,9 @@ export default function ImageStudioView() {
                       <button
                         type="button"
                         onClick={() => downloadImage(item)}
-                        className="px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#050812] hover:border-cyan-400/40 text-xs font-semibold text-[#E2E8F0] inline-flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] hover:border-cyan-400/40 text-xs font-semibold text-[#334155] inline-flex items-center gap-1.5"
                       >
-                        <Download className="w-3.5 h-3.5 text-cyan-300" />
+                        <Download className="w-3.5 h-3.5 text-cyan-700" />
                         Download Image
                       </button>
                       <button
@@ -262,10 +262,10 @@ export default function ImageStudioView() {
 
             {loading && (
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl border border-white/[0.1] bg-[#050812] flex items-center justify-center shrink-0">
-                  <Loader2 className="w-4 h-4 text-cyan-300 animate-spin" />
+                <div className="w-8 h-8 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] flex items-center justify-center shrink-0">
+                  <Loader2 className="w-4 h-4 text-cyan-700 animate-spin" />
                 </div>
-                <div className="flex-1 rounded-2xl border border-white/[0.08] bg-[#0B1120] p-6 flex items-center gap-3 text-sm text-[#CBD5E1]">
+                <div className="flex-1 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] p-6 flex items-center gap-3 text-sm text-[#334155]">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 animate-pulse" />
                   <span>Generating your visual in {aspect}…</span>
                 </div>
@@ -277,7 +277,7 @@ export default function ImageStudioView() {
       </div>
 
       {/* Bottom-Docked Composer */}
-      <div className="border-t border-white/[0.08] bg-[#050812]/95 p-4 sm:p-5 space-y-3">
+      <div className="border-t border-slate-900/[0.08] bg-[#F8FAFC]/95 p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Aspect Ratio Pills */}
           <div className="flex flex-wrap gap-1.5">
@@ -288,8 +288,8 @@ export default function ImageStudioView() {
                 onClick={() => setAspect(a.id)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
                   aspect === a.id
-                    ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
-                    : 'border-white/[0.08] bg-[#0B1120] text-[#94A3B8] hover:text-white'
+                    ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-700'
+                    : 'border-slate-900/[0.08] bg-[#F3F5FA] text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 {a.id} · {a.useCase}
@@ -299,12 +299,12 @@ export default function ImageStudioView() {
 
           {/* Style Dropdown + Quality + Auto-Enhance */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0B1120] p-0.5 text-[10px] font-semibold">
+            <div className="inline-flex rounded-lg border border-slate-900/[0.08] bg-[#F3F5FA] p-0.5 text-[10px] font-semibold">
               <button
                 type="button"
                 onClick={() => setQuality('hd')}
                 className={`px-2 py-0.5 rounded-md transition-colors ${
-                  quality === 'hd' ? 'bg-cyan-500/20 text-cyan-200' : 'text-[#94A3B8] hover:text-white'
+                  quality === 'hd' ? 'bg-cyan-500/20 text-cyan-700' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 HD Studio
@@ -313,7 +313,7 @@ export default function ImageStudioView() {
                 type="button"
                 onClick={() => setQuality('fast')}
                 className={`px-2 py-0.5 rounded-md transition-colors ${
-                  quality === 'fast' ? 'bg-white/[0.1] text-white' : 'text-[#94A3B8] hover:text-white'
+                  quality === 'fast' ? 'bg-slate-900/[0.05] text-[#0F172A]' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 Fast
@@ -323,7 +323,7 @@ export default function ImageStudioView() {
               value={style}
               aria-label="Visual style"
               onChange={(e) => setStyle(e.target.value as ImageStyleId)}
-              className="ent-input px-2.5 py-1 rounded-lg text-[11px] text-[#F8FAFC]"
+              className="ent-input px-2.5 py-1 rounded-lg text-[11px] text-[#0F172A]"
             >
               {IMAGE_STYLE_PRESETS.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -336,8 +336,8 @@ export default function ImageStudioView() {
               onClick={() => setEnhancePrompt((v) => !v)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border inline-flex items-center gap-1 transition-colors ${
                 enhancePrompt
-                  ? 'border-indigo-400/45 bg-indigo-500/15 text-indigo-200'
-                  : 'border-white/[0.08] bg-[#0B1120] text-[#94A3B8]'
+                  ? 'border-indigo-400/45 bg-indigo-500/15 text-indigo-700'
+                  : 'border-slate-900/[0.08] bg-[#F3F5FA] text-[#475569]'
               }`}
             >
               <Sparkles className="w-3 h-3" />
@@ -349,7 +349,7 @@ export default function ImageStudioView() {
         {error && (
           <div
             role="alert"
-            className="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+            className="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 text-xs flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -368,7 +368,7 @@ export default function ImageStudioView() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe an image, product scene, ad backdrop, or Instagram visual..."
-            className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
+            className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-[#64748B]/60"
           />
           <button
             type="submit"
@@ -380,12 +380,12 @@ export default function ImageStudioView() {
           </button>
         </form>
 
-        <label className="flex items-center gap-2 text-[11px] text-[#94A3B8] cursor-pointer">
+        <label className="flex items-center gap-2 text-[11px] text-[#475569] cursor-pointer">
           <input
             type="checkbox"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
-            className="rounded border-white/20 bg-[#0B101C] text-blue-500"
+            className="rounded border-slate-900/[0.14] bg-[#F3F5FA] text-blue-500"
           />
           <span>I agree to secure cloud AI processing to generate images from my prompt.</span>
         </label>

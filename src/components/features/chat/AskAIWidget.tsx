@@ -39,7 +39,7 @@ export default function AskAIWidget() {
         className="aurora-btn fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-[0_8px_28px_rgba(59,130,246,0.4)]"
         style={{ marginBottom: 'env(safe-area-inset-bottom, 0)' }}
       >
-        <Sparkles className="h-6 w-6 text-white" />
+        <Sparkles className="h-6 w-6 text-[#0F172A]" />
       </button>
       {hasOpened && <AskAI isOpen={isOpen} onClose={() => setIsOpen(false)} />}
     </>

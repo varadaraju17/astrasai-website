@@ -18,7 +18,7 @@ import { BRAND, SOCIAL_LINKS } from '@/data/siteData';
 
 const Footer = () => {
   return (
-    <footer className="bg-[#04060C] pt-16 pb-10 relative overflow-hidden">
+    <footer className="bg-white pt-16 pb-10 relative overflow-hidden">
       <div aria-hidden="true" className="aurora-divider absolute top-0 left-0 right-0" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 ent-grid-subtle opacity-30" />
 
@@ -28,7 +28,7 @@ const Footer = () => {
           <div className="space-y-4 col-span-2 md:col-span-4">
             <Link href="/" className="flex items-center gap-2.5 w-fit">
               <div className="w-8 h-8 rounded-lg p-[1px] bg-gradient-to-br from-cyan-400/45 via-indigo-400/35 to-fuchsia-400/35">
-                <div className="w-full h-full rounded-[7px] bg-[#070B16] flex items-center justify-center p-1">
+                <div className="w-full h-full rounded-[7px] bg-[#F8FAFC] flex items-center justify-center p-1">
                   <Image
                     src="/logo.webp"
                     alt="Astras AI Logo"
@@ -38,15 +38,15 @@ const Footer = () => {
                   />
                 </div>
               </div>
-              <span className="font-bold text-lg tracking-[0.04em] text-[#F8FAFC]">
+              <span className="font-bold text-lg tracking-[0.04em] text-[#0F172A]">
                 ASTRAS<span className="aurora-text">AI</span>
               </span>
             </Link>
-            <p className="text-[#94A3B8] leading-relaxed text-xs max-w-xs">
+            <p className="text-[#475569] leading-relaxed text-xs max-w-xs">
               Enterprise AI websites, mobile applications, autonomous agents, and intelligent
               workspaces engineered for measurable growth.
             </p>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 text-[11px] font-medium text-emerald-200">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 text-[11px] font-medium text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               All platform systems operational
             </div>
@@ -66,7 +66,7 @@ const Footer = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={item.name}
-                    className="p-2 rounded-lg ent-btn-secondary text-[#94A3B8] hover:text-cyan-200"
+                    className="p-2 rounded-lg ent-btn-secondary text-[#475569] hover:text-cyan-700"
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </a>
@@ -77,7 +77,7 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="X (Twitter)"
-                className="p-2 rounded-lg ent-btn-secondary text-[#94A3B8] hover:text-cyan-200"
+                className="p-2 rounded-lg ent-btn-secondary text-[#475569] hover:text-cyan-700"
               >
                 <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5" aria-hidden="true">
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -88,7 +88,7 @@ const Footer = () => {
 
           {/* AI Platform */}
           <div className="space-y-4 md:col-span-2">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#334155]">
               Platform
             </h2>
             <ul className="space-y-2.5">
@@ -104,7 +104,7 @@ const Footer = () => {
                 <li key={item.label}>
                   <Link
                     href={item.href}
-                    className="text-xs text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                    className="text-xs text-[#475569] hover:text-cyan-700 transition-colors"
                   >
                     {item.label}
                   </Link>
@@ -115,7 +115,7 @@ const Footer = () => {
 
           {/* Solutions */}
           <div className="space-y-4 md:col-span-2">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#334155]">
               Solutions
             </h2>
             <ul className="space-y-2.5">
@@ -131,7 +131,7 @@ const Footer = () => {
                 <li key={item.label}>
                   <Link
                     href={item.href}
-                    className="text-xs text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                    className="text-xs text-[#475569] hover:text-cyan-700 transition-colors"
                   >
                     {item.label}
                   </Link>
@@ -142,7 +142,7 @@ const Footer = () => {
 
           {/* Company */}
           <div className="space-y-4 md:col-span-2">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#334155]">
               Company
             </h2>
             <ul className="space-y-2.5">
@@ -157,7 +157,7 @@ const Footer = () => {
                 <li key={item.label}>
                   <Link
                     href={item.href}
-                    className="text-xs text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                    className="text-xs text-[#475569] hover:text-cyan-700 transition-colors"
                   >
                     {item.label}
                   </Link>
@@ -168,30 +168,30 @@ const Footer = () => {
 
           {/* Connect */}
           <div className="space-y-4 md:col-span-2">
-            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
+            <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#334155]">
               Connect
             </h2>
             <ul className="space-y-3 text-xs">
               <li>
                 <a
                   href={`mailto:${BRAND.email}`}
-                  className="flex items-center gap-2 text-[#94A3B8] hover:text-cyan-200 transition-colors break-all"
+                  className="flex items-center gap-2 text-[#475569] hover:text-cyan-700 transition-colors break-all"
                 >
-                  <Mail className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <Mail className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
                   <span>{BRAND.email}</span>
                 </a>
               </li>
               <li>
                 <a
                   href="tel:+918197489255"
-                  className="flex items-center gap-2 text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                  className="flex items-center gap-2 text-[#475569] hover:text-cyan-700 transition-colors"
                 >
-                  <Phone className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <Phone className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
                   {BRAND.phone}
                 </a>
               </li>
-              <li className="flex items-center gap-2 text-[#94A3B8]">
-                <MapPin className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <li className="flex items-center gap-2 text-[#475569]">
+                <MapPin className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
                 {BRAND.location}
               </li>
               <li>
@@ -199,10 +199,10 @@ const Footer = () => {
                   href={SOCIAL_LINKS.googleBusinessProfile}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                  className="inline-flex items-center gap-1 text-[#475569] hover:text-cyan-700 transition-colors"
                 >
                   Google Profile
-                  <ExternalLink className="w-3 h-3 text-cyan-300" />
+                  <ExternalLink className="w-3 h-3 text-cyan-700" />
                 </a>
               </li>
               <li>
@@ -210,23 +210,23 @@ const Footer = () => {
                   href={BRAND.founderLinkedIn}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                  className="inline-flex items-center gap-1 text-[#475569] hover:text-cyan-700 transition-colors"
                 >
                   {BRAND.founderName}
-                  <ExternalLink className="w-3 h-3 text-cyan-300" />
+                  <ExternalLink className="w-3 h-3 text-cyan-700" />
                 </a>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-[#94A3B8]">
+        <div className="pt-6 border-t border-slate-900/[0.08] flex flex-col sm:flex-row justify-between items-center gap-4 text-[11px] text-[#475569]">
           <p>&copy; 2026 Astras AI. All rights reserved.</p>
           <div className="flex gap-6">
-            <Link href="/privacy-policy" className="hover:text-[#F5F7FB] transition-colors">
+            <Link href="/privacy-policy" className="hover:text-[#0F172A] transition-colors">
               Privacy Policy
             </Link>
-            <Link href="/terms-of-service" className="hover:text-[#F5F7FB] transition-colors">
+            <Link href="/terms-of-service" className="hover:text-[#0F172A] transition-colors">
               Terms of Service
             </Link>
           </div>

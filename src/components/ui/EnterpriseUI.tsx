@@ -7,53 +7,53 @@ const TONE_STYLES: Record<
   { vessel: string; icon: string; dot: string; pill: string; glow: string }
 > = {
   sapphire: {
-    vessel: 'from-blue-500/25 via-indigo-500/15 to-slate-900/80 border-blue-400/35',
-    icon: 'text-blue-300',
-    dot: 'bg-blue-400',
-    pill: 'border-blue-400/30 bg-blue-500/10 text-blue-200',
-    glow: 'shadow-[0_0_24px_rgba(59,130,246,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-blue-50 via-white to-white border-blue-600/15',
+    icon: 'text-blue-700',
+    dot: 'bg-blue-500',
+    pill: 'border-blue-600/15 bg-blue-50 text-blue-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   cyan: {
-    vessel: 'from-cyan-500/25 via-sky-500/15 to-slate-900/80 border-cyan-400/35',
-    icon: 'text-cyan-200',
-    dot: 'bg-cyan-400',
-    pill: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200',
-    glow: 'shadow-[0_0_24px_rgba(34,211,238,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-cyan-50 via-white to-white border-cyan-600/15',
+    icon: 'text-cyan-700',
+    dot: 'bg-cyan-500',
+    pill: 'border-cyan-600/15 bg-cyan-50 text-cyan-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   indigo: {
-    vessel: 'from-indigo-500/25 via-violet-500/15 to-slate-900/80 border-indigo-400/35',
-    icon: 'text-indigo-200',
-    dot: 'bg-indigo-400',
-    pill: 'border-indigo-400/30 bg-indigo-500/10 text-indigo-200',
-    glow: 'shadow-[0_0_24px_rgba(99,102,241,0.24),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-indigo-50 via-white to-white border-indigo-600/15',
+    icon: 'text-indigo-700',
+    dot: 'bg-indigo-500',
+    pill: 'border-indigo-600/15 bg-indigo-50 text-indigo-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   emerald: {
-    vessel: 'from-emerald-500/25 via-teal-500/15 to-slate-900/80 border-emerald-400/35',
-    icon: 'text-emerald-200',
-    dot: 'bg-emerald-400',
-    pill: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
-    glow: 'shadow-[0_0_24px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-emerald-50 via-white to-white border-emerald-600/15',
+    icon: 'text-emerald-700',
+    dot: 'bg-emerald-500',
+    pill: 'border-emerald-600/15 bg-emerald-50 text-emerald-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   amber: {
-    vessel: 'from-amber-500/25 via-orange-500/15 to-slate-900/80 border-amber-400/35',
-    icon: 'text-amber-200',
-    dot: 'bg-amber-400',
-    pill: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
-    glow: 'shadow-[0_0_24px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-amber-50 via-white to-white border-amber-600/15',
+    icon: 'text-amber-700',
+    dot: 'bg-amber-500',
+    pill: 'border-amber-600/15 bg-amber-50 text-amber-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   rose: {
-    vessel: 'from-rose-500/25 via-pink-500/15 to-slate-900/80 border-rose-400/35',
-    icon: 'text-rose-200',
-    dot: 'bg-rose-400',
-    pill: 'border-rose-400/30 bg-rose-500/10 text-rose-200',
-    glow: 'shadow-[0_0_24px_rgba(244,63,94,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-rose-50 via-white to-white border-rose-600/15',
+    icon: 'text-rose-700',
+    dot: 'bg-rose-500',
+    pill: 'border-rose-600/15 bg-rose-50 text-rose-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
   violet: {
-    vessel: 'from-violet-500/25 via-fuchsia-500/15 to-slate-900/80 border-violet-400/35',
-    icon: 'text-violet-200',
-    dot: 'bg-violet-400',
-    pill: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
-    glow: 'shadow-[0_0_24px_rgba(168,85,247,0.24),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-violet-50 via-white to-white border-violet-600/15',
+    icon: 'text-violet-700',
+    dot: 'bg-violet-500',
+    pill: 'border-violet-600/15 bg-violet-50 text-violet-700',
+    glow: 'shadow-[0_1px_2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)]',
   },
 };
 
@@ -121,7 +121,7 @@ export function StudioMark({
           <circle cx="6.5" cy="7.5" r="1" fill="#7DD3FC" />
           <circle cx="9.5" cy="7.5" r="1" fill="#A5B4FC" />
           <rect x="6.5" y="13" width="8" height="6.5" rx="1.5" fill="url(#sm-builder)" fillOpacity="0.45" />
-          <rect x="16.5" y="13" width="5" height="2.6" rx="1" fill="#BAE6FD" fillOpacity="0.8" />
+          <rect x="16.5" y="13" width="5" height="2.6" rx="1" fill="#0EA5E9" fillOpacity="0.8" />
           <rect x="16.5" y="17" width="5" height="2.5" rx="1" fill="#818CF8" fillOpacity="0.65" />
         </svg>
       );
@@ -136,7 +136,7 @@ export function StudioMark({
           </defs>
           <circle cx="14" cy="14" r="10.5" fill="url(#sm-seo)" fillOpacity="0.14" stroke="url(#sm-seo)" strokeWidth="1.4" strokeOpacity="0.55" />
           <path d="M8.5 17.5L12 14L15 16L20 10.5" stroke="url(#sm-seo)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="20" cy="10.5" r="2" fill="#6EE7B7" />
+          <circle cx="20" cy="10.5" r="2" fill="#10B981" />
         </svg>
       );
     case 'docs':
@@ -149,11 +149,11 @@ export function StudioMark({
             </linearGradient>
           </defs>
           <rect x="5.5" y="4" width="14" height="19" rx="3" fill="url(#sm-docs)" fillOpacity="0.16" stroke="url(#sm-docs)" strokeWidth="1.5" />
-          <rect x="9" y="8" width="7" height="1.8" rx="0.9" fill="#F9A8D4" />
+          <rect x="9" y="8" width="7" height="1.8" rx="0.9" fill="#DB2777" />
           <rect x="9" y="12" width="7" height="1.6" rx="0.8" fill="#C4B5FD" fillOpacity="0.8" />
           <rect x="9" y="15.5" width="4.5" height="1.6" rx="0.8" fill="#C4B5FD" fillOpacity="0.6" />
-          <circle cx="19.5" cy="19.5" r="4.5" fill="#0B101C" stroke="url(#sm-docs)" strokeWidth="1.5" />
-          <path d="M18 19.5H21M19.5 18V21" stroke="#F9A8D4" strokeWidth="1.4" strokeLinecap="round" />
+          <circle cx="19.5" cy="19.5" r="4.5" fill="#FFFFFF" stroke="url(#sm-docs)" strokeWidth="1.5" />
+          <path d="M18 19.5H21M19.5 18V21" stroke="#DB2777" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       );
     case 'invoice':
@@ -166,8 +166,8 @@ export function StudioMark({
             </linearGradient>
           </defs>
           <path d="M6 5.5C6 4.67 6.67 4 7.5 4H20.5C21.33 4 22 4.67 22 5.5V23.5L19 21.5L16 23.5L14 21.5L12 23.5L9 21.5L6 23.5V5.5Z" fill="url(#sm-inv)" fillOpacity="0.14" stroke="url(#sm-inv)" strokeWidth="1.4" />
-          <path d="M10 9.5H18M10 13.5H14.5" stroke="#6EE7B7" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M15.5 16L17.5 18L20.5 14" stroke="#A7F3D0" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M10 9.5H18M10 13.5H14.5" stroke="#10B981" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M15.5 16L17.5 18L20.5 14" stroke="#059669" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'voice':
@@ -196,8 +196,8 @@ export function StudioMark({
             </linearGradient>
           </defs>
           <path d="M14 3.5L22.5 7V13.2C22.5 18.6 18.9 22.8 14 24.5C9.1 22.8 5.5 18.6 5.5 13.2V7L14 3.5Z" fill="url(#sm-ev)" fillOpacity="0.16" stroke="url(#sm-ev)" strokeWidth="1.5" strokeLinejoin="round" />
-          <circle cx="13.3" cy="13.2" r="3.4" stroke="#FDE68A" strokeWidth="1.5" />
-          <path d="M15.8 15.8L18.2 18.2" stroke="#FDE68A" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="13.3" cy="13.2" r="3.4" stroke="#D97706" strokeWidth="1.5" />
+          <path d="M15.8 15.8L18.2 18.2" stroke="#D97706" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
     case 'brand':
@@ -210,7 +210,7 @@ export function StudioMark({
             </linearGradient>
           </defs>
           <circle cx="14" cy="14" r="9.5" fill="url(#sm-brand)" fillOpacity="0.14" stroke="url(#sm-brand)" strokeWidth="1.4" />
-          <ellipse cx="14" cy="14" rx="9.5" ry="4" stroke="#93C5FD" strokeWidth="1.2" strokeOpacity="0.7" />
+          <ellipse cx="14" cy="14" rx="9.5" ry="4" stroke="#3B82F6" strokeWidth="1.2" strokeOpacity="0.7" />
           <circle cx="14" cy="14" r="2.6" fill="#C4B5FD" />
         </svg>
       );
@@ -225,7 +225,7 @@ export function StudioMark({
           </defs>
           <rect x="4" y="6" width="9" height="7" rx="2" fill="url(#sm-rag)" fillOpacity="0.24" stroke="url(#sm-rag)" strokeWidth="1.4" />
           <rect x="15" y="15" width="9" height="7" rx="2" fill="url(#sm-rag)" fillOpacity="0.24" stroke="url(#sm-rag)" strokeWidth="1.4" />
-          <path d="M13 9.5H19.5V15" stroke="#DDD6FE" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M13 9.5H19.5V15" stroke="#7C3AED" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
   }
@@ -251,15 +251,15 @@ export function WindowChrome({
       <div className="ent-window-bar px-4 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.14]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.1]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F57]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FEBC2E]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#28C840]" />
           </div>
-          <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block" />
+          <div className="h-3.5 w-px bg-slate-900/10 hidden sm:block" />
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-medium text-[#E2E8F0] truncate">{title}</span>
+            <span className="text-xs font-medium text-[#334155] truncate">{title}</span>
             {subtitle && (
-              <span className="text-[11px] font-mono text-[#94A3B8] hidden md:inline truncate">
+              <span className="text-[11px] font-mono text-[#475569] hidden md:inline truncate">
                 {subtitle}
               </span>
             )}
@@ -267,8 +267,8 @@ export function WindowChrome({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {badge && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-600/20 bg-emerald-50 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {badge}
             </span>
           )}
@@ -289,8 +289,8 @@ export function EnterpriseEyebrow({
 }) {
   const s = TONE_STYLES[tone];
   return (
-    <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-fuchsia-400/45">
-      <span className="inline-flex items-center gap-2 rounded-full bg-[#070B16]/95 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E2E8F0]">
+    <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-[#38BDF8] via-[#818CF8] to-[#F472B6]">
+      <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#334155]">
         <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
         {label}
       </span>

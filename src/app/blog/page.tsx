@@ -98,7 +98,7 @@ export default function BlogPage() {
   const others = posts.slice(1);
 
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -122,16 +122,16 @@ export default function BlogPage() {
             <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Blog' }]} />
           </div>
 
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#F3F5FA] text-[#4F46E5] text-xs font-mono uppercase tracking-[0.16em]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
             Insights &amp; Guides
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#0F172A]">
             AI Insights &amp; <span className="aurora-text">Expert Guides</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
+          <p className="text-base sm:text-lg text-[#475569] leading-relaxed">
             Practical AI engineering guides, pricing breakdowns, and strategic playbooks curated by
             the Astras AI team.
           </p>
@@ -140,9 +140,9 @@ export default function BlogPage() {
         {/* Featured Article */}
         <Link
           href={`/blog/${featured.slug}`}
-          className="group mb-12 grid lg:grid-cols-12 rounded-[26px] border border-white/[0.09] bg-[#0B101C] hover:border-[#3B82F6]/50 overflow-hidden transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          className="group mb-12 grid lg:grid-cols-12 rounded-[26px] border border-slate-900/[0.08] bg-[#F3F5FA] hover:border-[#3B82F6]/50 overflow-hidden transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
         >
-          <div className="lg:col-span-6 relative min-h-[280px] overflow-hidden bg-[#05070E]">
+          <div className="lg:col-span-6 relative min-h-[280px] overflow-hidden bg-white">
             <Image
               src={featured.image}
               alt={featured.title}
@@ -150,23 +150,23 @@ export default function BlogPage() {
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover saturate-[0.8] group-hover:saturate-100 group-hover:scale-105 transition-all duration-700"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#0B101C] hidden lg:block" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#F3F5FA] hidden lg:block" />
           </div>
           <div className="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center gap-5">
             <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-              <span className="px-3 py-1 rounded-full bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#93C5FD]">
+              <span className="px-3 py-1 rounded-full bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#4F46E5]">
                 Featured · {featured.category}
               </span>
-              <span className="text-[#94A3B8]">{featured.readTime}</span>
-              <span className="text-[#94A3B8]">{featured.date}</span>
+              <span className="text-[#475569]">{featured.readTime}</span>
+              <span className="text-[#475569]">{featured.date}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors leading-snug tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] group-hover:text-[#4F46E5] transition-colors leading-snug tracking-tight">
               {featured.title}
             </h2>
-            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
               {featured.excerpt}
             </p>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#60A5FA] pt-1">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#2563EB] pt-1">
               Read Article{' '}
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </span>
@@ -179,9 +179,9 @@ export default function BlogPage() {
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="group flex flex-col rounded-[22px] border border-white/[0.08] bg-[#0B101C] hover:border-[#3B82F6]/45 overflow-hidden transition-all duration-300"
+              className="group flex flex-col rounded-[22px] border border-slate-900/[0.08] bg-[#F3F5FA] hover:border-[#3B82F6]/45 overflow-hidden transition-all duration-300"
             >
-              <div className="relative aspect-[16/9.5] overflow-hidden border-b border-white/[0.06] bg-[#05070E]">
+              <div className="relative aspect-[16/9.5] overflow-hidden border-b border-slate-900/[0.08] bg-white">
                 <Image
                   src={post.image}
                   alt={post.title}
@@ -189,24 +189,24 @@ export default function BlogPage() {
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   className="object-cover saturate-[0.76] group-hover:saturate-100 group-hover:scale-105 transition-all duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#05070E]/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#93C5FD]">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#F3F5FA] via-transparent to-transparent" />
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/80 backdrop-blur-md border border-slate-900/[0.1] text-[10px] font-mono text-[#4F46E5]">
                   {post.category}
                 </span>
               </div>
 
               <div className="p-6 flex flex-col flex-1 gap-3">
-                <h3 className="text-lg font-bold text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors leading-snug">
+                <h3 className="text-lg font-bold text-[#0F172A] group-hover:text-[#4F46E5] transition-colors leading-snug">
                   {post.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed line-clamp-3 flex-1">
+                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed line-clamp-3 flex-1">
                   {post.excerpt}
                 </p>
-                <div className="pt-4 mt-2 border-t border-white/[0.07] flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
+                <div className="pt-4 mt-2 border-t border-slate-900/[0.08] flex items-center justify-between text-[11px] font-mono text-[#475569]">
                   <span>
                     {post.readTime} · {post.date}
                   </span>
-                  <ArrowUpRight className="w-4 h-4 text-[#60A5FA]" />
+                  <ArrowUpRight className="w-4 h-4 text-[#2563EB]" />
                 </div>
               </div>
             </Link>
@@ -214,13 +214,13 @@ export default function BlogPage() {
         </div>
 
         {/* Subscribe Callout */}
-        <div className="mt-16 text-center p-8 rounded-2xl border border-white/[0.08] bg-[#0B101C] max-w-2xl mx-auto">
-          <p className="text-sm text-[#94A3B8] flex items-center justify-center gap-2 flex-wrap">
-            <BookOpen className="w-4 h-4 text-[#60A5FA]" />
+        <div className="mt-16 text-center p-8 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] max-w-2xl mx-auto">
+          <p className="text-sm text-[#475569] flex items-center justify-center gap-2 flex-wrap">
+            <BookOpen className="w-4 h-4 text-[#2563EB]" />
             <span>New engineering guides published regularly.</span>
             <a
               href="mailto:services@astrasai.in"
-              className="text-[#60A5FA] hover:text-[#93C5FD] font-semibold underline underline-offset-4"
+              className="text-[#2563EB] hover:text-[#4F46E5] font-semibold underline underline-offset-4"
             >
               Contact us for topic requests
             </a>

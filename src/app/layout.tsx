@@ -22,7 +22,7 @@ const domain = 'https://astrasai.in';
 const companyName = 'Astras AI';
 
 const description =
-  "Astras AI — Bangalore's #1 AI agency. We build AI websites, mobile apps & autonomous AI agents for startups & enterprises. Get results in weeks, not months.";
+  "Astras AI — an AI engineering studio in Bangalore. We build AI websites, mobile apps & autonomous AI agents for startups & enterprises. Get results in weeks, not months.";
 
 const keywords = [
   'Astras AI',
@@ -51,7 +51,7 @@ const keywords = [
 export const metadata: Metadata = {
   metadataBase: new URL(domain),
   title: {
-    default: 'Astras AI | #1 AI Agency in Bangalore — Websites, Apps & AI Agents',
+    default: 'Astras AI | AI Agency in Bangalore — Websites, Apps & AI Agents',
     template: `%s | ${companyName}`,
   },
   description,
@@ -99,7 +99,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'Astras AI',
   },
   manifest: '/manifest.json',
@@ -116,7 +116,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#05070E',
+  themeColor: '#FFFFFF',
   width: 'device-width',
   initialScale: 1,
 };
@@ -129,11 +129,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const isProdAnalytics = process.env.NODE_ENV === 'production' && Boolean(GTM_ID || GA4_ID);
 
   return (
-    <html lang="en-IN" className="scroll-smooth">
-      <body className="font-body bg-[#05070E] text-[#F5F7FB] antialiased selection:bg-[#3B82F6]/30 selection:text-white">
+    <html lang="en-IN" className="scroll-smooth bg-white">
+      <body className="font-body bg-white text-[#0F172A] antialiased selection:bg-[#4F46E5]/15 selection:text-[#0F172A]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#3B82F6] focus:text-white focus:text-sm focus:font-semibold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#2563EB] focus:text-white focus:text-sm focus:font-semibold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#0F172A]"
         >
           Skip to main content
         </a>

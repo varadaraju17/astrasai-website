@@ -156,7 +156,7 @@ export default function HomeJsonLd() {
         '@type': 'WebPage',
         '@id': `${domain}/#webpage`,
         url: domain,
-        name: 'Astras AI | #1 AI Agency — Websites, Apps & AI Agents in Bangalore',
+        name: 'Astras AI | AI Agency — Websites, Apps & AI Agents in Bangalore',
         isPartOf: { '@id': `${domain}/#website` },
         about: { '@id': `${domain}/#organization` },
         description,

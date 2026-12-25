@@ -60,7 +60,7 @@ const faqs = [
   },
   {
     q: 'What technologies does Astras AI use?',
-    a: 'We build on Next.js 14, React, TypeScript, Tailwind CSS, Flutter, React Native, Python, LangChain, and modern cloud infrastructure—integrating Groq, OpenAI, Google Gemini, and Anthropic models depending on the use case.',
+    a: 'We build on Next.js 14, React, TypeScript, Tailwind CSS, Flutter, React Native, Python, LangChain, and modern cloud infrastructure—with the Astras AI model layer selecting the right intelligence for each use case.',
   },
   {
     q: 'Can Astras AI help with SEO and digital marketing?',
@@ -104,7 +104,7 @@ export default function FAQPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqSchema) }}
       />
 
-      <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+      <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
@@ -121,19 +121,19 @@ export default function FAQPage() {
           </div>
 
           <div className="text-center mb-16 space-y-5">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#F3F5FA] text-[#4F46E5] text-xs font-mono uppercase tracking-[0.16em]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
               Knowledge Base
             </div>
 
-            <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
+            <h1 className="font-bold tracking-[-0.035em] text-[#0F172A] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
               Frequently Asked <span className="aurora-text">Questions</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-[#475569] max-w-2xl mx-auto leading-relaxed">
               Clear answers on pricing, timelines, technology, and how we deliver. Need a custom
               scope?{' '}
-              <Link href="/contact" className="text-[#60A5FA] hover:underline">
+              <Link href="/contact" className="text-[#2563EB] hover:underline">
                 Contact us
               </Link>
               .
@@ -144,24 +144,24 @@ export default function FAQPage() {
             {faqs.map(({ q, a }, i) => (
               <details
                 key={i}
-                className="group border border-white/[0.08] rounded-2xl bg-[#0B101C] open:border-[#3B82F6]/45 transition-colors overflow-hidden"
+                className="group border border-slate-900/[0.08] rounded-2xl bg-[#F3F5FA] open:border-[#3B82F6]/45 transition-colors overflow-hidden"
               >
-                <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#F5F7FB] text-sm sm:text-base">
+                <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#0F172A] text-sm sm:text-base">
                   <span className="pr-6">{q}</span>
-                  <ChevronDown className="w-4 h-4 text-[#60A5FA] shrink-0 group-open:rotate-180 transition-transform duration-200" />
+                  <ChevronDown className="w-4 h-4 text-[#2563EB] shrink-0 group-open:rotate-180 transition-transform duration-200" />
                 </summary>
-                <div className="px-6 pb-6 text-[#94A3B8] leading-relaxed border-t border-white/[0.06] pt-4 text-sm">
+                <div className="px-6 pb-6 text-[#475569] leading-relaxed border-t border-slate-900/[0.08] pt-4 text-sm">
                   {a}
                 </div>
               </details>
             ))}
           </div>
 
-          <div className="mt-20 text-center p-10 sm:p-14 rounded-[28px] border border-white/[0.1] bg-[#0B101C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] mb-3">
+          <div className="mt-20 text-center p-10 sm:p-14 rounded-[28px] border border-slate-900/[0.1] bg-[#F3F5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mb-3">
               Still Have Questions?
             </h2>
-            <p className="text-[#94A3B8] mb-7 max-w-lg mx-auto text-sm sm:text-base">
+            <p className="text-[#475569] mb-7 max-w-lg mx-auto text-sm sm:text-base">
               Our engineering team replies to project inquiries quickly with transparent guidance.
             </p>
             <div className="flex flex-wrap gap-3.5 justify-center">
@@ -175,7 +175,7 @@ export default function FAQPage() {
                 href="https://wa.me/918197489255"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-7 py-3.5 border border-white/[0.14] bg-[#05070E] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium rounded-full transition-colors"
+                className="px-7 py-3.5 border border-slate-900/[0.1] bg-white hover:border-[#60A5FA]/50 text-[#0F172A] text-sm font-medium rounded-full transition-colors"
               >
                 WhatsApp Us
               </a>

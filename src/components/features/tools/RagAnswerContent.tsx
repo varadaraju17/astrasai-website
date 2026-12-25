@@ -19,7 +19,7 @@ function renderInline(
     const key = `${keyPrefix}-${idx}`;
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={key} className="font-semibold text-[#F8FAFC]">
+        <strong key={key} className="font-semibold text-[#0F172A]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -32,7 +32,7 @@ function renderInline(
           key={key}
           type="button"
           onClick={() => onCitationClick?.(sourceId)}
-          className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-md border border-cyan-400/35 bg-cyan-500/15 text-[10px] font-mono font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors align-baseline"
+          className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-md border border-cyan-400/35 bg-cyan-500/15 text-[10px] font-mono font-semibold text-cyan-700 hover:bg-cyan-500/25 transition-colors align-baseline"
         >
           Source #{sourceId}
         </button>
@@ -71,15 +71,15 @@ export default function RagAnswerContent({
     blocks.push(
       <div
         key={`kv-${seed}`}
-        className="rounded-xl border border-white/[0.08] bg-[#050812]/80 divide-y divide-white/[0.06] overflow-hidden"
+        className="rounded-xl border border-slate-900/[0.08] bg-[#F8FAFC]/80 divide-y divide-slate-900/[0.08] overflow-hidden"
       >
         {rows.map((row, idx) => (
           <div
             key={`${seed}-${idx}`}
             className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-1 sm:gap-3 px-3.5 py-2 text-xs sm:text-[13px]"
           >
-            <span className="font-medium text-[#94A3B8]">{row.label}</span>
-            <span className="text-[#F1F5F9] leading-relaxed break-words">
+            <span className="font-medium text-[#475569]">{row.label}</span>
+            <span className="text-[#0F172A] leading-relaxed break-words">
               {renderInline(row.value, `kv-${seed}-${idx}`, onCitationClick)}
             </span>
           </div>
@@ -97,7 +97,7 @@ export default function RagAnswerContent({
         {items.map((item, idx) => (
           <li
             key={`${seed}-${idx}`}
-            className="flex items-start gap-2.5 text-xs sm:text-[13px] text-[#E2E8F0] leading-relaxed"
+            className="flex items-start gap-2.5 text-xs sm:text-[13px] text-[#334155] leading-relaxed"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0 mt-2" />
             <span className="min-w-0 flex-1 break-words">
@@ -125,7 +125,7 @@ export default function RagAnswerContent({
       blocks.push(
         <h4
           key={`h-${idx}`}
-          className="text-sm font-semibold text-[#F8FAFC] tracking-[-0.01em] pt-0.5"
+          className="text-sm font-semibold text-[#0F172A] tracking-[-0.01em] pt-0.5"
         >
           {renderInline(headingText, `h-${idx}`, onCitationClick)}
         </h4>
@@ -151,7 +151,7 @@ export default function RagAnswerContent({
     flushKv(idx);
     flushBullets(idx);
     blocks.push(
-      <p key={`p-${idx}`} className="text-xs sm:text-[13px] text-[#E2E8F0] leading-relaxed break-words">
+      <p key={`p-${idx}`} className="text-xs sm:text-[13px] text-[#334155] leading-relaxed break-words">
         {renderInline(trimmed, `p-${idx}`, onCitationClick)}
       </p>
     );

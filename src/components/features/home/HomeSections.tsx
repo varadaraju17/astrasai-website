@@ -8,15 +8,15 @@ import { TECH_ECOSYSTEM, PROCESS_STEPS, PRICING_TIERS, FAQS } from '@/data/siteD
 export { WorkingContactForm } from '@/components/features/home/WorkingContactForm';
 
 const STEP_GRADIENTS = [
-  'from-cyan-500/20 to-blue-500/20 border-cyan-400/40 text-cyan-300',
-  'from-blue-500/20 to-indigo-500/20 border-indigo-400/40 text-indigo-300',
-  'from-indigo-500/20 to-violet-500/20 border-violet-400/40 text-violet-300',
-  'from-violet-500/20 to-pink-500/20 border-pink-400/40 text-pink-300',
+  'from-cyan-500/20 to-blue-500/20 border-cyan-400/40 text-cyan-700',
+  'from-blue-500/20 to-indigo-500/20 border-indigo-400/40 text-indigo-700',
+  'from-indigo-500/20 to-violet-500/20 border-violet-400/40 text-violet-700',
+  'from-violet-500/20 to-pink-500/20 border-pink-400/40 text-pink-700',
 ];
 
 export function TechTrustBar() {
   return (
-    <section className="relative z-10 border-y border-white/[0.08] bg-gradient-to-r from-cyan-500/[0.03] via-indigo-500/[0.05] to-pink-500/[0.03]">
+    <section className="relative z-10 border-y border-slate-900/[0.08] bg-gradient-to-r from-cyan-500/[0.03] via-indigo-500/[0.05] to-pink-500/[0.03]">
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-6 flex flex-col lg:flex-row items-center justify-between gap-4">
         <span className="text-[11px] font-mono uppercase tracking-[0.2em] aurora-text-cool shrink-0">
           Powered By Modern AI Stack
@@ -25,7 +25,7 @@ export function TechTrustBar() {
           {TECH_ECOSYSTEM.map((item) => (
             <span
               key={item}
-              className="text-xs font-medium tracking-wide text-[#CBD5E1] hover:text-cyan-200 transition-colors"
+              className="text-xs font-medium tracking-wide text-[#334155] hover:text-cyan-700 transition-colors"
             >
               {item}
             </span>
@@ -46,11 +46,11 @@ export function ProcessSection() {
             <p className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool mb-3 w-fit">
               How We Deliver
             </p>
-            <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#F8FAFC]">
+            <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#0F172A]">
               From Concept to <span className="aurora-text">Launch</span>
             </h2>
           </div>
-          <p className="text-sm sm:text-base max-w-md leading-relaxed text-[#94A3B8]">
+          <p className="text-sm sm:text-base max-w-md leading-relaxed text-[#475569]">
             A disciplined four-stage execution framework built for speed, transparency, and
             enterprise-grade quality.
           </p>
@@ -68,7 +68,7 @@ export function ProcessSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.5, delay: idx * 0.08 }}
-              className="relative p-6 border bg-[#0B101C]/90 backdrop-blur-md border-white/[0.09] hover:border-white/[0.2] rounded-[22px] flex flex-col gap-4 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+              className="relative p-6 border bg-[#F3F5FA]/90 backdrop-blur-md border-slate-900/[0.08] hover:border-slate-900/[0.14] rounded-[22px] flex flex-col gap-4 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
             >
               <div className="flex items-center justify-between">
                 <span
@@ -76,10 +76,10 @@ export function ProcessSection() {
                 >
                   {item.step}
                 </span>
-                <span className="text-[11px] font-mono text-[#94A3B8]">{item.duration}</span>
+                <span className="text-[11px] font-mono text-[#475569]">{item.duration}</span>
               </div>
-              <h3 className="font-bold text-lg text-[#F8FAFC]">{item.title}</h3>
-              <p className="text-xs sm:text-sm leading-relaxed text-[#94A3B8]">{item.desc}</p>
+              <h3 className="font-bold text-lg text-[#0F172A]">{item.title}</h3>
+              <p className="text-xs sm:text-sm leading-relaxed text-[#475569]">{item.desc}</p>
             </motion.div>
           ))}
         </div>
@@ -97,10 +97,10 @@ export function PricingSection() {
           <p className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool mx-auto w-fit">
             Transparent Investment
           </p>
-          <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#F8FAFC]">
+          <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#0F172A]">
             Clear Pricing, <span className="aurora-text">Zero Surprises</span>
           </h2>
-          <p className="text-sm sm:text-base text-[#94A3B8]">
+          <p className="text-sm sm:text-base text-[#475569]">
             50% advance, 50% on final delivery · EMI options available for larger builds.
           </p>
         </div>
@@ -116,10 +116,10 @@ export function PricingSection() {
               className={`relative rounded-[22px] transition-transform duration-300 hover:-translate-y-1 flex ${
                 tier.featured
                   ? 'p-[1.5px] bg-gradient-to-br from-cyan-400 via-indigo-500 to-pink-500 shadow-[0_24px_70px_rgba(99,102,241,0.3)]'
-                  : 'border border-white/[0.09] hover:border-white/[0.2]'
+                  : 'border border-slate-900/[0.08] hover:border-slate-900/[0.14]'
               }`}
             >
-              <div className="relative w-full p-6 rounded-[21px] bg-[#0B101C] flex flex-col gap-5">
+              <div className="relative w-full p-6 rounded-[21px] bg-[#F3F5FA] flex flex-col gap-5">
                 {tier.featured && (
                   <span className="absolute -top-3.5 left-6 px-3.5 py-1 rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-pink-500 text-white text-[10px] font-bold uppercase tracking-wider shadow-lg">
                     Most Popular
@@ -127,23 +127,23 @@ export function PricingSection() {
                 )}
 
                 <div className="space-y-1.5 pt-1">
-                  <h3 className="font-bold text-base text-[#F8FAFC]">{tier.name}</h3>
+                  <h3 className="font-bold text-base text-[#0F172A]">{tier.name}</h3>
                   <div
-                    className={`text-2xl font-bold font-mono tracking-tight ${tier.featured ? 'aurora-text' : 'text-[#F8FAFC]'}`}
+                    className={`text-2xl font-bold font-mono tracking-tight ${tier.featured ? 'aurora-text' : 'text-[#0F172A]'}`}
                   >
                     {tier.price}
                   </div>
-                  <div className="text-[11px] font-mono text-cyan-300">
+                  <div className="text-[11px] font-mono text-cyan-700">
                     Timeline: {tier.timeline}
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#94A3B8]">{tier.desc}</p>
+                <p className="text-xs leading-relaxed text-[#475569]">{tier.desc}</p>
 
-                <ul className="space-y-2.5 flex-1 pt-3 border-t border-white/[0.08]">
+                <ul className="space-y-2.5 flex-1 pt-3 border-t border-slate-900/[0.08]">
                   {tier.highlights.map((h) => (
-                    <li key={h} className="flex items-start gap-2 text-xs text-[#CBD5E1]">
-                      <Check className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
+                    <li key={h} className="flex items-start gap-2 text-xs text-[#334155]">
+                      <Check className="w-3.5 h-3.5 text-cyan-700 shrink-0 mt-0.5" />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -154,7 +154,7 @@ export function PricingSection() {
                   className={`mt-2 w-full py-2.5 rounded-xl text-center text-xs font-semibold transition-all ${
                     tier.featured
                       ? 'aurora-btn'
-                      : 'border border-white/[0.14] text-[#F8FAFC] hover:border-violet-400/55 hover:bg-white/[0.04]'
+                      : 'border border-slate-900/[0.1] text-[#0F172A] hover:border-violet-400/55 hover:bg-slate-900/[0.03]'
                   }`}
                 >
                   Request Proposal
@@ -179,7 +179,7 @@ export function FaqSection() {
           <p className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool mx-auto w-fit">
             Frequently Asked
           </p>
-          <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#F8FAFC]">
+          <h2 className="text-3xl sm:text-5xl tracking-[-0.035em] font-bold text-[#0F172A]">
             Common <span className="aurora-text">Questions</span>
           </h2>
         </div>
@@ -193,22 +193,22 @@ export function FaqSection() {
                 className={`rounded-[20px] transition-all ${
                   isOpen
                     ? 'p-[1px] bg-gradient-to-r from-cyan-400/55 via-indigo-400/55 to-pink-400/55'
-                    : 'border border-white/[0.09] hover:border-white/[0.18]'
+                    : 'border border-slate-900/[0.08] hover:border-slate-900/[0.14]'
                 }`}
               >
-                <div className="bg-[#0B101C] rounded-[19px] overflow-hidden">
+                <div className="bg-[#F3F5FA] rounded-[19px] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenIdx(isOpen ? null : idx)}
                     aria-expanded={isOpen}
                     className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left"
                   >
-                    <span className="font-semibold text-sm sm:text-base text-[#F8FAFC]">
+                    <span className="font-semibold text-sm sm:text-base text-[#0F172A]">
                       {faq.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 shrink-0 text-cyan-300 transition-transform duration-300 ${
-                        isOpen ? 'rotate-180 text-pink-300' : ''
+                      className={`w-4 h-4 shrink-0 text-cyan-700 transition-transform duration-300 ${
+                        isOpen ? 'rotate-180 text-pink-700' : ''
                       }`}
                     />
                   </button>
@@ -221,7 +221,7 @@ export function FaqSection() {
                         transition={{ duration: 0.25 }}
                         className="overflow-hidden"
                       >
-                        <p className="px-6 pb-5 text-sm leading-relaxed text-[#CBD5E1]">{faq.a}</p>
+                        <p className="px-6 pb-5 text-sm leading-relaxed text-[#334155]">{faq.a}</p>
                       </motion.div>
                     )}
                   </AnimatePresence>

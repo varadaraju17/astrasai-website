@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'ASTRAS',
   suffix: 'AI',
-  badge: "Bangalore's #1 AI Agency",
+  badge: "AI Engineering Studio · Bangalore",
   email: 'services@astrasai.in',
   phone: '+91 81974 89255',
   whatsapp: 'https://wa.me/918197489255',
@@ -43,8 +43,8 @@ export const PILLARS = [
     description:
       'We believe true intelligence comes from understanding your business, not just writing algorithms. Our AI systems think like a partner, adapting to your specific needs and goals.',
     image: '/assets/3d/neural_intelligence.webp',
-    statPrimary: { value: '100%', label: 'User Adoption' },
-    statSecondary: { value: '50%', label: 'Efficiency Boost' },
+    statPrimary: { value: 'Discovery', label: 'Workshop before code' },
+    statSecondary: { value: 'Weekly', label: 'Demo cadence' },
   },
   {
     id: 'security',
@@ -54,8 +54,8 @@ export const PILLARS = [
     description:
       'In a world of data leaks, we build vaults. We prioritize your privacy and security above all else, ensuring your proprietary information remains encrypted, protected, and sovereign.',
     image: '/assets/3d/secure_protocols.webp',
-    statPrimary: { value: '0', label: 'Security Breaches' },
-    statSecondary: { value: '256-bit', label: 'Encryption' },
+    statPrimary: { value: 'RBAC', label: 'Role-based access' },
+    statSecondary: { value: 'TLS', label: 'Encrypted in transit' },
   },
   {
     id: 'growth',
@@ -65,7 +65,7 @@ export const PILLARS = [
     description:
       'We build for where you want to be tomorrow. Our cloud-native systems grow seamlessly with your ambition from your first user to your billionth.',
     image: '/assets/3d/infinite_scalability.webp',
-    statPrimary: { value: '99.99%', label: 'Uptime Guarantee' },
+    statPrimary: { value: 'Cloud', label: 'Native architecture' },
     statSecondary: { value: 'Auto', label: 'Scaling' },
   },
   {
@@ -76,8 +76,8 @@ export const PILLARS = [
     description:
       'Boundaries do not exist in the digital realm. We scout the globe for breakthroughs in AI so you always operate with the most advanced tools worldwide.',
     image: '/assets/3d/global_innovation.webp',
-    statPrimary: { value: 'Global', label: 'Client Reach' },
-    statSecondary: { value: '4+', label: 'Countries Served' },
+    statPrimary: { value: 'IST', label: 'Bangalore-based team' },
+    statSecondary: { value: 'Remote', label: 'Worldwide delivery' },
   },
 ];
 

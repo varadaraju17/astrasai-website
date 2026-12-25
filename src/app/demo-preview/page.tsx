@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 
 export default function DemoPreviewPage() {
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -61,17 +61,17 @@ export default function DemoPreviewPage() {
           </div>
 
           <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-cyan-400/50 via-indigo-400/50 to-pink-400/50">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#090D18]/95 text-[#E2E8F0] text-xs font-mono uppercase tracking-[0.16em]">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#F8FAFC]/95 text-[#334155] text-xs font-mono uppercase tracking-[0.16em]">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-300" />
               Interactive Concept Studio
             </div>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.04em] leading-[1.06] text-[#F8FAFC]">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.04em] leading-[1.06] text-[#0F172A]">
             Live AI Website <span className="aurora-text">Design Preview</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
+          <p className="text-base sm:text-lg text-[#475569] leading-relaxed">
             Describe your business, choose your brand colors, and preview a custom single-page
             website concept instantly in Desktop or Mobile view.
           </p>
@@ -81,18 +81,18 @@ export default function DemoPreviewPage() {
 
         {/* Bottom CTA */}
         <div className="mt-20 max-w-4xl mx-auto aurora-card-frame rounded-[29px] p-[1.5px] shadow-[0_24px_80px_rgba(99,102,241,0.18)]">
-          <div className="text-center p-10 sm:p-12 rounded-[27.5px] bg-[#0B101C]">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-3">
+          <div className="text-center p-10 sm:p-12 rounded-[27.5px] bg-[#F3F5FA]">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A] mb-3">
               Love the Direction? Let&apos;s Build the Production Version.
             </h2>
-            <p className="text-[#94A3B8] mb-7 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
+            <p className="text-[#475569] mb-7 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
               We turn your concept into a fast, SEO-ready Next.js website with custom AI agents,
               CMS, and analytics—starting from ₹15,000 (~$162 USD).
             </p>
             <div className="flex flex-wrap gap-3.5 justify-center">
               <Link
                 href="/pricing#estimator"
-                className="px-7 py-3.5 rounded-full border border-white/[0.14] bg-[#05070E] hover:border-cyan-400/50 text-[#F5F7FB] text-sm font-medium transition-colors"
+                className="px-7 py-3.5 rounded-full border border-slate-900/[0.1] bg-white hover:border-cyan-400/50 text-[#0F172A] text-sm font-medium transition-colors"
               >
                 Estimate Project Cost
               </Link>

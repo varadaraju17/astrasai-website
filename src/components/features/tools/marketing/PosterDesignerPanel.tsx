@@ -153,8 +153,8 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
       {/* Left: Controls */}
       <div className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-[#F8FAFC]">Poster &amp; Ad Designer</h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
+          <h2 className="text-xl font-bold text-[#0F172A]">Poster &amp; Ad Designer</h2>
+          <p className="text-xs text-[#475569] mt-0.5">
             Create Instagram posts, feed ads, Stories, and web banners instantly in your browser.
           </p>
         </div>
@@ -168,12 +168,12 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
               onClick={() => setSizeId(preset.id)}
               className={`px-3 py-2 rounded-xl border text-left transition-colors ${
                 sizeId === preset.id
-                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-100'
-                  : 'border-white/[0.09] bg-[#050812] text-[#CBD5E1] hover:border-white/20'
+                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-700'
+                  : 'border-slate-900/[0.08] bg-[#F8FAFC] text-[#334155] hover:border-slate-900/[0.14]'
               }`}
             >
               <p className="text-xs font-semibold">{preset.label}</p>
-              <p className="text-[10px] font-mono text-[#94A3B8]">
+              <p className="text-[10px] font-mono text-[#475569]">
                 {preset.ratio} · {preset.width}×{preset.height}
               </p>
             </button>
@@ -182,7 +182,7 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
 
         {/* Themes */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
             Style Theme
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -196,8 +196,8 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
                 }}
                 className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 ${
                   themeId === t.id
-                    ? 'border-cyan-400/50 bg-white/[0.08] text-white'
-                    : 'border-white/[0.08] bg-[#050812] text-[#94A3B8] hover:text-white'
+                    ? 'border-cyan-400/50 bg-slate-900/[0.05] text-[#0F172A]'
+                    : 'border-slate-900/[0.08] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.accent }} />
@@ -213,14 +213,14 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
             value={brandName}
             onChange={(e) => setBrandName(e.target.value)}
             placeholder="Brand name"
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
           <input
             type="text"
             value={badge}
             onChange={(e) => setBadge(e.target.value)}
             placeholder="Badge (e.g. NEW OFFER)"
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
         </div>
 
@@ -229,7 +229,7 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
           value={headline}
           onChange={(e) => setHeadline(e.target.value)}
           placeholder="Main headline"
-          className="ent-input w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-[#F8FAFC]"
+          className="ent-input w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-[#0F172A]"
         />
 
         <textarea
@@ -237,7 +237,7 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
           value={subheadline}
           onChange={(e) => setSubheadline(e.target.value)}
           placeholder="Short subheadline or offer benefit"
-          className="ent-input w-full px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+          className="ent-input w-full px-3 py-2 rounded-xl text-xs text-[#0F172A]"
         />
 
         <div className="grid grid-cols-[1fr_1fr_52px] gap-2">
@@ -246,21 +246,21 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
             value={cta}
             onChange={(e) => setCta(e.target.value)}
             placeholder="CTA button"
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
           <input
             type="text"
             value={footer}
             onChange={(e) => setFooter(e.target.value)}
             placeholder="Website / @handle"
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
           <input
             type="color"
             aria-label="Custom accent color"
             value={customAccent || theme.accent}
             onChange={(e) => setCustomAccent(e.target.value)}
-            className="h-9 w-full rounded-xl border border-white/[0.12] bg-[#050812] p-1 cursor-pointer"
+            className="h-9 w-full rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] p-1 cursor-pointer"
           />
         </div>
 
@@ -284,17 +284,17 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
           <button
             type="button"
             onClick={() => logoInputRef.current?.click()}
-            className="flex-1 py-2 px-3 rounded-xl border border-white/[0.12] bg-[#050812] text-xs font-medium text-[#CBD5E1] hover:border-cyan-400/40 inline-flex items-center justify-center gap-1.5"
+            className="flex-1 py-2 px-3 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] text-xs font-medium text-[#334155] hover:border-cyan-400/40 inline-flex items-center justify-center gap-1.5"
           >
-            <Upload className="w-3.5 h-3.5 text-cyan-300" />
+            <Upload className="w-3.5 h-3.5 text-cyan-700" />
             {logoImage ? 'Replace Logo' : 'Add Logo'}
           </button>
           <button
             type="button"
             onClick={() => bgInputRef.current?.click()}
-            className="flex-1 py-2 px-3 rounded-xl border border-white/[0.12] bg-[#050812] text-xs font-medium text-[#CBD5E1] hover:border-cyan-400/40 inline-flex items-center justify-center gap-1.5"
+            className="flex-1 py-2 px-3 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] text-xs font-medium text-[#334155] hover:border-cyan-400/40 inline-flex items-center justify-center gap-1.5"
           >
-            <ImageIcon className="w-3.5 h-3.5 text-indigo-300" />
+            <ImageIcon className="w-3.5 h-3.5 text-indigo-700" />
             {bgImage ? 'Replace Photo' : 'Add Photo'}
           </button>
           {(bgImage || logoImage) && (
@@ -305,7 +305,7 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
                 setBgImage(null);
                 setLogoImage(null);
               }}
-              className="p-2 rounded-xl border border-white/[0.1] bg-[#050812] text-[#94A3B8] hover:text-rose-300"
+              className="p-2 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] text-[#475569] hover:text-rose-700"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -313,8 +313,8 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
         </div>
 
         {/* Optional AI Background Visual */}
-        <div className="p-3 rounded-xl border border-white/[0.08] bg-[#050812] space-y-2">
-          <p className="text-[11px] font-semibold text-cyan-200 inline-flex items-center gap-1.5">
+        <div className="p-3 rounded-xl border border-slate-900/[0.08] bg-[#F8FAFC] space-y-2">
+          <p className="text-[11px] font-semibold text-cyan-700 inline-flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             Optional AI Background Visual
           </p>
@@ -324,7 +324,7 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
               placeholder="e.g. modern minimal dental clinic interior, soft lighting"
-              className="ent-input flex-1 px-3 py-1.5 rounded-lg text-xs text-[#F8FAFC]"
+              className="ent-input flex-1 px-3 py-1.5 rounded-lg text-xs text-[#0F172A]"
             />
             <button
               type="button"
@@ -335,18 +335,18 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
               {generatingBg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Generate'}
             </button>
           </div>
-          <label className="flex items-start gap-2 text-[10px] text-[#94A3B8] cursor-pointer">
+          <label className="flex items-start gap-2 text-[10px] text-[#475569] cursor-pointer">
             <input
               type="checkbox"
               checked={aiConsent}
               onChange={(e) => setAiConsent(e.target.checked)}
-              className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+              className="mt-0.5 rounded border-slate-900/[0.14] bg-[#F3F5FA] text-blue-500"
             />
             <span>I agree to secure cloud AI processing to generate this background image.</span>
           </label>
         </div>
 
-        {status && <p className="text-xs text-amber-200">{status}</p>}
+        {status && <p className="text-xs text-amber-700">{status}</p>}
 
         <button
           type="button"
@@ -362,9 +362,9 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
       <div className="lg:col-span-7 ent-panel rounded-[26px] p-5 sm:p-6 flex flex-col items-center justify-center gap-4 min-h-[520px]">
         <canvas
           ref={canvasRef}
-          className="max-w-full max-h-[620px] w-auto h-auto rounded-2xl border border-white/[0.12] shadow-2xl shadow-black/50"
+          className="max-w-full max-h-[620px] w-auto h-auto rounded-2xl border border-slate-900/[0.1] shadow-2xl shadow-slate-900/10"
         />
-        <p className="text-[11px] font-mono text-[#94A3B8]">
+        <p className="text-[11px] font-mono text-[#475569]">
           {size.label} · {size.ratio} · Ready for Instagram, Meta Ads, Stories &amp; Web
         </p>
       </div>

@@ -42,7 +42,7 @@ interface DesignBriefFormProps {
 }
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 text-sm rounded-xl bg-[#05070E] border border-white/[0.1] text-[#F5F7FB] placeholder-[#94A3B8]/65 focus:outline-none focus:border-[#3B82F6] transition-colors';
+  'w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-slate-900/[0.1] text-[#0F172A] placeholder-[#64748B]/65 focus:outline-none focus:border-[#3B82F6] transition-colors';
 
 export default function DesignBriefForm(props: DesignBriefFormProps) {
   const {
@@ -81,16 +81,16 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
   const submitTextColor = useMemo(() => getContrastTextColor(primaryColor), [primaryColor]);
 
   return (
-    <div className="lg:col-span-4 min-w-0 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-      <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-white/[0.08]">
+    <div className="lg:col-span-4 min-w-0 rounded-[26px] border border-slate-900/[0.1] bg-[#F3F5FA] p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+      <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-900/[0.08]">
         <div>
-          <h2 className="text-lg font-bold text-[#F5F7FB]">Design Brief</h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">Customize details, colors &amp; theme</p>
+          <h2 className="text-lg font-bold text-[#0F172A]">Design Brief</h2>
+          <p className="text-xs text-[#475569] mt-0.5">Customize details, colors &amp; theme</p>
         </div>
         <button
           type="button"
           onClick={onFillExample}
-          className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg border border-white/[0.1] bg-[#05070E] text-[#93C5FD] hover:border-[#3B82F6]/50 hover:text-white transition-colors shrink-0"
+          className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg border border-slate-900/[0.1] bg-white text-[#4F46E5] hover:border-[#3B82F6]/50 hover:text-[#0F172A] transition-colors shrink-0"
         >
           Try Example
         </button>
@@ -100,9 +100,9 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         <div>
           <label
             htmlFor="demo-business-name"
-            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+            className="block text-xs font-medium text-[#334155] mb-1.5"
           >
-            Business Name <span className="text-[#60A5FA]">*</span>
+            Business Name <span className="text-[#2563EB]">*</span>
           </label>
           <input
             id="demo-business-name"
@@ -121,9 +121,9 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         <div>
           <label
             htmlFor="demo-industry"
-            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+            className="block text-xs font-medium text-[#334155] mb-1.5"
           >
-            Industry <span className="text-[#60A5FA]">*</span>
+            Industry <span className="text-[#2563EB]">*</span>
           </label>
           <input
             id="demo-industry"
@@ -139,10 +139,10 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="demo-description" className="text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="demo-description" className="text-xs font-medium text-[#334155]">
               Short Description
             </label>
-            <span className="text-[10px] font-mono text-[#94A3B8]">{description.length}/400</span>
+            <span className="text-[10px] font-mono text-[#475569]">{description.length}/400</span>
           </div>
           <textarea
             id="demo-description"
@@ -158,7 +158,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         <div>
           <label
             htmlFor="demo-services"
-            className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+            className="block text-xs font-medium text-[#334155] mb-1.5"
           >
             Services (comma-separated)
           </label>
@@ -174,7 +174,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         </div>
 
         <div>
-          <label htmlFor="demo-contact" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+          <label htmlFor="demo-contact" className="block text-xs font-medium text-[#334155] mb-1.5">
             Contact / CTA (optional)
           </label>
           <input
@@ -191,9 +191,9 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         <div>
           <label
             htmlFor="demo-reference-url"
-            className="flex items-center gap-1.5 text-xs font-medium text-[#CBD5E1] mb-1.5"
+            className="flex items-center gap-1.5 text-xs font-medium text-[#334155] mb-1.5"
           >
-            <Globe className="w-3.5 h-3.5 text-[#60A5FA]" />
+            <Globe className="w-3.5 h-3.5 text-[#2563EB]" />
             Old / Reference Website (optional)
           </label>
           <div className="flex items-center gap-2">
@@ -211,7 +211,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
               onClick={onFetchReference}
               disabled={!referenceUrl.trim() || isFetchingRef || isLoading}
               title="Auto-fill brief from this public URL"
-              className="px-3 py-2.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#93C5FD] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 shrink-0"
+              className="px-3 py-2.5 rounded-xl border border-slate-900/[0.1] bg-white text-xs font-medium text-[#4F46E5] hover:border-[#60A5FA]/50 hover:text-[#0F172A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 shrink-0"
             >
               {isFetchingRef ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -221,7 +221,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
               <span>Fetch Info</span>
             </button>
           </div>
-          <p className="text-[11px] text-[#94A3B8] mt-1 leading-snug">
+          <p className="text-[11px] text-[#475569] mt-1 leading-snug">
             Auto-fills public headings, copy &amp; navigation items from the URL.
           </p>
           {referenceNotice && (
@@ -229,8 +229,8 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
               role="status"
               className={`mt-2.5 p-2.5 rounded-xl border text-[11px] flex items-start gap-2 leading-snug ${
                 referenceNotice.status === 'used'
-                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
-                  : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
+                  : 'border-amber-400/30 bg-amber-500/10 text-amber-700'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -246,7 +246,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
             </div>
           )}
           {referenceUrl.trim() && (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-slate-900/[0.08] bg-white">
               <button
                 type="button"
                 aria-pressed={referenceMode === 'preserve'}
@@ -254,7 +254,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
                 className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
                   referenceMode === 'preserve'
                     ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
-                    : 'text-[#94A3B8] hover:text-white'
+                    : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 Keep Original Copy
@@ -266,7 +266,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
                 className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
                   referenceMode === 'rewrite'
                     ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
-                    : 'text-[#94A3B8] hover:text-white'
+                    : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 Rewrite &amp; Modernize
@@ -287,9 +287,9 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs flex items-start gap-2 leading-relaxed"
+            className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-700 text-xs flex items-start gap-2 leading-relaxed"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
             <span>{error}</span>
           </div>
         )}
@@ -298,7 +298,7 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
           type="submit"
           disabled={isLoading || cooldownLeft > 0}
           style={{ backgroundColor: primaryColor, color: submitTextColor }}
-          className="w-full py-3.5 px-5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all hover:brightness-110 disabled:opacity-55 disabled:cursor-not-allowed shadow-[0_12px_28px_rgba(0,0,0,0.4)]"
+          className="w-full py-3.5 px-5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all hover:brightness-110 disabled:opacity-55 disabled:cursor-not-allowed shadow-[0_12px_28px_rgba(15,23,42,0.08)]"
         >
           {isLoading ? (
             <>
@@ -315,8 +315,8 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
           )}
         </button>
 
-        <p className="flex items-start gap-2 text-[11px] text-[#94A3B8] leading-relaxed pt-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0 mt-0.5" />
+        <p className="flex items-start gap-2 text-[11px] text-[#475569] leading-relaxed pt-1">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" />
           <span>
             Demo previews are generated by AI in an isolated sandbox. Please do not enter
             confidential, financial, or personal data.

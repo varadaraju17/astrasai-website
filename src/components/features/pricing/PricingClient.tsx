@@ -17,7 +17,7 @@ export default function PricingClient() {
         <div
           role="group"
           aria-label="Select pricing currency"
-          className="inline-flex items-center p-1 rounded-full border border-white/[0.12] bg-[#0B101C]"
+          className="inline-flex items-center p-1 rounded-full border border-slate-900/[0.1] bg-[#F3F5FA]"
         >
           {(['INR', 'USD'] as const).map((code) => {
             const active = currency === code;
@@ -28,7 +28,7 @@ export default function PricingClient() {
                 aria-pressed={active}
                 onClick={() => setCurrency(code)}
                 className={`relative px-5 py-2 rounded-full text-xs font-semibold transition-colors ${
-                  active ? 'text-white' : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+                  active ? 'text-[#0F172A]' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 {active && (
@@ -45,8 +45,8 @@ export default function PricingClient() {
             );
           })}
         </div>
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#94A3B8]">
-          <Globe className="w-3.5 h-3.5 text-[#60A5FA]" />
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#475569]">
+          <Globe className="w-3.5 h-3.5 text-[#2563EB]" />
           International rates converted at 1 USD ≈ ₹{INR_PER_USD.toFixed(2)} INR (approx. Dec 2026)
         </p>
       </div>

@@ -6,7 +6,7 @@ const domain = 'https://astrasai.in';
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'Astras AI | #1 AI Agency Bangalore — Websites, Apps & AI Agents',
+    absolute: 'Astras AI | AI Agency Bangalore — Websites, Apps & AI Agents',
   },
   description:
     'Astras AI builds intelligent websites, custom mobile apps, and autonomous AI agents in Bangalore to automate workflows and accelerate business growth.',
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'Astras AI | #1 AI Agency Bangalore — Websites, Apps & AI Agents',
+    title: 'Astras AI | AI Agency Bangalore — Websites, Apps & AI Agents',
     description:
       'We build intelligent websites, custom mobile apps, and autonomous AI agents to automate business workflows and grow revenue.',
     url: domain,
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@astras_ai',
     creator: '@astras_ai',
-    title: 'Astras AI | #1 AI Agency Bangalore — Websites, Apps & AI Agents',
+    title: 'Astras AI | AI Agency Bangalore — Websites, Apps & AI Agents',
     description:
       'We build intelligent websites, custom mobile apps, and autonomous AI agents to automate business workflows and grow revenue.',
     images: [`${domain}/opengraph-image`],

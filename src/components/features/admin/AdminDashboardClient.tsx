@@ -191,7 +191,7 @@ export default function AdminDashboardClient() {
 
   if (loading || !profile || profile.role !== 'admin') {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-[#94A3B8] text-sm gap-2">
+      <div className="min-h-[60vh] flex items-center justify-center text-[#475569] text-sm gap-2">
         <Loader2 className="w-4 h-4 animate-spin" />
         Verifying admin access...
       </div>
@@ -202,14 +202,14 @@ export default function AdminDashboardClient() {
     <div className="space-y-6">
       <div className="ent-panel rounded-[26px] border-emerald-500/25 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
             <ShieldCheck className="w-3.5 h-3.5" />
             Admin Control Center
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">
             Astras AI Operations
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-[#475569]">
             Manage users, quotas, kill switches, live service health, and audit logs.
           </p>
         </div>
@@ -219,7 +219,7 @@ export default function AdminDashboardClient() {
             type="button"
             disabled={busy || actionPending}
             onClick={() => void loadAll()}
-            className="px-4 py-2 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl border border-slate-900/[0.1] hover:border-[#60A5FA]/50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
             Refresh
@@ -239,25 +239,25 @@ export default function AdminDashboardClient() {
       {overview && !forbidden && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {[
-            { label: 'Total Users', value: overview.kpis.totalUsers, tone: 'text-[#F5F7FB]' },
-            { label: 'Active Today', value: overview.kpis.activeToday, tone: 'text-[#93C5FD]' },
-            { label: 'Saved Previews', value: overview.kpis.totalPreviews, tone: 'text-[#F5F7FB]' },
+            { label: 'Total Users', value: overview.kpis.totalUsers, tone: 'text-[#0F172A]' },
+            { label: 'Active Today', value: overview.kpis.activeToday, tone: 'text-[#4F46E5]' },
+            { label: 'Saved Previews', value: overview.kpis.totalPreviews, tone: 'text-[#0F172A]' },
             {
               label: 'AI Events (recent)',
               value: overview.kpis.totalUsageEvents,
-              tone: 'text-emerald-300',
+              tone: 'text-emerald-700',
             },
             {
               label: 'Errors (recent)',
               value: overview.kpis.errorEvents,
-              tone: overview.kpis.errorEvents > 0 ? 'text-rose-300' : 'text-[#94A3B8]',
+              tone: overview.kpis.errorEvents > 0 ? 'text-rose-700' : 'text-[#475569]',
             },
           ].map((k) => (
             <div
               key={k.label}
-              className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 space-y-1"
+              className="rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] p-5 space-y-1"
             >
-              <p className="text-[11px] text-[#94A3B8] font-medium">{k.label}</p>
+              <p className="text-[11px] text-[#475569] font-medium">{k.label}</p>
               <p className={`text-2xl font-bold ${k.tone}`}>{k.value}</p>
             </div>
           ))}
@@ -267,7 +267,7 @@ export default function AdminDashboardClient() {
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-white/[0.08] bg-[#0B101C]"
+        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA]"
       >
         {[
           {
@@ -289,7 +289,7 @@ export default function AdminDashboardClient() {
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
                 tab === item.id
                   ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)]'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.04]'
+                  : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-900/[0.03]'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -302,7 +302,7 @@ export default function AdminDashboardClient() {
       {busy && !overview ? (
         <div
           role="status"
-          className="py-12 text-center text-sm text-[#94A3B8] flex items-center justify-center gap-2"
+          className="py-12 text-center text-sm text-[#475569] flex items-center justify-center gap-2"
         >
           <Activity className="w-4 h-4 animate-pulse" />
           Loading telemetry...

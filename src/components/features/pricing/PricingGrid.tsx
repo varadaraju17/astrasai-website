@@ -23,13 +23,13 @@ export default function PricingGrid({ currency }: PricingGridProps) {
               <p className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool mb-2 w-fit">
                 0{sectionIdx + 1} · Category
               </p>
-              <h2 className="text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-[-0.03em]">
+              <h2 className="text-2xl sm:text-4xl font-bold text-[#0F172A] tracking-[-0.03em]">
                 {section.category}
               </h2>
             </div>
             <Link
               href={section.href}
-              className="text-xs font-semibold text-[#93C5FD] hover:text-white inline-flex items-center gap-1 transition-colors"
+              className="text-xs font-semibold text-[#4F46E5] hover:text-[#0F172A] inline-flex items-center gap-1 transition-colors"
             >
               Explore Details <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -45,7 +45,7 @@ export default function PricingGrid({ currency }: PricingGridProps) {
                     : 'ent-panel-interactive'
                 }`}
               >
-                <div className="relative w-full rounded-[22.5px] bg-[#0B101C] flex flex-col p-7 sm:p-8">
+                <div className="relative w-full rounded-[22.5px] bg-[#F3F5FA] flex flex-col p-7 sm:p-8">
                   {plan.highlight && (
                     <span className="absolute -top-3.5 left-7 px-3.5 py-1 rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-pink-500 text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
                       Most Popular
@@ -53,32 +53,32 @@ export default function PricingGrid({ currency }: PricingGridProps) {
                   )}
 
                   <div className="mb-6 pt-1">
-                    <h3 className="text-xl font-bold text-[#F8FAFC] mb-1.5">{plan.name}</h3>
-                    <p className="text-[#94A3B8] text-xs sm:text-sm leading-relaxed mb-5">
+                    <h3 className="text-xl font-bold text-[#0F172A] mb-1.5">{plan.name}</h3>
+                    <p className="text-[#475569] text-xs sm:text-sm leading-relaxed mb-5">
                       {plan.description}
                     </p>
                     <div
-                      className={`text-3xl sm:text-4xl font-bold font-mono tracking-tight ${plan.highlight ? 'aurora-text' : 'text-[#F8FAFC]'}`}
+                      className={`text-3xl sm:text-4xl font-bold font-mono tracking-tight ${plan.highlight ? 'aurora-text' : 'text-[#0F172A]'}`}
                     >
                       {formatCurrencyAmount(plan.priceInr, currency)}
                       {plan.suffix || ''}
                     </div>
-                    <div className="text-[11px] font-mono text-[#94A3B8] mt-1">
+                    <div className="text-[11px] font-mono text-[#475569] mt-1">
                       ≈ {formatCurrencyAmount(plan.priceInr, otherCurrency)}
                       {plan.suffix || ''} {otherCurrency}
                     </div>
-                    <div className="text-cyan-300 text-xs font-mono mt-2">
+                    <div className="text-cyan-700 text-xs font-mono mt-2">
                       Timeline: {plan.timeline}
                     </div>
                   </div>
 
-                  <ul className="space-y-3 mb-8 flex-grow pt-5 border-t border-white/[0.08]">
+                  <ul className="space-y-3 mb-8 flex-grow pt-5 border-t border-slate-900/[0.08]">
                     {plan.features.map((f) => (
                       <li
                         key={f}
-                        className="flex items-start gap-2.5 text-[#CBD5E1] text-xs sm:text-sm"
+                        className="flex items-start gap-2.5 text-[#334155] text-xs sm:text-sm"
                       >
-                        <Check className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                        <Check className="w-4 h-4 text-cyan-700 shrink-0 mt-0.5" />
                         <span>{f}</span>
                       </li>
                     ))}
@@ -89,7 +89,7 @@ export default function PricingGrid({ currency }: PricingGridProps) {
                     className={`w-full py-3 rounded-xl font-semibold text-center text-sm transition-all ${
                       plan.highlight
                         ? 'aurora-btn'
-                        : 'border border-white/[0.14] bg-[#05070E] hover:border-violet-400/55 text-[#F5F7FB]'
+                        : 'border border-slate-900/[0.1] bg-white hover:border-violet-400/55 text-[#0F172A]'
                     }`}
                   >
                     Get Started
