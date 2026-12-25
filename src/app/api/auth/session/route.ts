@@ -146,7 +146,12 @@ export async function POST(req: Request) {
       maxAge: Math.floor(SESSION_MAX_AGE_MS / 1000),
     });
     return res;
-  } catch {
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : 'unknown';
+    console.warn(`[auth/session] POST failed (code=${code})`);
     return NextResponse.json({ error: 'Could not verify sign-in token.' }, { status: 401 });
   }
 }
