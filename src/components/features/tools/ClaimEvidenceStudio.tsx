@@ -20,44 +20,44 @@ export default function ClaimEvidenceStudio() {
     <div className="space-y-6">
       <form
         onSubmit={handleAnalyze}
-        className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5"
+        className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
       >
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-300 mb-1.5">
-            <FileSearch className="w-3.5 h-3.5" />100% Local Processing · 0 AI Tokens
+            <FileSearch className="w-3.5 h-3.5" />
+            Source Verification
           </span>
           <h2 className="text-2xl font-bold text-[#F5F7FB]">Claim Evidence Kit</h2>
           <p className="text-sm text-[#94A3B8] mt-1">
-            Paste any article excerpt, social post, or video transcript. Extracts exact verbatim
-            checkable quotes, risk-framing signals, and clickable verification links — without
-            uploading video files or issuing fake truth percentages.
+            Paste any article excerpt, social post, or transcript to isolate verbatim checkable
+            statements, framing signals, and direct verification links right in your browser.
           </p>
         </div>
 
         <input
           type="text"
           maxLength={100}
-          placeholder="Optional source label (e.g., Forwarded message, Podcast transcript)"
+          placeholder="Optional source label (e.g., Earnings transcript, News excerpt)"
           value={sourceLabel}
           onChange={(e) => setSourceLabel(e.target.value)}
-          className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB]"
+          className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
         />
 
         <textarea
           rows={7}
           required
-          placeholder="Paste claims, quotes, or a transcript here..."
+          placeholder="Paste statements, quotes, or a transcript here..."
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60"
+          className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
         />
 
         <button
           type="submit"
-          className="aurora-btn px-6 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
+          className="aurora-btn px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
         >
           <FileSearch className="w-4 h-4" />
-          Extract Evidence Links (0 Tokens)
+          Extract Evidence Links
         </button>
       </form>
 

@@ -16,7 +16,7 @@ const TOOLS = [
     name: 'Unified AI Agent Hub',
     status: 'Live',
     href: '/agent',
-    desc: 'One command launcher with deterministic 0-token routing, visible tool traces, and validated structured output cards.',
+    desc: 'One intelligent command workspace that routes every request to the right studio with transparent execution traces.',
     icon: Sparkles,
     accent: 'border-indigo-400/35 bg-indigo-500/10 text-indigo-300',
     linkText: 'text-indigo-300',
@@ -25,7 +25,7 @@ const TOOLS = [
     name: 'Live AI Website Preview',
     status: 'Live',
     href: '/demo-preview',
-    desc: 'Generate a responsive single-page HTML5 website concept with logo upload, Fetch Info, Copy Mode, and HTML export.',
+    desc: 'Generate a responsive single-page HTML5 website concept with logo upload, brand reference import, and code export.',
     icon: Globe,
     accent: 'border-cyan-400/35 bg-cyan-500/10 text-cyan-300',
     linkText: 'text-cyan-300',
@@ -34,7 +34,7 @@ const TOOLS = [
     name: 'Technical SEO & Brand Snapshot',
     status: 'Ready',
     href: '/tools/seo-snapshot',
-    desc: 'Instant 0-token technical SEO audit on any URL plus an optional consented AI Brand Mention Snapshot across free models.',
+    desc: 'Run an instant technical SEO audit on any URL and check how leading AI assistants mention your brand.',
     icon: Gauge,
     accent: 'border-blue-400/35 bg-blue-500/10 text-blue-300',
     linkText: 'text-blue-300',
@@ -43,16 +43,16 @@ const TOOLS = [
     name: 'Private Invoice & Spend Auditor',
     status: 'Ready',
     href: '/tools/invoice-auditor',
-    desc: '100% client-side CSV audit for duplicate charges, price spikes, and recurring spend — zero financial rows leave your device.',
+    desc: 'Audit expense CSVs right in your browser for duplicate charges, price spikes, and recurring spend — data never leaves your device.',
     icon: Target,
     accent: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300',
     linkText: 'text-emerald-300',
   },
   {
-    name: 'AI Document Studio',
+    name: 'Astras Document Studio',
     status: 'Ready',
     href: '/tools/doc-studio',
-    desc: 'Parse CSV/Markdown locally (0 tokens) or opt-in extract small images/text into PDF, Excel, Word, PowerPoint, and CSV.',
+    desc: 'Transform notes, CSV files, or images into clean, watermark-free PDF, Excel, Word, PowerPoint, and Markdown files.',
     icon: FileText,
     accent: 'border-pink-400/35 bg-pink-500/10 text-pink-300',
     linkText: 'text-pink-300',
@@ -61,7 +61,7 @@ const TOOLS = [
     name: 'Claim Evidence Kit',
     status: 'Ready',
     href: '/tools/claim-evidence',
-    desc: 'Extract verbatim checkable quotes, framing signals, and verification search links locally — zero fake truth verdicts.',
+    desc: 'Isolate verbatim checkable statements, framing signals, and direct verification links from articles or transcripts.',
     icon: Palette,
     accent: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
     linkText: 'text-amber-300',
@@ -98,8 +98,8 @@ export default function ToolsPage() {
             AI &amp; ML tools built for <span className="aurora-text">real business growth</span>
           </h1>
           <p className="text-base text-[#94A3B8] leading-relaxed">
-            Sign in free to access live generators, save your outputs, and unlock new AI/ML tools as
-            they launch.
+            Sign in to access live AI workspaces, save your outputs, and explore new capabilities
+            as they launch.
           </p>
         </div>
 
@@ -153,7 +153,7 @@ export default function ToolsPage() {
                   <span
                     className={`inline-flex items-center gap-1.5 text-xs font-semibold ${tool.linkText}`}
                   >
-                    {isLive ? 'Open Tool' : 'Learn More'}
+                    {isLive ? 'Open Workspace' : tool.status === 'Ready' ? 'Open Studio' : 'Learn More'}
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </span>
                 </div>

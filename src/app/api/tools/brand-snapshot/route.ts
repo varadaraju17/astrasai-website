@@ -129,8 +129,8 @@ async function queryOpenRouterSample(
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
-      provider: 'OpenRouter Free',
-      modelNote: `${data?.model || 'openrouter/free'} (router varies underlying model)`,
+      provider: 'OpenRouter',
+      modelNote: `${data?.model || 'openrouter/free'} (auto-routed model)`,
       prompt,
       mentioned: false,
       sentiment: 'absent',
@@ -170,7 +170,7 @@ export async function POST(req: Request) {
   const parsed = brandSnapshotSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Brand name, industry, and explicit free-tier AI consent are required.' },
+      { error: 'Brand name, category, and AI processing consent are required.' },
       { status: 400 }
     );
   }
@@ -228,7 +228,7 @@ export async function POST(req: Request) {
 
   if (samples.length === 0) {
     return NextResponse.json(
-      { error: 'Free-tier AI providers are currently busy or at daily capacity.' },
+      { error: 'AI assistants are temporarily busy. Please try again shortly.' },
       { status: 503 }
     );
   }
@@ -240,7 +240,7 @@ export async function POST(req: Request) {
       sampleCount: samples.length,
       samples,
       disclaimer:
-        'Snapshot of single sampled AI replies only — answers vary across runs and OpenRouter free routing changes underlying models automatically.',
+        'Single-run sampled responses — AI outputs vary over time and OpenRouter dynamically selects models.',
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );

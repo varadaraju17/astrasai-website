@@ -6,7 +6,7 @@ import { generatePageMetadata } from '@/lib/seo/pageSeo';
 export const metadata: Metadata = generatePageMetadata({
   title: 'Claim Evidence Kit — Exact Quotes & Verification Links',
   description:
-    'Extract exact quoted claims, framing signals, and clickable primary-source verification links from pasted text or transcripts locally with zero AI tokens.',
+    'Extract exact quoted claims, framing signals, and clickable primary-source verification links from pasted text or transcripts right in your browser.',
   pathname: '/tools/claim-evidence',
 });
 

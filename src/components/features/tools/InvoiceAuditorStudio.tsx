@@ -92,16 +92,17 @@ export default function InvoiceAuditorStudio() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5">
+      <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300 mb-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />100% Local Browser Processing · 0 AI Tokens
+              <ShieldCheck className="w-3.5 h-3.5" />
+              On-Device Privacy
             </span>
             <h2 className="text-2xl font-bold text-[#F5F7FB]">Invoice &amp; Spend Auditor</h2>
             <p className="text-sm text-[#94A3B8] mt-1">
-              Runs entirely inside your browser. Zero invoice rows or financial data are ever sent
-              to our servers, cached, or logged.
+              Runs entirely inside your browser. Financial rows and invoices never leave your
+              device and are never stored on our servers.
             </p>
           </div>
           <button
@@ -110,15 +111,15 @@ export default function InvoiceAuditorStudio() {
               setCsvText(SAMPLE_CSV);
               runAudit(SAMPLE_CSV);
             }}
-            className="text-xs font-medium px-3 py-1.5 rounded-lg border border-white/[0.12] bg-[#05070E] text-[#93C5FD] hover:text-white transition-colors"
+            className="text-xs font-medium px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#05070E] text-[#93C5FD] hover:text-white hover:border-cyan-400/40 transition-colors"
           >
-            Load Sample CSV
+            Load Sample Data
           </button>
         </div>
 
-        <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-white/[0.15] bg-[#05070E] text-xs text-[#CBD5E1] hover:border-cyan-400/50 cursor-pointer transition-colors">
+        <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-2xl border border-dashed border-white/[0.16] bg-[#05070E] text-xs text-[#CBD5E1] hover:border-cyan-400/50 cursor-pointer transition-colors">
           <Upload className="w-4 h-4 text-cyan-300" />
-          <span>Upload Expense CSV (max 2 MB, stays on your device)</span>
+          <span>Upload Expense CSV (up to 2 MB · processed locally)</span>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -129,10 +130,10 @@ export default function InvoiceAuditorStudio() {
 
         <textarea
           rows={6}
-          placeholder="Or paste CSV rows here (with headers like Date, Vendor, InvoiceNo, Amount)..."
+          placeholder="Or paste CSV rows here (headers such as Date, Vendor, InvoiceNo, Amount)..."
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
-          className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-xs font-mono text-[#F5F7FB] placeholder-[#94A3B8]/60"
+          className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-xs font-mono text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
         />
 
         {error && (
@@ -145,9 +146,9 @@ export default function InvoiceAuditorStudio() {
           type="button"
           onClick={() => runAudit(csvText)}
           disabled={!csvText.trim()}
-          className="aurora-btn px-6 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-45"
+          className="aurora-btn px-6 py-3 rounded-xl text-sm font-semibold disabled:opacity-45"
         >
-          Audit Locally (0 Tokens)
+          Run Audit
         </button>
       </div>
 

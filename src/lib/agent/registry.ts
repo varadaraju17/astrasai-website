@@ -20,7 +20,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'fetch_url',
     name: 'URL Info Fetch',
-    shortDesc: 'Zero-token extraction of public title, headings, nav & brand colors.',
+    shortDesc: 'Extract titles, headings, navigation & brand colors from any public page.',
     slashCommand: '/fetch',
     studioHref: '/demo-preview',
     modelFreeMode: true,
@@ -35,7 +35,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'website_builder',
     name: 'AI Website Builder',
-    shortDesc: 'Generate responsive HTML5 landing pages with logo upload & export.',
+    shortDesc: 'Generate responsive landing pages with custom branding, logo upload & export.',
     slashCommand: '/build',
     studioHref: '/demo-preview',
     modelFreeMode: false,
@@ -50,7 +50,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'seo_snapshot',
     name: 'Technical SEO Checker',
-    shortDesc: 'Instant 0-token technical audit of any public webpage URL.',
+    shortDesc: 'Instant audit of meta tags, headings, structured data & content depth.',
     slashCommand: '/seo',
     studioHref: '/tools/seo-snapshot',
     modelFreeMode: true,
@@ -65,7 +65,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'invoice_auditor',
     name: 'Invoice & Spend Auditor',
-    shortDesc: '100% client-side CSV duplicate, spike & recurring spend audit.',
+    shortDesc: 'Detect duplicate charges, price spikes & recurring spend right in your browser.',
     slashCommand: '/audit',
     studioHref: '/tools/invoice-auditor',
     modelFreeMode: true,
@@ -80,7 +80,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'doc_studio',
     name: 'Document Studio',
-    shortDesc: 'Convert CSV/text or small consented images into PDF, Excel, Word & MD.',
+    shortDesc: 'Turn notes, CSV files & images into PDF, Excel, Word & PowerPoint.',
     slashCommand: '/doc',
     studioHref: '/tools/doc-studio',
     modelFreeMode: true,
@@ -95,7 +95,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'brand_snapshot',
     name: 'AI Brand Mention Snapshot',
-    shortDesc: 'Sampled brand mention check across free AI models (opt-in).',
+    shortDesc: 'See how leading AI assistants mention your brand across buyer prompts.',
     slashCommand: '/brand',
     studioHref: '/tools/seo-snapshot',
     modelFreeMode: false,
@@ -110,7 +110,7 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
   {
     id: 'claim_evidence',
     name: 'Claim Evidence Kit',
-    shortDesc: 'Extract exact quotes & verification links from pasted text or transcripts.',
+    shortDesc: 'Pull verbatim quotes & verification links from articles or transcripts.',
     slashCommand: '/verify',
     studioHref: '/tools/claim-evidence',
     modelFreeMode: true,

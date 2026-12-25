@@ -4,9 +4,9 @@ import AgentWorkspace from '@/components/features/agent/AgentWorkspace';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata: Metadata = generatePageMetadata({
-  title: 'Astras AI Agent Hub — One-Stop Command Workspace',
+  title: 'Astras AI Agent Hub — Unified AI Workspace',
   description:
-    'Run deterministic SEO audits, URL extraction, local invoice checks, document structuring, and claim evidence tools from one unified Astras AI workspace.',
+    'Run technical SEO audits, webpage snapshots, private invoice reviews, document structuring, and claim verification from one Astras AI workspace.',
   pathname: '/agent',
 });
 
@@ -25,8 +25,8 @@ export default function AgentPage() {
             One Agent. <span className="aurora-text">Every Astras Tool.</span>
           </h1>
           <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
-            Deterministic zero-token routing connects your request directly to validated Astras AI
-            skills and dedicated Studios.
+            One intelligent command hub that routes every request to the right Astras AI studio
+            and returns structured, actionable results.
           </p>
         </div>
         <AgentWorkspace />

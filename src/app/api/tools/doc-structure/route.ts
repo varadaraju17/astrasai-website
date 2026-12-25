@@ -51,14 +51,14 @@ export async function POST(req: Request) {
   const bodyResult = await readJsonWithLimit(req, MAX_BODY_BYTES);
   if (!bodyResult.ok) {
     return bodyResult.reason === 'too_large'
-      ? payloadTooLargeResponse('Request exceeds the 3.5 MB Vercel-safe upload limit.')
+      ? payloadTooLargeResponse('Request exceeds the 3.5 MB upload limit.')
       : NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
   }
 
   const parsed = docStructureSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Provide text or a PNG/JPG/WebP image and accept free-tier AI consent.' },
+      { error: 'Provide text or a PNG/JPG/WebP image and accept AI processing consent.' },
       { status: 400 }
     );
   }
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
 
   const budget = await reserveProviderCall('gemini');
   if (!budget.ok) {
-    return rateLimitedResponse('Shared Gemini free-tier daily budget reached. Use local CSV/MD mode.', budget.retryAfter);
+    return rateLimitedResponse('AI extraction is temporarily at capacity. Please use Quick Format or try again later.', budget.retryAfter);
   }
 
   const parts: Array<Record<string, unknown>> = [

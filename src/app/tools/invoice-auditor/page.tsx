@@ -4,9 +4,9 @@ import InvoiceAuditorStudio from '@/components/features/tools/InvoiceAuditorStud
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata: Metadata = generatePageMetadata({
-  title: 'Free Local Invoice & Spend Auditor — Zero Uploads',
+  title: 'Private Invoice & Spend Auditor — Browser-Only Analysis',
   description:
-    'Audit expense CSVs 100% locally inside your browser for duplicate charges, price spikes, and recurring spend — zero bytes leave your device.',
+    'Audit expense CSVs privately inside your browser for duplicate charges, price spikes, and recurring spend — zero files leave your device.',
   pathname: '/tools/invoice-auditor',
 });
 
