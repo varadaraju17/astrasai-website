@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_allowed_origins, get_env
-from app.routers import demo, doc_studio, health
+from app.routers import demo, doc_studio, health, voice
 
 _REQUEST_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{8,64}$")
 
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
     application.include_router(demo.router)
     application.include_router(doc_studio.router)
+    application.include_router(voice.router)
     return application
 
 

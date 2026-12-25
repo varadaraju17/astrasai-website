@@ -122,6 +122,21 @@ export const AGENT_SKILLS: AgentSkillMeta[] = [
     proDailyLimit: 100,
     phase: 'release-2',
   },
+  {
+    id: 'voice_studio',
+    name: 'Voice Studio',
+    shortDesc: 'Transcribe audio recordings with summaries and turn scripts into natural speech.',
+    slashCommand: '/voice',
+    studioHref: '/tools/voice-studio',
+    modelFreeMode: true,
+    usesModel: true,
+    requiresAuth: true,
+    requiresConsent: true,
+    defaultEnabled: false,
+    freeDailyLimit: 5,
+    proDailyLimit: 25,
+    phase: 'release-3',
+  },
 ];
 
 export function getSkillMeta(id: AgentSkillId): AgentSkillMeta {

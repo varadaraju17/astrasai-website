@@ -9,6 +9,7 @@ import {
   logAiTelemetry,
   readProviderUsage,
 } from '@/lib/ai/telemetry';
+import { reserveProviderCall } from '@/lib/security/providerBudget';
 
 export { trimHistory } from '@/lib/ai/chatHistory';
 
@@ -155,6 +156,11 @@ export async function astrasResponder(
     if (deadline.aborted) break;
     await beforeAttempt?.();
     const started = Date.now();
+    const budget = await reserveProviderCall(attempt.provider, deadline);
+    if (!budget.ok) {
+      reportAttempt(attempt, requestId, started, 'provider_budget_exhausted');
+      continue;
+    }
     try {
       const response = await fetchCompletion(trimmed, attempt, mode, false, deadline);
       if (!response.ok) {
@@ -203,6 +209,11 @@ async function* streamReplies(
     if (deadline.aborted) break;
     await beforeAttempt?.();
     const started = Date.now();
+    const budget = await reserveProviderCall(attempt.provider, deadline);
+    if (!budget.ok) {
+      reportAttempt(attempt, requestId, started, 'provider_budget_exhausted');
+      continue;
+    }
     let text = '';
     let confirmed = false;
     let unknown = false;

@@ -31,6 +31,7 @@ describe('default-OFF kill switches', () => {
     expect(DEFAULT_ENABLED_SKILLS.doc_studio).toBe(false);
     expect(DEFAULT_ENABLED_SKILLS.brand_snapshot).toBe(false);
     expect(DEFAULT_ENABLED_SKILLS.claim_evidence).toBe(false);
+    expect(DEFAULT_ENABLED_SKILLS.voice_studio).toBe(false);
 
     const defaults = getDefaultSystemSettings();
     expect(isSkillEnabled(defaults, 'seo_snapshot')).toBe(false);
@@ -53,6 +54,8 @@ describe('policyGuard & deterministic router', () => {
     expect(missing.skillId).toBe('seo_snapshot');
     expect(missing.missingFields?.length).toBeGreaterThan(0);
     expect(routeDeterministically('/verify Exports grew 12% in 2026.').skillId).toBe('claim_evidence');
+    expect(routeDeterministically('/voice').skillId).toBe('voice_studio');
+    expect(routeDeterministically('please transcribe my meeting audio').skillId).toBe('voice_studio');
   });
 
   it('validates typed output card payloads at runtime', () => {

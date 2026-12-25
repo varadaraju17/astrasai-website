@@ -30,7 +30,7 @@ export interface AgentSkillMeta {
   defaultEnabled: boolean;
   freeDailyLimit: number;
   proDailyLimit: number;
-  phase: 'live' | 'release-1' | 'release-2';
+  phase: 'live' | 'release-1' | 'release-2' | 'release-3';
 }
 
 export interface AgentRunMeta {

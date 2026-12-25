@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import type { AgentRunResponse, AgentTraceStep } from '@/lib/agent/types';
 import { runPolicyGuard } from '@/lib/agent/policyGuard';
 import { getSkillMeta } from '@/lib/agent/registry';
+import { classifyIntentWithLlm } from '@/lib/agent/llmRouter';
 import { routeDeterministically } from '@/lib/agent/router';
 import { agentRunRequestSchema, validateCardPayload } from '@/lib/agent/schemas';
 import { buildClaimEvidenceKit } from '@/lib/agent/skills/claimEvidence';
@@ -64,17 +65,20 @@ export async function POST(req: Request) {
   });
 
   // Deterministic 0-token router BEFORE any auth/model calls
-  const decision = routeDeterministically(policy.sanitizedText, parsed.data.skillId);
-  const skillMeta = getSkillMeta(decision.skillId);
+  let decision = routeDeterministically(policy.sanitizedText, parsed.data.skillId);
+  let skillMeta = getSkillMeta(decision.skillId);
+  let routingTokens = { prompt: 0, completion: 0, total: 0 };
+  let routingProvider = 'deterministic-router';
   trace.push({
     step: `Routed to ${skillMeta.name}`,
     status: 'ok',
-    detail: `${decision.reason} (0 routing tokens)`,
+    detail: decision.reason,
   });
 
   // Enforce global kill switch & per-skill default-OFF gate BEFORE any model call
+  let settings: Awaited<ReturnType<typeof getSystemSettings>>;
   try {
-    const settings = await getSystemSettings();
+    settings = await getSystemSettings();
     if (!isSkillEnabled(settings, decision.skillId) && user?.role !== 'admin') {
       return NextResponse.json(
         {
@@ -93,7 +97,7 @@ export async function POST(req: Request) {
   if (skillMeta.requiresAuth && !user) {
     return NextResponse.json(
       {
-        error: `Please sign in free to use ${skillMeta.name}.`,
+        error: `Please sign in to use ${skillMeta.name}.`,
         requiresAuth: true,
         skillId: decision.skillId,
       },
@@ -101,7 +105,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Rate limit per actor (0-token routing stays cheap)
+  // Rate limit per actor BEFORE any LLM routing or execution
   const actorKey = user?.uid ?? getClientIp(req);
   const day = getUtcDayBucket();
   const limitVal =
@@ -115,11 +119,51 @@ export async function POST(req: Request) {
     return rateLimitedResponse(`Daily limit reached for ${skillMeta.name}.`, rl.retryAfter);
   }
 
+  // Smart LLM intent fallback (ONLY for signed-in users when deterministic match defaulted to chat)
+  if (
+    decision.reason === 'default:chat' &&
+    !parsed.data.skillId &&
+    user &&
+    policy.sanitizedText.length >= 12
+  ) {
+    const smart = await classifyIntentWithLlm(policy.sanitizedText);
+    if (smart && smart.skillId !== 'chat' && smart.confidence >= 0.65) {
+      const targetMeta = getSkillMeta(smart.skillId);
+      const targetAllowed = isSkillEnabled(settings, smart.skillId) || user.role === 'admin';
+      routingTokens = {
+        prompt: smart.promptTokens,
+        completion: smart.completionTokens,
+        total: smart.totalTokens,
+      };
+      routingProvider = smart.provider;
+      if (targetAllowed) {
+        decision = {
+          skillId: smart.skillId,
+          reason: `smart_intent:${smart.reason}`,
+          extractedUrl: decision.extractedUrl,
+          extractedText: decision.extractedText,
+        };
+        skillMeta = targetMeta;
+        trace.push({
+          step: `Smart intent routed to ${targetMeta.name}`,
+          status: 'ok',
+          detail: `${Math.round(smart.confidence * 100)}% confidence · ${smart.provider}`,
+        });
+      } else {
+        trace.push({
+          step: `Smart intent matched ${targetMeta.name} (paused)`,
+          status: 'skipped',
+          detail: 'Skill is currently paused',
+        });
+      }
+    }
+  }
+
   const respond = (
     cardType: AgentRunResponse['cardType'],
     rawData: Record<string, unknown>,
     provider: string,
-    tokens = { prompt: 0, completion: 0, total: 0 }
+    tokens = routingTokens
   ) => {
     const checked = validateCardPayload(cardType, rawData);
     if (!checked.ok) {
@@ -239,6 +283,20 @@ export async function POST(req: Request) {
     );
   }
 
+  if (decision.skillId === 'voice_studio') {
+    return respond(
+      'missing_fields',
+      {
+        targetSkill: 'voice_studio',
+        message:
+          'Open Voice Studio to upload or record audio for transcription & summary, or convert scripts into natural speech.',
+        fields: [],
+        studioHref: '/tools/voice-studio',
+      },
+      routingProvider
+    );
+  }
+
   if (decision.skillId === 'website_builder') {
     return respond(
       'missing_fields',
@@ -272,8 +330,8 @@ export async function POST(req: Request) {
   return respond(
     'markdown',
     {
-      content: `I routed your request to **Astra AI Assistant**.\n\n- For instant live Q&A, use the **Astra AI Chat bubble** (bottom-right).\n- For structured zero-token work, try slash commands: \`/seo https://example.com\`, \`/fetch https://example.com\`, \`/verify <paste text>\`, \`/doc <CSV or markdown>\`, \`/audit\`, or \`/build\`.`,
+      content: `I routed your request to **Astra AI Assistant**.\n\n- For live Q&A, use the **Astra AI Chat bubble** (bottom-right).\n- For structured workflows, pick a Studio on the left or try \`/seo https://example.com\`, \`/fetch https://example.com\`, \`/verify <text>\`, \`/doc <CSV or notes>\`, \`/audit\`, \`/voice\`, or \`/build\`.`,
     },
-    'thin-agent-guide'
+    routingProvider
   );
 }

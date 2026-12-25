@@ -1,4 +1,4 @@
-import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { checkRateLimit, getRateLimitCount, getUtcDayBucket } from '@/lib/security/rateLimit';
 
 export type AiProviderId = 'gemini' | 'groq' | 'openrouter';
 
@@ -14,6 +14,13 @@ const DEFAULT_PROVIDER_LIMITS: Record<AiProviderId, number> = {
   openrouter: 400,
 };
 
+export interface ProviderBudgetStatus {
+  provider: AiProviderId;
+  used: number;
+  limit: number;
+  pct: number;
+}
+
 export function getProviderDailyLimit(provider: AiProviderId): number {
   const raw = process.env[PROVIDER_ENV_KEYS[provider]]?.trim();
   const parsed = raw ? Number(raw) : NaN;
@@ -23,7 +30,7 @@ export function getProviderDailyLimit(provider: AiProviderId): number {
 
 /**
  * Reserves one slot against the provider-wide UTC daily budget (including retries,
- * fallbacks, and routing calls) so shared free-tier keys cannot be exhausted silently.
+ * fallbacks, and routing calls) so shared keys cannot be exhausted silently.
  */
 export async function reserveProviderCall(
   provider: AiProviderId,
@@ -32,4 +39,25 @@ export async function reserveProviderCall(
   const day = getUtcDayBucket();
   const limit = getProviderDailyLimit(provider);
   return checkRateLimit(`provider:${provider}:${day}`, 'global', limit, 86_400, signal);
+}
+
+/**
+ * Returns live UTC-day utilization snapshots for the admin governance panel.
+ */
+export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[]> {
+  const day = getUtcDayBucket();
+  const providers: AiProviderId[] = ['gemini', 'groq', 'openrouter'];
+  const counts = await Promise.all(
+    providers.map((provider) => getRateLimitCount(`provider:${provider}:${day}`, 'global'))
+  );
+  return providers.map((provider, idx) => {
+    const limit = getProviderDailyLimit(provider);
+    const used = counts[idx] ?? 0;
+    return {
+      provider,
+      used,
+      limit,
+      pct: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
+    };
+  });
 }

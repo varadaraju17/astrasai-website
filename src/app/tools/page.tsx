@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Bot, FileText, Gauge, Globe, Palette, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, Bot, FileText, Gauge, Globe, Mic, Palette, Sparkles, Target } from 'lucide-react';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
@@ -65,6 +65,15 @@ const TOOLS = [
     icon: Palette,
     accent: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
     linkText: 'text-amber-300',
+  },
+  {
+    name: 'Astras Voice Studio',
+    status: 'Ready',
+    href: '/tools/voice-studio',
+    desc: 'Record or upload audio for clean transcripts and action items, or turn scripts into natural speech and downloadable MP3s.',
+    icon: Mic,
+    accent: 'border-violet-400/35 bg-violet-500/10 text-violet-300',
+    linkText: 'text-violet-300',
   },
   {
     name: 'Custom RAG Chatbot Sandbox',

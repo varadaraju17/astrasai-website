@@ -133,6 +133,7 @@ export const agentRunRequestSchema = z.object({
       'doc_studio',
       'brand_snapshot',
       'claim_evidence',
+      'voice_studio',
     ])
     .optional(),
   params: z.record(z.string(), z.string().max(2000)).optional(),

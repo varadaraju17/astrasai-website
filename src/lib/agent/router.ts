@@ -22,6 +22,7 @@ const SLASH_MAP: Array<[string, AgentSkillId]> = [
   ['/audit', 'invoice_auditor'],
   ['/doc', 'doc_studio'],
   ['/verify', 'claim_evidence'],
+  ['/voice', 'voice_studio'],
   ['/ask', 'chat'],
 ];
 
@@ -115,6 +116,10 @@ export function routeDeterministically(
 
   if (/\b(pdf|excel|xlsx|word\s+doc|docx|pptx|powerpoint|convert\s+to\s+csv)\b/i.test(lower)) {
     return { skillId: 'doc_studio', reason: 'keyword:doc', extractedText: message };
+  }
+
+  if (/\b(transcribe|voice\s+to\s+text|speech\s+to\s+text|text\s+to\s+speech|tts|audio\s+summary|mp3\s+voice)\b/i.test(lower)) {
+    return { skillId: 'voice_studio', reason: 'keyword:voice', extractedText: message };
   }
 
   if (/\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:website|landing\s+page|homepage)\b/i.test(lower)) {

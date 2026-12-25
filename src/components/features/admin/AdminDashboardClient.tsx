@@ -23,6 +23,10 @@ import type {
 import { useAuth } from '@/components/features/auth/AuthContext';
 import AdminUsersTab from '@/components/features/admin/AdminUsersTab';
 import AdminControlsTab from '@/components/features/admin/AdminControlsTab';
+import AdminGovernancePanel, {
+  type ProviderBudgetItem,
+  type SkillStatItem,
+} from '@/components/features/admin/AdminGovernancePanel';
 import WorkspaceError from '@/components/ui/WorkspaceError';
 import { navigateWithDocumentPolicy } from '@/components/layout/DocumentPolicyBoundary';
 import AdminLogsTab from '@/components/features/admin/AdminLogsTab';
@@ -37,6 +41,8 @@ interface OverviewPayload {
     totalUsageEvents: number;
     errorEvents: number;
   };
+  providerBudgets?: ProviderBudgetItem[];
+  skillStats?: SkillStatItem[];
   settings: SystemSettings;
   health: {
     firebase: boolean;
@@ -311,11 +317,17 @@ export default function AdminDashboardClient() {
             />
           )}
           {tab === 'controls' && overview && (
-            <AdminControlsTab
-              settings={overview.settings}
-              health={overview.health}
-              onSaveSettings={handleSaveSettings}
-            />
+            <>
+              <AdminControlsTab
+                settings={overview.settings}
+                health={overview.health}
+                onSaveSettings={handleSaveSettings}
+              />
+              <AdminGovernancePanel
+                providerBudgets={overview.providerBudgets ?? []}
+                skillStats={overview.skillStats ?? []}
+              />
+            </>
           )}
           {tab === 'logs' && <AdminLogsTab usageLogs={usageLogs} adminLogs={adminLogs} />}
         </fieldset>

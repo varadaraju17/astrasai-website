@@ -11,6 +11,7 @@ import {
   Gauge,
   Globe,
   Loader2,
+  Mic,
   Receipt,
   Send,
   ShieldCheck,
@@ -25,6 +26,7 @@ const QUICK_ACTIONS = [
   { label: 'Claim Evidence', command: '/verify India exports grew 12% in 2026 according to a report.', icon: FileSearch },
   { label: 'Format CSV', command: '/doc Name,Role\nAsha,Founder', icon: FileText },
   { label: 'Invoice Audit', command: '/audit', icon: Receipt },
+  { label: 'Voice Studio', command: '/voice', icon: Mic },
   { label: 'Website Builder', command: '/build', icon: Sparkles },
 ];
 

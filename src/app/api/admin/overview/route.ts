@@ -3,11 +3,19 @@ import { requireActiveUser } from '@/lib/auth/authorize';
 import { buildCacheKey, cacheGet, cacheSet } from '@/lib/cache/redisCache';
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { getSystemSettings } from '@/lib/system/settings';
+import { getProviderBudgetSnapshot, type ProviderBudgetStatus } from '@/lib/security/providerBudget';
 import { isConfiguredValue } from '@/lib/env';
 
 export const runtime = 'nodejs';
 const OVERVIEW_CACHE_KEY = buildCacheKey('admin', 'overview');
 const OVERVIEW_CACHE_TTL_SECONDS = 30;
+
+interface SkillStat {
+  tool: string;
+  runs: number;
+  errors: number;
+  tokens: number;
+}
 
 interface OverviewPayload {
   kpis: {
@@ -17,6 +25,8 @@ interface OverviewPayload {
     totalUsageEvents: number;
     errorEvents: number;
   };
+  providerBudgets: ProviderBudgetStatus[];
+  skillStats: SkillStat[];
   health: {
     firebase: boolean;
     upstash: boolean;
@@ -56,6 +66,7 @@ export async function GET(req: Request) {
   let totalPreviews = 0;
   let totalUsageEvents = 0;
   let errorEvents = 0;
+  let skillStats: SkillStat[] = [];
 
   const todayStart = new Date();
   todayStart.setUTCHours(0, 0, 0, 0);
@@ -64,22 +75,42 @@ export async function GET(req: Request) {
     try {
       const users = db.collection('users');
       const events = db.collection('usage_events');
-      const [usersCount, activeCount, previewsCount, eventsCount, errorsCount] = await Promise.all([
-        users.count().get(),
-        users.where('lastSeenAt', '>=', todayStart).count().get(),
-        db.collection('saved_previews').count().get(),
-        events.count().get(),
-        events.where('ok', '==', false).count().get(),
-      ]);
+      const [usersCount, activeCount, previewsCount, eventsCount, errorsCount, recentEventsSnap] =
+        await Promise.all([
+          users.count().get(),
+          users.where('lastSeenAt', '>=', todayStart).count().get(),
+          db.collection('saved_previews').count().get(),
+          events.count().get(),
+          events.where('ok', '==', false).count().get(),
+          events.limit(500).get(),
+        ]);
       totalUsers = usersCount.data().count;
       activeToday = activeCount.data().count;
       totalPreviews = previewsCount.data().count;
       totalUsageEvents = eventsCount.data().count;
       errorEvents = errorsCount.data().count;
+
+      const agg = new Map<string, SkillStat>();
+      for (const doc of recentEventsSnap.docs) {
+        const d = doc.data() as { tool?: unknown; ok?: unknown; totalTokens?: unknown };
+        const tool = typeof d.tool === 'string' && d.tool.trim() ? d.tool.trim() : 'unknown';
+        const cur = agg.get(tool) ?? { tool, runs: 0, errors: 0, tokens: 0 };
+        cur.runs += 1;
+        if (d.ok === false) cur.errors += 1;
+        if (typeof d.totalTokens === 'number' && Number.isFinite(d.totalTokens)) {
+          cur.tokens += Math.max(0, Math.round(d.totalTokens));
+        }
+        agg.set(tool, cur);
+      }
+      skillStats = Array.from(agg.values())
+        .sort((a, b) => b.runs - a.runs)
+        .slice(0, 12);
     } catch {
       return NextResponse.json({ error: 'Could not load admin overview.' }, { status: 503 });
     }
   }
+
+  const providerBudgets = await getProviderBudgetSnapshot();
 
   let fastApiHealthy = false;
   const fastApiUrl = (process.env.FASTAPI_URL || '').trim().replace(/\/+$/, '');
@@ -94,6 +125,8 @@ export async function GET(req: Request) {
 
   const payload: OverviewPayload = {
     kpis: { totalUsers, activeToday, totalPreviews, totalUsageEvents, errorEvents },
+    providerBudgets,
+    skillStats,
     health: {
       firebase: isFirebaseAdminConfigured(),
       upstash:

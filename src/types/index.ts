@@ -69,7 +69,8 @@ export type AgentSkillId =
   | 'invoice_auditor'
   | 'doc_studio'
   | 'brand_snapshot'
-  | 'claim_evidence';
+  | 'claim_evidence'
+  | 'voice_studio';
 
 export interface SystemSettings {
   demoEnabled: boolean;

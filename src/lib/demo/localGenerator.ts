@@ -3,6 +3,7 @@ import { logAiTelemetry } from '@/lib/ai/telemetry';
 import { buildUserPrompt } from '@/lib/demo/prompt';
 import { GEMINI_FREE_MODELS, callGemini, callOpenRouter } from '@/lib/demo/providers';
 import { fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
+import { reserveProviderCall } from '@/lib/security/providerBudget';
 
 export interface LocalGenerationResult {
   html: string | null;
@@ -58,6 +59,19 @@ export async function generateDemoLocally(params: {
       await params.beforeAttempt();
       params.signal.throwIfAborted();
       const start = Date.now();
+      const geminiBudget = await reserveProviderCall('gemini', params.signal);
+      if (!geminiBudget.ok) {
+        logAiTelemetry({
+          requestId: params.requestId,
+          route: '/api/generate-demo',
+          provider: 'gemini',
+          model,
+          latencyMs: Date.now() - start,
+          ok: false,
+          fallbackReason: 'provider_budget_exhausted',
+        });
+        break;
+      }
       const result = await callGemini(params.geminiKey, model, userPrompt, params.signal, budget());
       logAiTelemetry({
         requestId: params.requestId,
@@ -85,6 +99,19 @@ export async function generateDemoLocally(params: {
   if (params.hasOpenRouter) {
     await params.beforeAttempt();
     const start = Date.now();
+    const openRouterBudget = await reserveProviderCall('openrouter', params.signal);
+    if (!openRouterBudget.ok) {
+      logAiTelemetry({
+        requestId: params.requestId,
+        route: '/api/generate-demo',
+        provider: 'openrouter',
+        model: 'openrouter/free',
+        latencyMs: Date.now() - start,
+        ok: false,
+        fallbackReason: 'provider_budget_exhausted',
+      });
+      return { html: null, provider: 'none', referenceStatus, referenceNote };
+    }
     const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal, budget());
     logAiTelemetry({
       requestId: params.requestId,
