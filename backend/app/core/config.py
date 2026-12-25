@@ -32,3 +32,10 @@ def get_env(name: str) -> str:
 def has_real_key(env_name: str, placeholder: str) -> bool:
     val = get_env(env_name)
     return bool(val and val != placeholder)
+
+
+def get_redis_key_prefix() -> str:
+    custom = get_env("REDIS_KEY_PREFIX")
+    if custom:
+        return custom if custom.endswith(":") else f"{custom}:"
+    return "staging:" if get_env("VERCEL_ENV") == "preview" else ""

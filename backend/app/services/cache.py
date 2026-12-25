@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import httpx
 
-from app.core.config import get_env
+from app.core.config import get_env, get_redis_key_prefix
 
 CACHE_PREFIX = "astras:cache:v1:"
 MAX_MEMORY_ENTRIES = 200
@@ -49,15 +49,8 @@ def hash_cache_key(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
-def _get_env_prefix() -> str:
-    custom = get_env("REDIS_KEY_PREFIX")
-    if custom:
-        return custom if custom.endswith(":") else f"{custom}:"
-    return "staging:" if get_env("VERCEL_ENV") == "preview" else ""
-
-
 def build_cache_key(namespace: str, identifier: str) -> str:
-    return f"{_get_env_prefix()}{CACHE_PREFIX}{namespace}:{identifier}"
+    return f"{get_redis_key_prefix()}{CACHE_PREFIX}{namespace}:{identifier}"
 
 
 async def cache_get_json(key: str) -> Optional[Any]:

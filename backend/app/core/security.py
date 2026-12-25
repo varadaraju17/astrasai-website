@@ -9,7 +9,7 @@ from typing import Dict, Optional
 import httpx
 from fastapi import Header, HTTPException
 
-from app.core.config import get_env
+from app.core.config import get_env, get_redis_key_prefix
 
 _cooldowns: Dict[str, float] = {}
 _logger = logging.getLogger(__name__)
@@ -76,7 +76,7 @@ async def acquire_demo_cooldown(client_ip: str, seconds: float) -> Optional[int]
     window = max(1, int(math.ceil(seconds)))
 
     if redis_url and redis_token and "your_" not in redis_url:
-        redis_key = f"rl:fastapi-demo:{client_ip}"
+        redis_key = f"{get_redis_key_prefix()}rl:fastapi-demo:{client_ip}"
         try:
             async with httpx.AsyncClient(timeout=2.5) as client:
                 res = await client.post(

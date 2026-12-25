@@ -34,8 +34,8 @@ const defaultCsp = [
   "form-action 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
-  "worker-src blob:",
-  "child-src blob:",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
 ].join('; ');
 
 // Route-scoped CSP for /demo-preview so the sandboxed srcDoc iframe can load Tailwind CDN & Google Fonts
@@ -51,8 +51,8 @@ const demoPreviewCsp = [
   "form-action 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
-  "worker-src blob:",
-  "child-src blob:",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
 ].join('; ');
 
 const nextConfig = {
