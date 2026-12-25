@@ -20,7 +20,7 @@ export default function HomePillarsSection() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
         <div className="max-w-2xl">
           <p className="text-xs font-mono uppercase tracking-[0.2em] aurora-text-cool mb-3 w-fit">
-            01 · Who We Are
+            Who we are
           </p>
           <h2 className="font-bold text-3xl sm:text-5xl tracking-[-0.035em] text-[#0F172A] leading-[1.08]">
             Architects of the <span className="aurora-text">Digital Future</span>

@@ -281,6 +281,80 @@ html:has(dialog:modal) {
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
+
+  /* Signature: the Astras horizon — a lit planet edge the product rises from */
+  .astra-horizon {
+    position: absolute;
+    left: 50%;
+    width: 180%;
+    aspect-ratio: 1 / 1;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow:
+      0 -1px 0 0 rgba(129, 140, 248, 0.9),
+      0 -2px 0 0 rgba(56, 189, 248, 0.6),
+      0 -30px 80px -10px rgba(129, 140, 248, 0.45),
+      0 -60px 160px -20px rgba(244, 114, 182, 0.28),
+      0 -10px 40px 0 rgba(56, 189, 248, 0.35);
+  }
+
+  .astra-horizon::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(
+      from 270deg at 50% 50%,
+      transparent 0deg,
+      #38bdf8 40deg,
+      #818cf8 90deg,
+      #f472b6 140deg,
+      transparent 180deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .marquee-track {
+    animation: marquee 38s linear infinite;
+  }
+
+  .marquee-mask {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  }
+
+  .poster-type {
+    font-size: clamp(2.9rem, 9vw, 8.25rem);
+    line-height: 0.92;
+    letter-spacing: -0.055em;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
 }
 
 /* Animations */
