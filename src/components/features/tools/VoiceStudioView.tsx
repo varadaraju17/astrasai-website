@@ -316,7 +316,7 @@ export default function VoiceStudioView() {
       {tab === 'stt' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Audio Input */}
-          <section className="lg:col-span-5 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+          <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-5">
             <div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300 mb-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -463,7 +463,7 @@ export default function VoiceStudioView() {
           </section>
 
           {/* Right: Transcript & Summary */}
-          <section className="lg:col-span-7 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 space-y-5 min-h-[460px] flex flex-col">
+          <section className="lg:col-span-7 ent-panel rounded-[26px] p-6 sm:p-7 space-y-5 min-h-[460px] flex flex-col">
             {!transcript ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-12 space-y-3">
                 <div className="w-14 h-14 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 flex items-center justify-center">
@@ -530,7 +530,7 @@ export default function VoiceStudioView() {
           </section>
         </div>
       ) : (
-        <section className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)] max-w-4xl">
+        <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-6 max-w-4xl">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-2xl font-bold text-[#F5F7FB]">Natural Text to Speech</h2>

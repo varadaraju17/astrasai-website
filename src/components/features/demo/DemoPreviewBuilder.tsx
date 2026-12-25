@@ -67,7 +67,7 @@ export default function DemoPreviewBuilder() {
   const handleFetchReference = async () => {
     setError('');
     if (!profile) {
-      setError('Please sign in free first to fetch info from a website URL.');
+      setError('Please sign in first to fetch info from a website URL.');
       return;
     }
     const targetUrl = referenceUrl.trim();
@@ -103,7 +103,7 @@ export default function DemoPreviewBuilder() {
       if (data?.url) {
         setReferenceNotice({
           status: 'used',
-          note: `Auto-filled brief from ${data.url} (0 AI tokens used)`,
+          note: `Auto-filled brief from ${data.url}`,
         });
       }
     } catch {
@@ -133,7 +133,7 @@ export default function DemoPreviewBuilder() {
     if (generationInFlight.current) return;
     setError('');
     if (!profile) {
-      setError('Please sign in free first to generate custom AI website previews.');
+      setError('Please sign in first to generate custom AI website previews.');
       return;
     }
     if (!businessName.trim() || !industry.trim()) {
@@ -278,10 +278,11 @@ export default function DemoPreviewBuilder() {
               <Lock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="text-sm font-semibold text-[#F8FAFC]">
-                  Sign in free to generate custom AI website previews
+                  Sign in to generate custom AI website previews
                 </p>
                 <p className="text-xs text-[#CBD5E1]">
-                  Free accounts get 3 previews/day, 3 saved projects, and 30 Astra AI messages/day.
+                  Create an account to generate concepts, save versions, and access all Astras AI
+                  workspaces.
                 </p>
               </div>
             </div>
@@ -291,7 +292,7 @@ export default function DemoPreviewBuilder() {
               }
               className="aurora-btn px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
             >
-              Sign In Free
+              Sign In
             </Link>
           </div>
         </div>

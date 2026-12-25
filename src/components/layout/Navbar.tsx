@@ -10,7 +10,6 @@ import {
   X,
   ChevronDown,
   ArrowUpRight,
-  Sparkles,
   Globe,
   Smartphone,
   Bot,
@@ -22,6 +21,7 @@ import {
 } from 'lucide-react';
 import MobileNavDrawer from '@/components/layout/MobileNavDrawer';
 import NavAuthButton from '@/components/features/auth/NavAuthButton';
+import { IconVessel, StudioMark } from '@/components/ui/EnterpriseUI';
 import { NAV_LINKS, NAV_SERVICES, type NavServiceIconName } from '@/data/navData';
 
 const SERVICE_ICONS: Record<NavServiceIconName, React.ComponentType<{ className?: string }>> = {
@@ -34,6 +34,14 @@ const SERVICE_ICONS: Record<NavServiceIconName, React.ComponentType<{ className?
   search: Search,
   'share-2': Share2,
 };
+
+const PLATFORM_SHORTCUTS = [
+  { name: 'AI Agent Hub', href: '/agent', kind: 'agent' as const },
+  { name: 'Website Builder', href: '/demo-preview', kind: 'builder' as const },
+  { name: 'Document Studio', href: '/tools/doc-studio', kind: 'docs' as const },
+  { name: 'SEO & Brand', href: '/tools/seo-snapshot', kind: 'seo' as const },
+  { name: 'Voice Studio', href: '/tools/voice-studio', kind: 'voice' as const },
+];
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -69,44 +77,51 @@ const Navbar = () => {
 
   return (
     <motion.nav
-      initial={{ y: -24, opacity: 0 }}
+      initial={{ y: -18, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         isScrolled
-          ? 'bg-[#05070E]/95 backdrop-blur-2xl border-b border-white/[0.08] py-3 shadow-[0_12px_40px_rgba(0,0,0,0.65)]'
-          : 'bg-[#05070E]/75 backdrop-blur-xl border-b border-white/[0.05] py-4'
+          ? 'bg-[#04060C]/95 backdrop-blur-2xl border-b border-white/[0.09] py-2.5 shadow-[0_14px_45px_rgba(0,0,0,0.72)]'
+          : 'bg-[#04060C]/65 backdrop-blur-xl border-b border-white/[0.05] py-3.5'
       }`}
     >
-      <div className="container-width flex items-center justify-between">
-        {/* Brand */}
-        <Link href="/" className="group flex items-center gap-2.5 focus:outline-none">
-          <div className="relative w-9 h-9">
-            <Image
-              src="/logo.webp"
-              alt="Astras AI Logo"
-              title="Astras AI Logo"
-              width={36}
-              height={36}
-              priority
-              className="w-full h-full object-contain"
-            />
+      <div className="container-width flex items-center justify-between gap-4">
+        {/* Brand Lockup */}
+        <Link href="/" className="group flex items-center gap-2.5 focus:outline-none shrink-0">
+          <div className="relative w-9 h-9 rounded-xl p-[1px] bg-gradient-to-br from-cyan-400/50 via-indigo-400/35 to-fuchsia-400/40 shadow-[0_0_20px_rgba(99,102,241,0.22)]">
+            <div className="w-full h-full rounded-[11px] bg-[#070B16] flex items-center justify-center p-1">
+              <Image
+                src="/logo.webp"
+                alt="Astras AI Logo"
+                title="Astras AI Logo"
+                width={32}
+                height={32}
+                priority
+                className="w-full h-full object-contain"
+              />
+            </div>
           </div>
-          <span className="font-bold tracking-[0.04em] text-[18px] text-[#F5F7FB]">
-            ASTRAS<span className="aurora-text">AI</span>
-          </span>
+          <div className="flex flex-col leading-none">
+            <span className="font-bold tracking-[0.04em] text-[17px] text-[#F8FAFC]">
+              ASTRAS<span className="aurora-text">AI</span>
+            </span>
+            <span className="text-[9px] font-mono uppercase tracking-[0.22em] text-[#94A3B8] mt-0.5 hidden sm:block">
+              Enterprise Suite
+            </span>
+          </div>
         </Link>
 
-        {/* Desktop Pill Nav */}
-        <div className="hidden md:flex items-center gap-4">
-          <div className="relative flex items-center rounded-full border border-white/[0.09] bg-[#0B101C]/90 p-1 backdrop-blur-md">
+        {/* Desktop Glass Rail */}
+        <div className="hidden md:flex items-center gap-3.5">
+          <div className="relative flex items-center rounded-full border border-white/[0.1] bg-[#090D19]/90 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl">
             <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
               <button
                 type="button"
                 onClick={() => setIsServicesOpen((prev) => !prev)}
-                className={`px-4 py-1.5 text-[13px] font-medium transition-colors flex items-center gap-1 rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-[#60A5FA]/70 ${
+                className={`px-3.5 py-1.5 text-[13px] font-medium transition-all flex items-center gap-1 rounded-full ${
                   isServicesOpen || pathname?.startsWith('/services')
-                    ? 'text-[#F8FAFC] bg-white/[0.1]'
+                    ? 'text-[#F8FAFC] bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                     : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.05]'
                 }`}
                 aria-expanded={isServicesOpen}
@@ -115,7 +130,7 @@ const Navbar = () => {
                 <span>Services</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isServicesOpen ? 'rotate-180 text-[#60A5FA]' : 'text-[#94A3B8]'
+                    isServicesOpen ? 'rotate-180 text-cyan-300' : 'text-[#94A3B8]'
                   }`}
                 />
               </button>
@@ -128,66 +143,86 @@ const Navbar = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.98 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute right-0 top-full pt-3.5 z-50"
+                    className="absolute left-0 top-full pt-3.5 z-50"
                   >
-                    <div className="relative w-[560px] max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B101C] border border-white/[0.12] p-5 shadow-[0_32px_90px_rgba(0,0,0,0.95),0_0_0_1px_rgba(59,130,246,0.12)] text-left overflow-hidden">
-                      {/* Multi-color aurora top highlight line */}
+                    <div className="relative w-[760px] max-w-[calc(100vw-2rem)] rounded-2xl ent-panel overflow-hidden text-left">
                       <div className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] aurora-top-line" />
 
-                      <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-white/[0.08]">
-                        <div className="flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
-                          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#93C5FD]">
-                            Brahmastra AI Systems
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-mono text-[#94A3B8] tracking-wider">
-                          ENTERPRISE SUITE
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {NAV_SERVICES.map((item) => {
-                          const Icon = SERVICE_ICONS[item.icon];
-                          return (
+                      <div className="grid grid-cols-12">
+                        {/* Services Grid */}
+                        <div className="col-span-8 p-5 border-r border-white/[0.07]">
+                          <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-white/[0.07]">
+                            <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#93C5FD]">
+                              Brahmastra AI Solutions
+                            </span>
                             <Link
-                              key={item.name}
-                              href={item.href}
+                              href="/services"
                               onClick={() => setIsServicesOpen(false)}
-                              className="group/item flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#121A30] border border-transparent hover:border-white/[0.07] transition-all"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 hover:text-white transition-colors"
                             >
-                              <div className="w-8 h-8 rounded-lg bg-[#121A30] border border-white/[0.07] group-hover/item:bg-[#3B82F6]/20 group-hover/item:border-[#60A5FA]/40 flex items-center justify-center shrink-0 mt-0.5 transition-colors">
-                                <Icon className="w-4 h-4 text-[#60A5FA]" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <span className="text-[13px] font-semibold text-[#F5F7FB] group-hover/item:text-[#93C5FD] transition-colors flex items-center justify-between gap-1">
-                                  <span className="truncate">{item.name}</span>
-                                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover/item:opacity-100 transition-opacity" />
-                                </span>
-                                <span className="block text-[11px] text-[#94A3B8] mt-0.5 leading-snug">
-                                  {item.desc}
-                                </span>
-                              </div>
+                              All Services
+                              <ArrowUpRight className="w-3 h-3" />
                             </Link>
-                          );
-                        })}
-                      </div>
+                          </div>
 
-                      {/* Footer quick bar */}
-                      <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
-                        <span className="text-[11px] text-[#94A3B8]">
-                          Also explore{' '}
-                          <span className="text-[#CBD5E1] font-medium">Sudarshana Chakra</span>{' '}
-                          career &amp; academic programs
-                        </span>
-                        <Link
-                          href="/services"
-                          onClick={() => setIsServicesOpen(false)}
-                          className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#60A5FA] hover:text-[#93C5FD] transition-colors"
-                        >
-                          All Services
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </Link>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {NAV_SERVICES.map((item) => {
+                              const Icon = SERVICE_ICONS[item.icon];
+                              return (
+                                <Link
+                                  key={item.name}
+                                  href={item.href}
+                                  onClick={() => setIsServicesOpen(false)}
+                                  className="group/item flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] transition-all"
+                                >
+                                  <IconVessel tone="sapphire" size="sm" className="mt-0.5">
+                                    <Icon className="w-4 h-4" />
+                                  </IconVessel>
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-[13px] font-semibold text-[#F5F7FB] group-hover/item:text-cyan-200 transition-colors flex items-center justify-between gap-1">
+                                      <span className="truncate">{item.name}</span>
+                                      <ArrowUpRight className="w-3 h-3 shrink-0 opacity-0 group-hover/item:opacity-100 transition-opacity" />
+                                    </span>
+                                    <span className="block text-[11px] text-[#94A3B8] mt-0.5 leading-snug line-clamp-1">
+                                      {item.desc}
+                                    </span>
+                                  </div>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* AI Platform Column */}
+                        <div className="col-span-4 p-5 bg-[#050811]/75 flex flex-col justify-between">
+                          <div>
+                            <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-cyan-300 mb-3 pb-2.5 border-b border-white/[0.07]">
+                              Product Suite
+                            </p>
+                            <div className="space-y-1">
+                              {PLATFORM_SHORTCUTS.map((tool) => (
+                                <Link
+                                  key={tool.href}
+                                  href={tool.href}
+                                  onClick={() => setIsServicesOpen(false)}
+                                  className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/[0.05] text-xs font-medium text-[#CBD5E1] hover:text-white transition-colors"
+                                >
+                                  <StudioMark kind={tool.kind} className="w-5 h-5 shrink-0" />
+                                  <span className="truncate">{tool.name}</span>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+
+                          <Link
+                            href="/tools"
+                            onClick={() => setIsServicesOpen(false)}
+                            className="mt-4 pt-3 border-t border-white/[0.07] text-[11px] font-semibold text-indigo-300 hover:text-white inline-flex items-center justify-between"
+                          >
+                            <span>Open AI Lab</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </motion.div>
@@ -202,9 +237,9 @@ const Navbar = () => {
                   key={link.name}
                   href={link.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`px-4 py-1.5 text-[13px] font-medium rounded-full transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#60A5FA]/70 ${
+                  className={`px-3.5 py-1.5 text-[13px] font-medium rounded-full transition-all ${
                     isActive
-                      ? 'text-[#F8FAFC] bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-violet-500/20 ring-1 ring-white/[0.12]'
+                      ? 'text-[#F8FAFC] bg-gradient-to-r from-cyan-500/20 via-indigo-500/25 to-violet-500/20 ring-1 ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                       : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.05]'
                   }`}
                 >
@@ -218,7 +253,7 @@ const Navbar = () => {
             <NavAuthButton />
             <Link
               href="/contact"
-              className="aurora-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full"
+              className="aurora-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full whitespace-nowrap"
             >
               <span>Start Project</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -229,17 +264,16 @@ const Navbar = () => {
         {/* Mobile Toggle */}
         <button
           type="button"
-          className="md:hidden text-[#F5F7FB] p-2 rounded-lg hover:bg-white/[0.06] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#60A5FA]/70"
+          className="md:hidden text-[#F5F7FB] p-2 rounded-xl border border-white/[0.1] bg-[#090D19] hover:bg-white/[0.06] transition-colors"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           aria-label="Toggle mobile menu"
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-nav-drawer"
         >
-          {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
 
-      {/* Mobile Drawer */}
       <AnimatePresence>
         {isMobileMenuOpen && <MobileNavDrawer onClose={() => setIsMobileMenuOpen(false)} />}
       </AnimatePresence>

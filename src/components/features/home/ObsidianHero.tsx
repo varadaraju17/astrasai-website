@@ -1,165 +1,358 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
-import { ArrowRight, MessageCircle, Sparkles } from 'lucide-react';
-import { BRAND, HERO_TAGS } from '@/data/siteData';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  FileSpreadsheet,
+  FileText,
+  MessageCircle,
+  Presentation,
+  Sparkles,
+} from 'lucide-react';
+import { BRAND } from '@/data/siteData';
+import { EnterpriseEyebrow, StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
+
+type PreviewTab = 'agent' | 'docs' | 'seo' | 'builder';
 
 const METRICS = [
-  { k: '100%', v: 'User Adoption Target', cls: 'from-cyan-300 to-blue-400' },
-  { k: '0', v: 'Security Breaches', cls: 'from-emerald-300 to-cyan-300' },
-  { k: '256-bit', v: 'Military-Grade Encryption', cls: 'from-indigo-300 to-violet-400' },
-  { k: '2–6 Wks', v: 'Average Launch Speed', cls: 'from-violet-300 to-pink-400' },
+  { k: '99.99%', v: 'Reliability Architecture', cls: 'from-cyan-200 to-blue-400' },
+  { k: '2–6 Wks', v: 'Concept to Production', cls: 'from-blue-200 to-indigo-400' },
+  { k: '256-bit', v: 'Encrypted Infrastructure', cls: 'from-indigo-200 to-violet-400' },
+  { k: '6+', v: 'Integrated AI Workspaces', cls: 'from-violet-200 to-pink-300' },
 ];
 
+const SUITE_DOCK: Array<{
+  label: string;
+  href: string;
+  kind: 'agent' | 'builder' | 'docs' | 'seo' | 'voice';
+}> = [
+  { label: 'Agent Hub', href: '/agent', kind: 'agent' },
+  { label: 'Builder', href: '/demo-preview', kind: 'builder' },
+  { label: 'Documents', href: '/tools/doc-studio', kind: 'docs' },
+  { label: 'SEO Audit', href: '/tools/seo-snapshot', kind: 'seo' },
+  { label: 'Voice', href: '/tools/voice-studio', kind: 'voice' },
+];
+
+const PREVIEW_TABS: Array<{ id: PreviewTab; label: string; kind: 'agent' | 'docs' | 'seo' | 'builder' }> = [
+  { id: 'agent', label: 'Agent', kind: 'agent' },
+  { id: 'docs', label: 'Docs', kind: 'docs' },
+  { id: 'seo', label: 'SEO', kind: 'seo' },
+  { id: 'builder', label: 'Builder', kind: 'builder' },
+];
+
+function HeroProductPreview({ tab }: { tab: PreviewTab }) {
+  if (tab === 'agent') {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-2.5 p-3 rounded-xl ent-well">
+          <StudioMark kind="agent" className="w-5 h-5 shrink-0" />
+          <span className="text-xs text-[#E2E8F0] truncate">
+            Audit astrasai.in and summarize key SEO fixes
+          </span>
+        </div>
+        <div className="p-4 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-mono text-cyan-300">seo_snapshot · completed</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-semibold text-emerald-200">
+              Verified
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl border border-emerald-400/35 bg-emerald-500/10 flex items-center justify-center shrink-0">
+              <span className="text-lg font-bold font-mono text-emerald-300">86</span>
+            </div>
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-semibold text-[#F8FAFC]">Grade B · Technical Audit</p>
+              <p className="text-[11px] text-[#94A3B8]">8 checks passed · 2 metadata suggestions</p>
+            </div>
+          </div>
+          <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+            {['Schema JSON-LD & canonical verified', 'All 24 images include descriptive alt text', 'Shorten title tag for sharper SERP fit'].map((row) => (
+              <div key={row} className="flex items-center gap-2 text-[11px] text-[#CBD5E1]">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">{row}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'docs') {
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-12 gap-2.5">
+          <div className="col-span-5 p-3 rounded-xl ent-well space-y-2">
+            <div className="h-14 rounded-lg bg-gradient-to-br from-indigo-500/20 via-fuchsia-500/15 to-cyan-500/10 border border-white/[0.08] flex items-center justify-center">
+              <FileText className="w-6 h-6 text-indigo-200" />
+            </div>
+            <div className="h-1.5 w-4/5 rounded bg-white/[0.18]" />
+            <div className="h-1.5 w-3/5 rounded bg-white/[0.1]" />
+          </div>
+          <div className="col-span-7 p-3 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-2">
+            <p className="text-[11px] font-semibold text-cyan-200">Structured Output</p>
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[10px] text-[#94A3B8] border-b border-white/[0.07] pb-1">
+                <span>Item</span>
+                <span>Amount</span>
+              </div>
+              {[
+                ['Cloud Compute', '₹12,400'],
+                ['API Gateway', '₹4,200'],
+                ['Analytics Suite', '₹2,800'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-[11px] text-[#E2E8F0] tabular-nums-strict">
+                  <span>{k}</span>
+                  <span className="font-mono text-emerald-300">{v}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { label: 'PDF', icon: FileText, color: 'text-rose-300' },
+            { label: 'Excel', icon: FileSpreadsheet, color: 'text-emerald-300' },
+            { label: 'Slides', icon: Presentation, color: 'text-amber-300' },
+          ].map((fmt) => {
+            const Icon = fmt.icon;
+            return (
+              <div
+                key={fmt.label}
+                className="px-3 py-2 rounded-lg border border-white/[0.08] bg-[#0B1120] flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#E2E8F0]"
+              >
+                <Icon className={`w-3.5 h-3.5 ${fmt.color}`} />
+                {fmt.label}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'seo') {
+    return (
+      <div className="space-y-3">
+        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#0B1120] flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-[#F8FAFC]">Health Overview</p>
+            <p className="text-[11px] text-[#94A3B8]">Desktop &amp; mobile crawl checks</p>
+          </div>
+          <span className="text-2xl font-bold font-mono text-emerald-300 tabular-nums-strict">
+            92<span className="text-xs text-[#94A3B8]">/100</span>
+          </span>
+        </div>
+        <div className="space-y-2.5">
+          {[
+            { label: 'Core Metadata', pct: 95, color: 'bg-emerald-400' },
+            { label: 'Structured Schema', pct: 100, color: 'bg-cyan-400' },
+            { label: 'AI Brand Visibility', pct: 74, color: 'bg-indigo-400' },
+          ].map((bar) => (
+            <div key={bar.label} className="space-y-1">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#CBD5E1]">{bar.label}</span>
+                <span className="font-mono text-[#94A3B8] tabular-nums-strict">{bar.pct}%</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                <div className={`h-full rounded-full ${bar.color}`} style={{ width: `${bar.pct}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative rounded-xl overflow-hidden border border-white/[0.1] h-[196px]">
+      <Image
+        src={BRAND.heroImage}
+        alt="Astras AI Architecture Preview"
+        fill
+        priority
+        sizes="(max-width: 1024px) 100vw, 40vw"
+        className="object-cover scale-105 saturate-[1.08]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#05070E] via-[#05070E]/45 to-transparent" />
+      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#05070E]/85 backdrop-blur-md border border-white/[0.12]">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          <span className="text-[11px] font-semibold text-[#F8FAFC] truncate">
+            Responsive HTML5 concept ready
+          </span>
+        </div>
+        <span className="text-[10px] font-mono text-emerald-300 shrink-0">Exportable</span>
+      </div>
+    </div>
+  );
+}
+
 export default function ObsidianHero() {
+  const [activeTab, setActiveTab] = useState<PreviewTab>('agent');
+
   return (
     <section
       id="home"
       className="relative z-10 max-w-7xl mx-auto px-5 md:px-8 pt-28 md:pt-36 pb-20"
     >
-      <div className="grid lg:grid-cols-12 gap-12 items-center">
+      <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+        {/* Left Column */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-7 space-y-7"
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-6 space-y-7"
         >
-          <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-cyan-400/50 via-indigo-400/50 to-pink-400/50">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#090D18]/95 px-4 py-1.5 text-xs text-[#E2E8F0]">
-              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-              <span>{BRAND.badge}</span>
-            </div>
-          </div>
+          <EnterpriseEyebrow label={BRAND.badge} tone="cyan" />
 
-          <h1 className="font-bold text-4xl sm:text-6xl xl:text-[4.25rem] leading-[1.05] tracking-[-0.04em] text-[#F8FAFC]">
-            We build <span className="aurora-text">AI-Powered Digital Weapons</span> that multiply
-            your growth
+          <h1 className="font-bold text-4xl sm:text-5xl xl:text-[4.15rem] leading-[1.04] tracking-[-0.045em] text-[#F8FAFC]">
+            Enterprise <span className="aurora-text">AI Systems</span> engineered to multiply your
+            growth
           </h1>
 
-          <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl leading-relaxed">
+          <p className="text-base sm:text-[17px] text-[#94A3B8] max-w-xl leading-relaxed">
             High-converting <span className="text-cyan-200 font-medium">AI Websites</span>,
             cross-platform <span className="text-indigo-200 font-medium">Mobile Apps</span>, and
-            autonomous <span className="text-fuchsia-200 font-medium">AI Agents</span>. Engineered
-            with precision architecture that multiplies your throughput.
+            autonomous <span className="text-fuchsia-200 font-medium">AI Workspaces</span> — built
+            with production security and precision speed.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3.5 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               href="/contact"
-              className="aurora-btn group px-7 py-3.5 rounded-full text-sm font-semibold flex items-center gap-2"
+              className="aurora-btn group px-6 py-3.5 rounded-full text-sm font-semibold inline-flex items-center gap-2"
             >
               Start Your Project
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href="/agent"
+              className="ent-btn-secondary px-6 py-3.5 rounded-full text-sm font-semibold inline-flex items-center gap-2"
+            >
+              <StudioMark kind="agent" className="w-4 h-4" />
+              Launch AI Agent
             </Link>
             <a
               href={BRAND.whatsapp}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-7 py-3.5 rounded-full border border-white/[0.16] bg-[#0B101C]/90 backdrop-blur-md text-sm font-medium text-[#F5F7FB] hover:border-cyan-400/55 hover:shadow-[0_0_24px_rgba(34,211,238,0.18)] transition-all flex items-center gap-2"
+              className="px-4 py-3 text-sm font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 transition-colors"
             >
               <MessageCircle className="w-4 h-4 text-emerald-400" />
-              WhatsApp Us
+              WhatsApp
             </a>
-            <Link
-              href="/demo-preview"
-              className="px-5 py-3.5 rounded-full text-sm font-medium text-[#CBD5E1] hover:text-white transition-colors underline decoration-violet-400/50 underline-offset-4 hover:decoration-cyan-300"
-            >
-              Try Live AI Demo →
-            </Link>
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-3">
-            {HERO_TAGS.map((tag, i) => {
-              const dotColors = [
-                'bg-cyan-400',
-                'bg-blue-400',
-                'bg-violet-400',
-                'bg-pink-400',
-                'bg-emerald-400',
-              ];
-              return (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium text-[#CBD5E1] border border-white/[0.09] bg-[#0B101C]/80"
+          {/* Interactive Product Dock */}
+          <div className="pt-3 space-y-2.5">
+            <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#94A3B8]">
+              Explore Live Suite
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {SUITE_DOCK.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/[0.09] bg-[#090D19]/90 hover:border-cyan-400/45 hover:bg-[#11182C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] text-xs font-medium text-[#E2E8F0] transition-all"
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${dotColors[i % dotColors.length]}`} />
-                  {tag}
-                </span>
-              );
-            })}
+                  <StudioMark kind={item.kind} className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                  <ArrowUpRight className="w-3 h-3 text-[#94A3B8] group-hover:text-cyan-300 transition-colors" />
+                </Link>
+              ))}
+            </div>
           </div>
         </motion.div>
 
+        {/* Right Column: Interactive Product Command Deck */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 20 }}
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-5"
+          transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-6"
         >
-          <div className="aurora-card-frame rounded-[28px] p-[1.5px] shadow-[0_32px_100px_rgba(79,70,229,0.28),0_0_50px_rgba(34,211,238,0.12)]">
-            <div className="rounded-[26.5px] bg-[#0B101C] overflow-hidden relative">
-              <div className="relative aspect-[4/4.3] w-full overflow-hidden">
-                <Image
-                  src={BRAND.heroImage}
-                  alt="Astras AI Neural Architecture"
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 42vw"
-                  className="object-cover scale-105 saturate-[1.08] contrast-[1.08]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-tr from-[#0B101C]/65 via-indigo-950/20 to-fuchsia-950/15" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-[#0B101C]/20 to-transparent" />
-
-                <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full bg-[#05070E]/80 backdrop-blur-md border border-white/15 text-[11px] font-mono text-cyan-200">
-                    ASTRAS AI STUDIO
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 backdrop-blur-md border border-emerald-400/35 text-[11px] text-emerald-200 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Enterprise Ready
-                  </span>
+          <div className="aurora-card-frame rounded-[24px] p-[1.5px] shadow-[0_32px_90px_-18px_rgba(79,70,229,0.34),0_0_40px_rgba(34,211,238,0.1)]">
+            <WindowChrome
+              title="Astras Workspace"
+              subtitle="astrasai.in/agent"
+              badge="Live"
+              className="rounded-[22.5px] border-0 shadow-none"
+            >
+              <div className="p-5 sm:p-6 space-y-5 bg-[#070B15]">
+                {/* Tab Switcher */}
+                <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl ent-well">
+                  {PREVIEW_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveTab(t.id)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                        activeTab === t.id
+                          ? 'bg-[#141D35] text-[#F8FAFC] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                          : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                      }`}
+                    >
+                      <StudioMark kind={t.kind} className="w-4 h-4 shrink-0 hidden sm:block" />
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
                 </div>
 
-                <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-[#05070E]/82 backdrop-blur-xl border border-white/[0.12] p-4 grid grid-cols-3 gap-3 text-center">
-                  <div>
-                    <div className="text-lg font-bold font-mono text-[#F8FAFC]">99.99%</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
-                      Uptime
-                    </div>
-                  </div>
-                  <div className="border-x border-white/10">
-                    <div className="text-lg font-bold font-mono bg-gradient-to-r from-cyan-300 to-blue-400 bg-clip-text text-transparent">
-                      60%
-                    </div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
-                      Cost Cut
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold font-mono bg-gradient-to-r from-violet-300 to-pink-400 bg-clip-text text-transparent">
-                      24/7
-                    </div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
-                      AI Agents
-                    </div>
-                  </div>
+                {/* Live Panel */}
+                <div className="min-h-[212px]">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeTab}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <HeroProductPreview tab={activeTab} />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {/* Footer action bar */}
+                <div className="pt-3 border-t border-white/[0.07] flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-mono text-[#94A3B8]">
+                    Enterprise-grade · Role-protected
+                  </span>
+                  <Link
+                    href={
+                      activeTab === 'docs'
+                        ? '/tools/doc-studio'
+                        : activeTab === 'seo'
+                          ? '/tools/seo-snapshot'
+                          : activeTab === 'builder'
+                            ? '/demo-preview'
+                            : '/agent'
+                    }
+                    className="text-xs font-semibold text-cyan-300 hover:text-white inline-flex items-center gap-1 transition-colors"
+                  >
+                    Open workspace <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
               </div>
-            </div>
+            </WindowChrome>
           </div>
         </motion.div>
       </div>
 
-      {/* Aurora Hairline Metric Ribbon */}
-      <div className="mt-16 rounded-2xl p-[1px] bg-gradient-to-r from-cyan-500/30 via-indigo-500/30 to-pink-500/30">
-        <div className="grid grid-cols-2 md:grid-cols-4 rounded-[15px] bg-[#0B101C]/90 backdrop-blur-md overflow-hidden divide-x divide-y md:divide-y-0 divide-white/[0.08]">
+      {/* Precision KPI Ribbon */}
+      <div className="mt-16 rounded-2xl ent-panel overflow-hidden">
+        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-white/[0.07]">
           {METRICS.map((item) => (
-            <div key={item.v} className="px-6 py-5 text-center md:text-left">
+            <div key={item.v} className="px-6 py-5 text-center md:text-left relative">
               <div
-                className={`text-2xl font-bold font-mono tracking-tight bg-gradient-to-r ${item.cls} bg-clip-text text-transparent`}
+                className={`text-2xl font-bold font-mono tabular-nums-strict tracking-tight bg-gradient-to-r ${item.cls} bg-clip-text text-transparent`}
               >
                 {item.k}
               </div>

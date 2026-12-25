@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import DocStudioView from '@/components/features/tools/DocStudioView';
+import { EnterpriseEyebrow, StudioMark } from '@/components/ui/EnterpriseUI';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata: Metadata = generatePageMetadata({
@@ -21,7 +22,13 @@ export default function DocStudioPage() {
         ]}
       />
       <div className="container-width max-w-6xl space-y-8">
-        <div className="max-w-2xl space-y-3">
+        <div className="max-w-2xl space-y-3.5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+              <StudioMark kind="docs" className="w-6 h-6" />
+            </div>
+            <EnterpriseEyebrow label="Document Intelligence" tone="rose" />
+          </div>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC]">
             Astras <span className="aurora-text">Document Studio</span>
           </h1>

@@ -23,7 +23,7 @@ export default function SpotlightCard({
       }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className={`relative overflow-hidden transition-all duration-300 hover:border-white/[0.2] hover:shadow-[0_20px_60px_rgba(99,102,241,0.16)] ${className}`}
+      className={`relative overflow-hidden transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_50px_-18px_rgba(0,0,0,0.65)] hover:border-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_26px_70px_-20px_rgba(59,130,246,0.22)] ${className}`}
     >
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-500"

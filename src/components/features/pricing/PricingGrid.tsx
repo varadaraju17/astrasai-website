@@ -41,8 +41,8 @@ export default function PricingGrid({ currency }: PricingGridProps) {
                 key={plan.name}
                 className={`relative rounded-[24px] flex transition-all duration-300 hover:-translate-y-1 ${
                   plan.highlight
-                    ? 'p-[1.5px] bg-gradient-to-br from-cyan-400 via-indigo-500 to-pink-500 shadow-[0_24px_70px_rgba(99,102,241,0.3)]'
-                    : 'border border-white/[0.09] hover:border-white/[0.2]'
+                    ? 'p-[1.5px] aurora-card-frame shadow-[0_24px_70px_-16px_rgba(99,102,241,0.34)]'
+                    : 'ent-panel-interactive'
                 }`}
               >
                 <div className="relative w-full rounded-[22.5px] bg-[#0B101C] flex flex-col p-7 sm:p-8">

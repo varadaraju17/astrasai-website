@@ -230,7 +230,7 @@ export default function DocStudioView() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left Panel: Composer & Source Upload */}
-      <section className="lg:col-span-5 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+      <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-5">
         <div className="space-y-1">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -255,7 +255,7 @@ export default function DocStudioView() {
             placeholder="Quarterly Summary"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6] transition-colors"
+            className="ent-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60"
           />
         </div>
 
@@ -461,7 +461,7 @@ export default function DocStudioView() {
       </section>
 
       {/* Right Panel: Live Artifact Preview & Export Toolbar */}
-      <section className="lg:col-span-7 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-7 space-y-5 min-h-[520px] flex flex-col">
+      <section className="lg:col-span-7 ent-panel rounded-[26px] p-6 sm:p-7 space-y-5 min-h-[520px] flex flex-col">
         {!doc ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 space-y-5">
             <div className="w-14 h-14 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 flex items-center justify-center">

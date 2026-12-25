@@ -30,16 +30,10 @@ import ObsidianHero from '@/components/features/home/ObsidianHero';
 import HomePillarsSection from '@/components/features/home/HomePillarsSection';
 import SpotlightCard from '@/components/features/home/SpotlightCard';
 import TestimonialsSection from '@/components/features/home/TestimonialsSection';
+import { IconVessel } from '@/components/ui/EnterpriseUI';
 
 const FEATURE_ICONS = [Brain, Shield, Zap, Globe, Layers, Sparkles];
-const FEATURE_COLORS = [
-  'text-cyan-300',
-  'text-emerald-300',
-  'text-amber-300',
-  'text-blue-300',
-  'text-violet-300',
-  'text-pink-300',
-];
+const FEATURE_TONES = ['cyan', 'emerald', 'amber', 'sapphire', 'violet', 'rose'] as const;
 
 export default function ObsidianHome() {
   const [suite, setSuite] = useState<'business' | 'individual'>('business');
@@ -206,9 +200,9 @@ export default function ObsidianHome() {
                     <span className="absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b from-cyan-400 via-indigo-400 to-pink-400" />
                   )}
                   <div className="flex items-center justify-between mb-3">
-                    <Icon
-                      className={`w-5 h-5 ${FEATURE_COLORS[idx % FEATURE_COLORS.length]} ${isActive ? 'opacity-100' : 'opacity-70'}`}
-                    />
+                    <IconVessel tone={FEATURE_TONES[idx % FEATURE_TONES.length]} size="md">
+                      <Icon className="w-5 h-5" />
+                    </IconVessel>
                     <span className="text-[11px] font-mono text-[#94A3B8]">{f.num}</span>
                   </div>
                   <h3 className="font-semibold text-[#F5F7FB] text-base mb-1">{f.title}</h3>
@@ -249,9 +243,7 @@ export default function ObsidianHome() {
               <ul className="grid grid-cols-2 gap-2 pt-2">
                 {FEATURES[activeFeature].points.map((pt) => (
                   <li key={pt} className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 shrink-0 ${FEATURE_COLORS[activeFeature % FEATURE_COLORS.length]}`}
-                    />
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-cyan-300" />
                     <span>{pt}</span>
                   </li>
                 ))}

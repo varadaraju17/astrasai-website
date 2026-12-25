@@ -18,26 +18,53 @@ html:has(dialog:modal) {
 }
 
 :root {
+  color-scheme: dark;
   --foreground-rgb: 245, 247, 251;
-  --background-start-rgb: 5, 7, 14;
-  --background-end-rgb: 5, 7, 14;
+  --background-start-rgb: 4, 6, 12;
+  --background-end-rgb: 4, 6, 12;
+  --ent-canvas: #04060c;
+  --ent-surface-1: #090d19;
+  --ent-surface-2: #0e1425;
+  --ent-surface-3: #141c32;
+  --ent-border: rgba(255, 255, 255, 0.085);
+  --ent-border-strong: rgba(255, 255, 255, 0.16);
+  --ent-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+  --ent-shadow: 0 24px 70px -20px rgba(0, 0, 0, 0.72), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 
 @layer base {
   body {
-    @apply bg-[#05070E] text-[#F5F7FB] antialiased selection:bg-[#3B82F6]/30 selection:text-white;
+    @apply bg-[#04060C] text-[#F5F7FB] antialiased selection:bg-[#3B82F6]/35 selection:text-white;
     font-family:
       'Inter',
       system-ui,
       -apple-system,
       sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.985);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
   }
 }
 
 @layer utilities {
-  /* Obsidian Sapphire Theme */
   .bg-void {
-    background-color: #05070e;
+    background-color: #04060c;
   }
 
   .text-nebula-blue {
@@ -63,53 +90,148 @@ html:has(dialog:modal) {
       system-ui,
       -apple-system,
       sans-serif;
+    letter-spacing: -0.03em;
   }
 
-  /* Obsidian Glass Utilities */
+  .tabular-nums-strict {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Enterprise Specular Surface System */
+  .ent-panel {
+    background: linear-gradient(180deg, rgba(14, 20, 37, 0.88) 0%, rgba(9, 13, 25, 0.96) 100%);
+    border: 1px solid var(--ent-border);
+    box-shadow: var(--ent-specular), var(--ent-shadow);
+    backdrop-filter: blur(18px);
+  }
+
+  .ent-panel-interactive {
+    background: linear-gradient(180deg, rgba(14, 20, 37, 0.86) 0%, rgba(9, 13, 25, 0.96) 100%);
+    border: 1px solid var(--ent-border);
+    box-shadow: var(--ent-specular), 0 18px 50px -18px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(16px);
+    transition:
+      border-color 220ms ease,
+      box-shadow 260ms ease,
+      transform 220ms ease;
+  }
+
+  .ent-panel-interactive:hover {
+    border-color: rgba(148, 163, 184, 0.28);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+      0 28px 70px -22px rgba(59, 130, 246, 0.24),
+      0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  .ent-well {
+    background: rgba(5, 7, 14, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  }
+
+  .ent-input {
+    background: rgba(5, 7, 14, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    transition:
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .ent-input:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .ent-input:focus {
+    border-color: rgba(96, 165, 250, 0.7);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.35),
+      0 0 0 3px rgba(59, 130, 246, 0.18);
+    outline: none;
+  }
+
+  .ent-window-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .ent-grid-subtle {
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* Obsidian Glass Utilities (backwards-compatible) */
   .glass-nebula {
-    @apply bg-[#0B101C]/85 backdrop-blur-xl border border-white/[0.08] shadow-[0_12px_40px_rgba(0,0,0,0.45)] hover:border-[#3B82F6]/45 transition-all duration-300;
+    @apply bg-[#090D19]/90 backdrop-blur-xl border border-white/[0.09] shadow-[0_18px_50px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-[#60A5FA]/45 transition-all duration-300;
   }
 
   .glass-panel {
-    @apply bg-[#0B101C]/95 backdrop-blur-xl border border-white/[0.08] shadow-2xl;
+    @apply bg-[#090D19]/95 backdrop-blur-2xl border border-white/[0.09] shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)];
   }
 
-  /* Multi-color Aurora Utilities (Obsidian Sapphire + Violet + Cyan + Rose) */
+  /* Refined Aurora Enterprise Accents */
   .aurora-text {
-    background-image: linear-gradient(105deg, #67e8f9 0%, #60a5fa 28%, #a78bfa 62%, #f472b6 100%);
-    background-size: 200% auto;
+    background-image: linear-gradient(100deg, #e0f2fe 0%, #67e8f9 22%, #60a5fa 48%, #a78bfa 78%, #f472b6 100%);
+    background-size: 220% auto;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation: aurora-shift 9s ease infinite;
+    animation: aurora-shift 11s ease infinite;
   }
 
   .aurora-text-cool {
-    background-image: linear-gradient(95deg, #e0f2fe 0%, #60a5fa 35%, #22d3ee 70%, #a78bfa 100%);
+    background-image: linear-gradient(95deg, #e0f2fe 0%, #60a5fa 38%, #22d3ee 72%, #a78bfa 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
 
   .aurora-btn {
-    background-image: linear-gradient(110deg, #2563eb 0%, #6366f1 42%, #9333ea 78%, #06b6d4 100%);
+    background-image: linear-gradient(115deg, #2563eb 0%, #4f46e5 44%, #7c3aed 82%, #0891b2 100%);
     background-size: 200% 200%;
     color: #ffffff;
     box-shadow:
-      0 10px 30px rgba(99, 102, 241, 0.32),
-      0 0 0 1px rgba(255, 255, 255, 0.16) inset;
+      0 1px 0 0 rgba(255, 255, 255, 0.28) inset,
+      0 -1px 0 0 rgba(0, 0, 0, 0.24) inset,
+      0 10px 28px -6px rgba(79, 70, 229, 0.52),
+      0 0 0 1px rgba(147, 197, 253, 0.22);
     transition:
-      background-position 350ms ease,
-      transform 200ms ease,
-      box-shadow 300ms ease;
+      background-position 320ms ease,
+      transform 150ms ease,
+      box-shadow 260ms ease;
   }
 
   .aurora-btn:hover {
     background-position: 100% 50%;
     box-shadow:
-      0 14px 40px rgba(139, 92, 246, 0.45),
-      0 0 22px rgba(34, 211, 238, 0.25),
-      0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+      0 1px 0 0 rgba(255, 255, 255, 0.36) inset,
+      0 14px 36px -6px rgba(99, 102, 241, 0.62),
+      0 0 24px rgba(34, 211, 238, 0.22),
+      0 0 0 1px rgba(186, 230, 253, 0.35);
+  }
+
+  .ent-btn-secondary {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+    color: #f1f5f9;
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 220ms ease,
+      transform 150ms ease;
+  }
+
+  .ent-btn-secondary:hover {
+    border-color: rgba(96, 165, 250, 0.45);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(59, 130, 246, 0.08) 100%);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+      0 8px 24px -10px rgba(59, 130, 246, 0.35);
   }
 
   .aurora-divider {
@@ -117,9 +239,9 @@ html:has(dialog:modal) {
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(34, 211, 238, 0.35) 22%,
-      rgba(99, 102, 241, 0.45) 50%,
-      rgba(236, 72, 153, 0.35) 78%,
+      rgba(56, 189, 248, 0.26) 22%,
+      rgba(129, 140, 248, 0.42) 50%,
+      rgba(232, 121, 249, 0.26) 78%,
       transparent 100%
     );
   }
@@ -127,10 +249,10 @@ html:has(dialog:modal) {
   .aurora-card-frame {
     position: relative;
     background: linear-gradient(
-      140deg,
-      rgba(34, 211, 238, 0.42),
+      145deg,
+      rgba(125, 211, 252, 0.42),
       rgba(99, 102, 241, 0.38),
-      rgba(236, 72, 153, 0.32),
+      rgba(236, 72, 153, 0.26),
       rgba(255, 255, 255, 0.08)
     );
   }
@@ -139,7 +261,7 @@ html:has(dialog:modal) {
     background: linear-gradient(
       90deg,
       transparent 0%,
-      #22d3ee 25%,
+      #38bdf8 25%,
       #818cf8 55%,
       #f472b6 80%,
       transparent 100%
@@ -179,7 +301,7 @@ html:has(dialog:modal) {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-16px);
+    transform: translateY(-12px);
   }
 }
 
@@ -190,12 +312,12 @@ html:has(dialog:modal) {
 @keyframes nebula-pulse {
   0%,
   100% {
-    opacity: 0.25;
+    opacity: 0.22;
     transform: scale(1);
   }
   50% {
-    opacity: 0.45;
-    transform: scale(1.06);
+    opacity: 0.4;
+    transform: scale(1.05);
   }
 }
 
@@ -206,19 +328,20 @@ html:has(dialog:modal) {
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #05070e;
+  background: #04060c;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #3b82f6 0%, #8b5cf6 100%);
-  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.45);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #22d3ee 0%, #ec4899 100%);
+  background: linear-gradient(180deg, #38bdf8 0%, #818cf8 100%);
 }
 
 @keyframes shimmer {
@@ -238,7 +361,7 @@ html:has(dialog:modal) {
   animation: shimmer 2s linear infinite;
 }
 
-/* Custom prose styling (replaces missing @tailwindcss/typography) */
+/* Custom prose styling */
 .prose-obsidian h2 {
   @apply text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight mt-10 mb-4;
 }

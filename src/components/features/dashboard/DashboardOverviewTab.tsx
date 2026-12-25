@@ -35,7 +35,7 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
             return (
               <div
                 key={stat.label}
-                className="rounded-2xl border border-white/[0.08] hover:border-[#60A5FA]/35 bg-[#0B101C] p-5 space-y-3 transition-colors"
+                className="ent-panel-interactive rounded-2xl p-5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs text-[#94A3B8] font-medium">{stat.label}</p>
@@ -60,7 +60,7 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link
           href="/demo-preview"
-          className="group rounded-[24px] border border-white/[0.08] hover:border-[#60A5FA]/40 bg-[#0B101C] p-6 space-y-2 transition-colors"
+          className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#60A5FA]">
             Live Tool
@@ -76,18 +76,18 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
         </Link>
         <Link
           href="/tools"
-          className="group rounded-[24px] border border-white/[0.08] hover:border-[#60A5FA]/40 bg-[#0B101C] p-6 space-y-2 transition-colors"
+          className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-400">
-            Roadmap
+            AI Suite
           </p>
           <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center justify-between">
             Explore Astras AI Lab
             <ArrowRight className="w-4 h-4 text-[#60A5FA] group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-[#94A3B8] leading-relaxed">
-            See upcoming tools: SEO Grader, Brand Kit Generator, Proposal Builder, and ML Lead
-            Scoring.
+            Launch Document Studio, SEO &amp; Brand Snapshot, Voice Studio, Invoice Auditor, and
+            the unified Agent Hub.
           </p>
         </Link>
       </div>

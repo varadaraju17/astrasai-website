@@ -20,7 +20,7 @@ export default function ClaimEvidenceStudio() {
     <div className="space-y-6">
       <form
         onSubmit={handleAnalyze}
-        className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
+        className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5"
       >
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-300 mb-1.5">

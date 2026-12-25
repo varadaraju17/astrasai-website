@@ -154,7 +154,7 @@ export default function LoginCard() {
 
       {/* Right Interactive Auth Card */}
       <div className="lg:col-span-7 aurora-card-frame rounded-[29px] p-[1.5px] shadow-[0_30px_90px_rgba(99,102,241,0.22)]">
-        <div className="h-full rounded-[27.5px] bg-[#0B101C] p-7 sm:p-9 space-y-6">
+        <div className="h-full rounded-[27.5px] bg-[#080C18] p-7 sm:p-9 space-y-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
           {sessionExpired && (
             <p role="status" className="text-sm text-amber-200">
               Your session expired. Please sign in again.

@@ -191,7 +191,7 @@ export default function SeoSnapshotStudio() {
   return (
     <div className="space-y-8">
       {/* Technical SEO Snapshot */}
-      <section className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+      <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-6">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300 mb-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -305,7 +305,7 @@ export default function SeoSnapshotStudio() {
       </section>
 
       {/* AI Brand Mention Snapshot */}
-      <section className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 sm:p-8 space-y-5">
+      <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-300 mb-1.5">
             <Sparkles className="w-3.5 h-3.5" />

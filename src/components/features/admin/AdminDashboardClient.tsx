@@ -200,7 +200,7 @@ export default function AdminDashboardClient() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[26px] border border-emerald-500/25 bg-gradient-to-br from-[#0B101C] via-[#0B1520] to-[#081018] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="ent-panel rounded-[26px] border-emerald-500/25 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
             <ShieldCheck className="w-3.5 h-3.5" />

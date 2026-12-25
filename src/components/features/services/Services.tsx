@@ -41,7 +41,7 @@ const ServiceCard = ({ service, index }: { service: ServiceData; index: number }
       }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="group relative overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#0B101C]/90 hover:border-white/[0.22] hover:shadow-[0_20px_60px_rgba(99,102,241,0.16)] transition-all duration-300 flex flex-col h-full"
+      className="group relative overflow-hidden rounded-[22px] ent-panel-interactive flex flex-col h-full"
     >
       <div
         className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-500"
