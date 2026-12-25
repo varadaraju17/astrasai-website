@@ -8,8 +8,19 @@ const baseImgSrc =
   "'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://lh3.googleusercontent.com";
 const baseConnectSrc =
   "'self' https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://vitals.vercel-insights.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firestore.googleapis.com";
-const baseFrameSrc =
-  'https://www.googletagmanager.com https://astras-ai-main.firebaseapp.com https://accounts.google.com';
+const firebaseAuthDomain = (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '')
+  .trim()
+  .replace(/^https?:\/\//i, '')
+  .replace(/\/.*$/, '');
+const allowedFirebaseFrameOrigins = Array.from(
+  new Set([
+    'https://astras-ai-main.firebaseapp.com',
+    ...(firebaseAuthDomain && /^[a-z0-9.-]+$/i.test(firebaseAuthDomain)
+      ? [`https://${firebaseAuthDomain}`]
+      : []),
+  ])
+).join(' ');
+const baseFrameSrc = `https://www.googletagmanager.com ${allowedFirebaseFrameOrigins} https://accounts.google.com`;
 
 const defaultCsp = [
   "default-src 'self'",
@@ -79,6 +90,17 @@ const nextConfig = {
       {
         source: '/dashboard',
         headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
       },
       {
         source: '/services/:path*.(webp|png|jpg|jpeg|svg|avif)',

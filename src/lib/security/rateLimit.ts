@@ -29,6 +29,12 @@ export interface RateLimitResult {
   retryAfter: number;
 }
 
+function getRateLimitPrefix(): string {
+  const custom = process.env.REDIS_KEY_PREFIX?.trim();
+  if (custom) return `${custom.endsWith(':') ? custom : `${custom}:`}rl:`;
+  return process.env.VERCEL_ENV === 'preview' ? 'staging:rl:' : 'rl:';
+}
+
 export function getUtcDayBucket(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
@@ -57,7 +63,7 @@ export async function checkRateLimit(
 
   if (redisUrl && redisToken) {
     try {
-      const redisKey = `rl:${namespace}:${key}`;
+      const redisKey = `${getRateLimitPrefix()}${namespace}:${key}`;
       const res = await fetch(`${redisUrl}/pipeline`, {
         method: 'POST',
         headers: {
@@ -130,7 +136,7 @@ export async function getRateLimitCount(namespace: string, key: string): Promise
 
   if (redisUrl && redisToken) {
     try {
-      const redisKey = encodeURIComponent(`rl:${namespace}:${key}`);
+      const redisKey = encodeURIComponent(`${getRateLimitPrefix()}${namespace}:${key}`);
       const res = await fetch(`${redisUrl}/get/${redisKey}`, {
         headers: { Authorization: `Bearer ${redisToken}` },
         signal: AbortSignal.timeout(2500),
@@ -283,8 +289,9 @@ export async function reserveAiQuota(
 
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  const keys = quotas.map(({ key }) => `rl:${key}`);
-  if (receipt) keys.push(`rl:demo-reservation:${receipt}`);
+  const rlPrefix = getRateLimitPrefix();
+  const keys = quotas.map(({ key }) => `${rlPrefix}${key}`);
+  if (receipt) keys.push(`${rlPrefix}demo-reservation:${receipt}`);
   if (redisUrl && redisToken) {
     const execute = async (
       script: string,

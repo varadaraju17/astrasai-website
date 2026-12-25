@@ -42,8 +42,14 @@ export function hashCacheKey(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24);
 }
 
+function getRedisEnvPrefix(): string {
+  const custom = process.env.REDIS_KEY_PREFIX?.trim();
+  if (custom) return custom.endsWith(':') ? custom : `${custom}:`;
+  return process.env.VERCEL_ENV === 'preview' ? 'staging:' : '';
+}
+
 export function buildCacheKey(namespace: string, identifier: string): string {
-  return `${CACHE_PREFIX}${namespace}:${identifier}`;
+  return `${getRedisEnvPrefix()}${CACHE_PREFIX}${namespace}:${identifier}`;
 }
 
 export async function cacheGet<T>(key: string, signal?: AbortSignal): Promise<T | null> {

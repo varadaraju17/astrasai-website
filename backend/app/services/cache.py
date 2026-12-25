@@ -49,8 +49,15 @@ def hash_cache_key(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
+def _get_env_prefix() -> str:
+    custom = get_env("REDIS_KEY_PREFIX")
+    if custom:
+        return custom if custom.endswith(":") else f"{custom}:"
+    return "staging:" if get_env("VERCEL_ENV") == "preview" else ""
+
+
 def build_cache_key(namespace: str, identifier: str) -> str:
-    return f"{CACHE_PREFIX}{namespace}:{identifier}"
+    return f"{_get_env_prefix()}{CACHE_PREFIX}{namespace}:{identifier}"
 
 
 async def cache_get_json(key: str) -> Optional[Any]:
