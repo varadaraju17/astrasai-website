@@ -21,13 +21,17 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+} from '@/lib/security/providerBudget';
 import { reserveAiQuota } from '@/lib/security/rateLimit';
 import { generateDemoSchema, normalizeHex } from '@/lib/security/schemas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 const REQUEST_TIMEOUT_MS = 56_000;
-const PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS = 34_000;
+const PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS = 24_000;
 const MAX_BODY_BYTES = 16 * 1024;
 
 function withRequestId(res: NextResponse, requestId: string): NextResponse {
@@ -171,6 +175,28 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!fastApiUrl && hasLocalProvider) {
+      const providersToCheck: Array<'gemini' | 'openrouter'> = [
+        ...(hasGemini ? (['gemini'] as const) : []),
+        ...(hasOpenRouter ? (['openrouter'] as const) : []),
+      ];
+      const maintenance = await withinDeadline(checkAutoMaintenance(providersToCheck), signal);
+      if (maintenance.underMaintenance) {
+        const payload = formatMaintenanceResponse(
+          maintenance.retryAfter,
+          maintenance.retryAfterIso,
+          sysSettings.maintenanceMessage || maintenance.message
+        );
+        return withRequestId(
+          NextResponse.json(payload, {
+            status: 503,
+            headers: { 'Retry-After': String(payload.retryAfter) },
+          }),
+          requestId
+        );
+      }
+    }
+
     const idempotencyKey = req.headers.get('Idempotency-Key');
     if (idempotencyKey !== null && !/^[a-zA-Z0-9._-]{1,128}$/.test(idempotencyKey)) {
       return withRequestId(
@@ -239,9 +265,11 @@ export async function POST(req: Request) {
       }
     }
     refund = quota.refund;
-    const beforeDispatch = async () => {
-      const current = await withinDeadline(getSystemSettings(), signal);
-      if (!current.demoEnabled || current.demoDailyLimit !== sysSettings.demoDailyLimit) {
+    // Reuse the request-scoped settings snapshot on attempt 0; re-check between
+    // delegated FastAPI retries (cached in settings.ts in prod) so a mid-flight kill switch halts hop 2+.
+    const beforeDispatch = async (recheck = false) => {
+      const currentSettings = recheck ? await withinDeadline(getSystemSettings(), signal) : sysSettings;
+      if (!currentSettings.demoEnabled) {
         throw new SystemSettingsUnavailable();
       }
       signal.throwIfAborted();
@@ -263,7 +291,7 @@ export async function POST(req: Request) {
       ? AbortSignal.any([signal, AbortSignal.timeout(PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS)])
       : signal;
     for (let backendAttempt = 0; fastApiUrl && backendAttempt < 3; backendAttempt++) {
-      await beforeDispatch();
+      await beforeDispatch(backendAttempt > 0);
       const wasDispatched: boolean = dispatched;
       dispatched = true;
       const proxyResult = await withinDeadline(
@@ -273,7 +301,7 @@ export async function POST(req: Request) {
           ip: getClientIp(req),
           requestId,
           input,
-          referenceUrl: parsed.data.referenceUrl,
+          referenceUrl: refParsed.url ? refParsed.url.toString() : '',
           signal: proxySignal,
           backendAttempt,
           backendTimeoutMs: hasLocalProvider
@@ -338,6 +366,29 @@ export async function POST(req: Request) {
       }
       dispatched = wasDispatched || !proxyResult.notStarted;
       if (proxyResult.nextAttempt !== backendAttempt + 1 || proxySignal.aborted) break;
+    }
+
+    if (hasLocalProvider) {
+      const localProviders: Array<'gemini' | 'openrouter'> = [
+        ...(hasGemini ? (['gemini'] as const) : []),
+        ...(hasOpenRouter ? (['openrouter'] as const) : []),
+      ];
+      const maintenance = await withinDeadline(checkAutoMaintenance(localProviders), signal);
+      if (maintenance.underMaintenance) {
+        if (!dispatched) await refund?.();
+        const payload = formatMaintenanceResponse(
+          maintenance.retryAfter,
+          maintenance.retryAfterIso,
+          sysSettings.maintenanceMessage || maintenance.message
+        );
+        return withRequestId(
+          NextResponse.json(payload, {
+            status: 503,
+            headers: { 'Retry-After': String(payload.retryAfter) },
+          }),
+          requestId
+        );
+      }
     }
 
     const local = hasLocalProvider

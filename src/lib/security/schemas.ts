@@ -29,6 +29,12 @@ export const contactRequestSchema = z.object({
   website: z.string().trim().max(200).optional().default(''),
 });
 
+const hexColorField = z
+  .string()
+  .trim()
+  .max(20)
+  .refine((v) => v === '' || HEX_COLOR_RE.test(v), 'Color must be a #RRGGBB hex value.');
+
 export const generateDemoSchema = z.object({
   businessName: z.string().trim().min(1, 'Business Name and Industry are required.').max(80),
   industry: z.string().trim().min(1, 'Business Name and Industry are required.').max(60),
@@ -37,9 +43,9 @@ export const generateDemoSchema = z.object({
   contact: z.string().trim().max(120).optional().default(''),
   referenceUrl: z.string().trim().max(300).optional().default(''),
   referenceMode: z.enum(['preserve', 'rewrite']).optional().default('preserve'),
-  primaryColor: z.string().trim().max(20).optional().default('#2563eb'),
-  accentColor: z.string().trim().max(20).optional().default('#06b6d4'),
-  theme: z.enum(['light', 'dark']).catch('light'),
+  primaryColor: hexColorField.optional().default('#2563eb'),
+  accentColor: hexColorField.optional().default('#06b6d4'),
+  theme: z.enum(['light', 'dark']).default('light'),
 });
 
 export function normalizeHex(value: string | undefined, fallback: string): string {

@@ -28,6 +28,8 @@ const SLASH_MAP: Array<[string, AgentSkillId]> = [
 ];
 
 const URL_EXTRACT_RE = /https?:\/\/[^\s<>"')]+/i;
+const IMAGE_CREATE_RE =
+  /^(?:\/image\s+|(?:generate|create|make|draw|design)\s+(?:me\s+)?(?:an?\s+)?(?:[a-z]+\s+){0,2}(?:image|picture|photo|visual|illustration|backdrop|artwork|logo|icon|wordmark|emblem|poster|flyer|banner|thumbnail|graphic|wallpaper)\b)/i;
 
 /**
  * Deterministic zero-token router. Runs slash prefixes, explicit skill selection,
@@ -62,6 +64,16 @@ export function routeDeterministically(
         extractedText: rest || message,
       };
     }
+  }
+
+  // Image creation requests must beat seo_snapshot / doc_studio keyword hits (e.g. "poster PDF" or "SEO banner")
+  if (IMAGE_CREATE_RE.test(message)) {
+    return {
+      skillId: 'chat',
+      reason: 'inline_image_request',
+      extractedUrl,
+      extractedText: message,
+    };
   }
 
   // Bare URL -> zero-token URL Info Fetch
@@ -127,7 +139,7 @@ export function routeDeterministically(
     return { skillId: 'rag_sandbox', reason: 'keyword:rag', extractedText: message };
   }
 
-  if (/\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:website|landing\s+page|homepage)\b/i.test(lower)) {
+  if (/\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:[a-z]+\s+){0,2}(?:website|landing\s+page|homepage)\b/i.test(lower)) {
     return {
       skillId: 'website_builder',
       reason: 'keyword:website_missing_fields',

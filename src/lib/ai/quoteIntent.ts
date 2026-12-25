@@ -1,7 +1,7 @@
 import type { ChatMessage } from '@/types';
 
 const QUOTE_INTENT_REGEX =
-  /\b(pric(e|ing)|cost|quote|budget|estimate|usd|inr|₹|\$|book|call|consult(ation)?|hire|project|proposal|timeline|mvp|whatsapp|contact|get started|scope)\b/i;
+  /\b(pric(e|ing)|cost|quote|budget|estimate|usd|inr|₹|\$|book\s+(?:a\s+)?(?:call|demo|consultation|session)|schedule\s+(?:a\s+)?call|consult(ation)?|hire\s+(?:us|you|astras|a\s+team|developers?)|proposal|mvp|whatsapp|contact\s+(?:us|info|astras|team)|get\s+started|(?:start|build|quote|scope)\s+(?:a\s+|my\s+|this\s+)?project|(?:project|free)\s+scope|(?:project|delivery|estimated)\s+timeline)\b/i;
 
 export function hasQuoteIntent(text: string): boolean {
   return QUOTE_INTENT_REGEX.test(text);

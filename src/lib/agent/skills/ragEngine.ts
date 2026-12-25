@@ -549,16 +549,21 @@ export function retrieveChunksForQuery(
           : signals[0] === 'fuzzy'
             ? 'fuzzy'
             : 'lexical';
-    return { chunks: normalized, mode, signals };
+    const truncatedNote =
+      chunks.length >= 80
+        ? 'Note: Document reached the 80-chunk cap; later sections may be omitted.'
+        : undefined;
+    return { chunks: normalized, mode, signals, ...(truncatedNote ? { structuredNote: truncatedNote } : {}) };
   }
 
   // Overview / count / broad questions sample across intro, middle, and end
   if (SUMMARY_INTENT_RE.test(query) || COUNT_INTENT_RE.test(query)) {
+    const capNote = chunks.length >= 80 ? ' (80-chunk cap reached)' : '';
     return {
       chunks: sampleRepresentativeChunks(chunks, topK),
       mode: 'overview',
       signals: ['coverage'],
-      structuredNote: `Sampled evenly across ${chunks.length} section${chunks.length === 1 ? '' : 's'}`,
+      structuredNote: `Sampled evenly across ${chunks.length} section${chunks.length === 1 ? '' : 's'}${capNote}`,
     };
   }
 

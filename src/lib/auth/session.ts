@@ -52,22 +52,7 @@ export async function ensureUserProfile(
 
   const db = getAdminDb();
   if (!db) {
-    const role: UserRole = 'user';
-    return {
-      uid: decoded.uid,
-      email,
-      displayName: baseName,
-      photoURL,
-      phone: extras?.phone || '',
-      company: extras?.company || '',
-      useCase: extras?.useCase || '',
-      industry: extras?.industry || '',
-      onboardingCompleted: Boolean(extras?.onboardingCompleted || extras?.useCase),
-      disabled: false,
-      role,
-      plan: 'free',
-      tier: resolveTier(role, 'free'),
-    };
+    throw new Error('Database unavailable for profile verification.');
   }
 
   const ref = db.collection('users').doc(decoded.uid);
@@ -242,6 +227,7 @@ export function buildSignedContextHeaders(
   const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
   const headers: Record<string, string> = {
     'X-Request-Id': requestId,
+    'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
     'X-User-Id': user.uid,
     'X-User-Tier': user.tier,
   };

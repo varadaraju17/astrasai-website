@@ -3,6 +3,8 @@ import { requireActiveUser } from '@/lib/auth/authorize';
 import { buildCacheKey, cacheGet, cacheSet } from '@/lib/cache/redisCache';
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { getSystemSettings } from '@/lib/system/settings';
+import { rateLimitedResponse } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 import { getProviderBudgetSnapshot, type ProviderBudgetStatus } from '@/lib/security/providerBudget';
 import { isConfiguredValue } from '@/lib/env';
 
@@ -44,6 +46,11 @@ export async function GET(req: Request) {
   const authorization = await requireActiveUser(req, 'admin');
   if (authorization.response) return authorization.response;
 
+  const limit = await checkRateLimit('admin-overview', authorization.user.uid, 20, 60);
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many requests. Please slow down.', limit.retryAfter);
+  }
+
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
   const settings = await getSystemSettings().catch(() => null);
   if (!settings)
@@ -82,7 +89,7 @@ export async function GET(req: Request) {
           db.collection('saved_previews').count().get(),
           events.count().get(),
           events.where('ok', '==', false).count().get(),
-          events.limit(500).get(),
+          events.orderBy('createdAt', 'desc').limit(500).get(),
         ]);
       totalUsers = usersCount.data().count;
       activeToday = activeCount.data().count;

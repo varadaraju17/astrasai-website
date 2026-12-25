@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getOptionalAuthUser } from '@/lib/auth/session';
 import { fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import {
@@ -11,6 +12,7 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -22,7 +24,22 @@ const urlInspectorSchema = z.object({
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
 
-  const limit = await checkRateLimit('url-inspector', getClientIp(req), 12, 60);
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'fetch_url')) {
+      const user = await getOptionalAuthUser(req);
+      if (user?.role !== 'admin') {
+        return NextResponse.json(
+          { error: 'URL Inspector is currently paused by the administrator.' },
+          { status: 503 }
+        );
+      }
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const limit = await checkRateLimit('url-inspector', getClientIp(req), 12, 60, req.signal);
   if (!limit.ok) {
     return rateLimitedResponse('Too many inspection requests. Please wait a moment.', limit.retryAfter);
   }

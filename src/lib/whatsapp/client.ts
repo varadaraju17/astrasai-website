@@ -3,8 +3,9 @@ import { z } from 'zod';
 const GRAPH_VERSION = 'v25.0';
 const MAX_MEDIA_BYTES = 3_500_000;
 const MAX_TEXT_CHARS = 4000;
+const MAX_MEDIA_REDIRECTS = 3;
 
-const ALLOWED_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|facebook\.com|whatsapp\.net)$/i;
+const ALLOWED_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|fbcdn\.net|whatsapp\.net)$/i;
 
 export interface ParsedWhatsAppMessage {
   id: string;
@@ -64,7 +65,7 @@ const webhookPayloadSchema = z.object({
 });
 
 /**
- * SSRF allowlist for Meta WhatsApp media download URLs.
+ * SSRF allowlist for Meta WhatsApp media download URLs (`*.fbsbx.com`, `*.fbcdn.net`, `*.whatsapp.net`).
  */
 export function isAllowedMetaMediaUrl(rawUrl: string): boolean {
   try {
@@ -162,6 +163,38 @@ export async function sendWhatsAppText(to: string, body: string): Promise<boolea
   }
 }
 
+async function readStreamCapped(
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<Uint8Array | null> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    if (total === 0) return null;
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged;
+  } catch {
+    await reader.cancel().catch(() => {});
+    return null;
+  }
+}
+
 export async function downloadWhatsAppMedia(
   mediaId: string
 ): Promise<{ ok: true; bytes: Uint8Array; mimeType: string } | { ok: false; reason: string }> {
@@ -190,19 +223,53 @@ export async function downloadWhatsAppMedia(
       return { ok: false, reason: 'file_too_large' };
     }
 
-    const fileRes = await fetch(meta.url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!fileRes.ok) return { ok: false, reason: 'download_failed' };
+    let currentUrl = meta.url;
+    let fileRes: Response | null = null;
 
-    const buf = await fileRes.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > MAX_MEDIA_BYTES) {
+    for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop++) {
+      if (!isAllowedMetaMediaUrl(currentUrl)) {
+        return { ok: false, reason: 'unsafe_media_url' };
+      }
+      const res = await fetch(currentUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        await res.body?.cancel().catch(() => {});
+        if (!location || hop === MAX_MEDIA_REDIRECTS) {
+          return { ok: false, reason: 'unsafe_redirect' };
+        }
+        try {
+          currentUrl = new URL(location, currentUrl).toString();
+        } catch {
+          return { ok: false, reason: 'unsafe_redirect' };
+        }
+        continue;
+      }
+      fileRes = res;
+      break;
+    }
+
+    if (!fileRes || !fileRes.ok || !fileRes.body) {
+      return { ok: false, reason: 'download_failed' };
+    }
+
+    const declaredSize = Number(fileRes.headers.get('content-length') || 0);
+    if (Number.isFinite(declaredSize) && declaredSize > MAX_MEDIA_BYTES) {
+      await fileRes.body.cancel().catch(() => {});
       return { ok: false, reason: 'file_too_large' };
     }
+
+    const bytes = await readStreamCapped(fileRes.body, MAX_MEDIA_BYTES);
+    if (!bytes) {
+      return { ok: false, reason: 'file_too_large' };
+    }
+
     return {
       ok: true,
-      bytes: new Uint8Array(buf),
+      bytes,
       mimeType: meta.mime_type || fileRes.headers.get('content-type') || 'application/octet-stream',
     };
   } catch {

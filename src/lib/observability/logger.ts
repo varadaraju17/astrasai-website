@@ -12,13 +12,13 @@ export interface StructuredLogFields {
  */
 export function logEvent(fields: StructuredLogFields): void {
   const payload = {
+    ...(fields.meta ? fields.meta : {}),
     ts: new Date().toISOString(),
     service: 'astrasai-web',
     event: fields.event,
     requestId: fields.requestId,
     ...(fields.status ? { status: fields.status } : {}),
     ...(typeof fields.latencyMs === 'number' ? { latencyMs: fields.latencyMs } : {}),
-    ...(fields.meta ? fields.meta : {}),
   };
   if (fields.status === 'error') {
     console.error(JSON.stringify(payload));

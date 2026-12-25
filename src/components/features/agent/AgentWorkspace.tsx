@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AGENT_SKILLS } from '@/lib/agent/registry';
 import { StudioMark } from '@/components/ui/EnterpriseUI';
+import { PENDING_POSTER_BG_KEY } from '@/lib/marketing/imagePresets';
 import type { AgentRunResponse, ClaimEvidenceItem, DocSection } from '@/lib/agent/types';
 import type { AgentSkillId } from '@/types';
 
@@ -43,6 +44,12 @@ const SUGGESTIONS: Array<{
   kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'rag';
 }> = [
   {
+    title: 'Generate an HD image',
+    desc: 'Studio visuals right in chat',
+    command: 'generate an image of a modern luxury dental clinic interior with warm natural light',
+    kind: 'brand',
+  },
+  {
     title: 'Audit a website SEO',
     desc: '10 technical checks & score',
     command: '/seo https://astrasai.in',
@@ -67,16 +74,10 @@ const SUGGESTIONS: Array<{
     kind: 'docs',
   },
   {
-    title: 'Ask about AI strategy',
-    desc: 'Live Q&A with Astras Agent',
-    command: 'How can an AI agent automate lead capture and customer support for my business?',
+    title: 'Plan a marketing campaign',
+    desc: 'Strategy, hooks & content ideas',
+    command: 'Create a 7-day Instagram content plan to get leads for an AI agency in Bangalore.',
     kind: 'rag',
-  },
-  {
-    title: 'Audit vendor invoices',
-    desc: 'Open private CSV auditor',
-    command: '/audit',
-    kind: 'invoice',
   },
 ];
 
@@ -173,6 +174,50 @@ function AssistantPayload({ run }: { run: AgentRunResponse }) {
             ))}
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (run.cardType === 'image_card') {
+    const dataUrl = String(run.data.dataUrl || '');
+    const usedPrompt = String(run.data.usedPrompt || run.data.prompt || '');
+    return (
+      <div className="space-y-3">
+        <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050812]">
+          <img
+            src={dataUrl}
+            alt={String(run.data.prompt || 'Generated visual')}
+            className="w-full max-h-[420px] object-contain"
+          />
+        </div>
+        {usedPrompt && (
+          <p className="text-xs text-[#94A3B8] leading-relaxed">
+            <strong className="text-[#CBD5E1]">Art direction:</strong> {usedPrompt}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={dataUrl}
+            download="astras-ai-image.jpg"
+            className="px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#050812] text-xs font-semibold text-[#E2E8F0] hover:border-cyan-400/40 inline-flex items-center gap-1.5"
+          >
+            Download Image
+          </a>
+          <Link
+            href="/tools/marketing-studio"
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem(PENDING_POSTER_BG_KEY, dataUrl);
+              } catch {
+                // Ignore storage quota errors
+              }
+            }}
+            className="aurora-btn px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            Open in Poster Designer
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
     );
   }
@@ -343,10 +388,19 @@ export default function AgentWorkspace() {
     }
     setLoading(true);
     try {
+      const history = entries.slice(-4).flatMap((e) => {
+        const turns: Array<{ role: 'user' | 'assistant'; content: string }> = [
+          { role: 'user', content: e.userMessage.slice(0, 1200) },
+        ];
+        if (e.response?.cardType === 'markdown') {
+          turns.push({ role: 'assistant', content: String(e.response.data.content || '').slice(0, 1500) });
+        }
+        return turns;
+      });
       const res = await fetch('/api/agent/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, history }),
       });
       const data = (await res.json().catch(() => null)) as
         | (AgentRunResponse & { error?: string })
@@ -403,6 +457,26 @@ export default function AgentWorkspace() {
           <p className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
             Studios
           </p>
+          <Link
+            href="/tools/image-studio"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/[0.05] transition-colors"
+          >
+            <StudioMark kind="brand" className="w-5 h-5 shrink-0" />
+            <span className="text-xs font-medium text-[#CBD5E1] group-hover:text-white truncate flex-1">
+              AI Image Studio
+            </span>
+            <ArrowUpRight className="w-3 h-3 text-[#94A3B8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+          </Link>
+          <Link
+            href="/tools/marketing-studio"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/[0.05] transition-colors"
+          >
+            <StudioMark kind="brand" className="w-5 h-5 shrink-0" />
+            <span className="text-xs font-medium text-[#CBD5E1] group-hover:text-white truncate flex-1">
+              Marketing &amp; Poster Studio
+            </span>
+            <ArrowUpRight className="w-3 h-3 text-[#94A3B8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+          </Link>
           {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').map((skill) => (
             <Link
               key={skill.id}

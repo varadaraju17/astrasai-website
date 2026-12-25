@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
-import { syncChunksToFirestoreVectors, upsertRagWorkspace } from '@/lib/agent/rag/firestoreVectorStore';
-import { scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
+import {
+  isValidEmbeddingVector,
+  type RagAclTag,
+  syncChunksToFirestoreVectors,
+  upsertRagWorkspace,
+  WorkspaceNotFoundError,
+} from '@/lib/agent/rag/firestoreVectorStore';
+import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
+import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM } from '@/lib/agent/rag/vectorStore';
 import {
   forbiddenOriginResponse,
@@ -11,7 +18,9 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { checkAutoMaintenance, formatMaintenanceResponse } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -36,14 +45,43 @@ const syncSchema = z.object({
     .max(60),
 });
 
+function sanitizeLabelText(raw: string, maxLen: number): string {
+  return raw
+    .replace(/[\r\n[\]\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
 
-  const dailyLimit = user.role === 'admin' ? 40 : user.plan === 'pro' ? 20 : 5;
-  const quota = await checkRateLimit(`rag-sync-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400);
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'rag_sandbox') && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Cloud knowledge sync is currently paused.' },
+        { status: 503 }
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const maintenance = await checkAutoMaintenance(['gemini']);
+  if (maintenance.underMaintenance && !isAdmin) {
+    return NextResponse.json(
+      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
+    );
+  }
+
+  const dailyLimit = isAdmin ? 40 : user.plan === 'pro' ? 20 : 5;
+  const quota = await checkRateLimit(`rag-sync-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector sync limit reached.', quota.retryAfter);
   }
@@ -64,26 +102,55 @@ export async function POST(req: Request) {
     );
   }
 
-  const flaggedCount = parsed.data.chunks.filter(
-    (c) => !scanForPromptInjection(c.text).safe
-  ).length;
+  // Reject zero, NaN, or Infinity vectors explicitly
+  for (const chunk of parsed.data.chunks) {
+    if (!isValidEmbeddingVector(chunk.vector)) {
+      return NextResponse.json(
+        { error: 'One or more chunk embeddings are invalid (zero or non-finite vector).' },
+        { status: 400 }
+      );
+    }
+  }
+
+  let flaggedCount = 0;
+  let redactedCount = 0;
+  const preparedChunks = parsed.data.chunks.map((c) => {
+    const labelScan = scanForPromptInjection(c.label);
+    const headingScan = scanForPromptInjection(c.heading);
+    const textScan = scanForPromptInjection(c.text);
+    const isUnsafe = !labelScan.safe || !headingScan.safe || !textScan.safe;
+    if (isUnsafe) flaggedCount += 1;
+
+    const cleanLabel = redactPiiText(sanitizeLabelText(labelScan.sanitizedText, 60));
+    const cleanHeading = redactPiiText(sanitizeLabelText(headingScan.sanitizedText, 120));
+    const cleanText = redactPiiText(textScan.sanitizedText);
+    redactedCount += cleanLabel.redactionCount + cleanHeading.redactionCount + cleanText.redactionCount;
+
+    const aclTag: RagAclTag = isUnsafe ? 'quarantined' : parsed.data.aclTag;
+    return {
+      id: c.id,
+      label: cleanLabel.redactedText || `Source #${c.id}`,
+      heading: cleanHeading.redactedText,
+      text: cleanText.redactedText,
+      aclTag,
+      vector: l2Normalize(c.vector),
+    };
+  });
 
   try {
     const ws = await upsertRagWorkspace({
       userId: user.uid,
       name: parsed.data.workspaceName,
       workspaceId: parsed.data.workspaceId,
+      isAdmin,
     });
 
     const { syncedCount } = await syncChunksToFirestoreVectors({
       userId: user.uid,
       workspaceId: ws.id,
       docCount: parsed.data.docCount,
-      chunks: parsed.data.chunks.map((c) => ({
-        ...c,
-        text: scanForPromptInjection(c.text).sanitizedText,
-        aclTag: parsed.data.aclTag,
-      })),
+      isAdmin,
+      chunks: preparedChunks,
     });
 
     return NextResponse.json(
@@ -92,10 +159,15 @@ export async function POST(req: Request) {
         workspaceName: ws.name,
         syncedCount,
         flaggedInjectionChunks: flaggedCount,
+        quarantinedChunks: flaggedCount,
+        redactedPiiCount: redactedCount,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch {
+  } catch (err) {
+    if (err instanceof WorkspaceNotFoundError) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
     return NextResponse.json(
       { error: 'Could not sync your knowledge base to the cloud right now.' },
       { status: 503 }

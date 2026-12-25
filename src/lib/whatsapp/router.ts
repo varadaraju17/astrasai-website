@@ -1,34 +1,56 @@
 import crypto from 'node:crypto';
-import { checkRateLimit } from '@/lib/security/rateLimit';
-import { parseWhatsAppWebhookMessages, sendWhatsAppText } from '@/lib/whatsapp/client';
+import { checkRateLimit, reserveIdempotencyKey } from '@/lib/security/rateLimit';
+import {
+  type ParsedWhatsAppMessage,
+  parseWhatsAppWebhookMessages,
+  sendWhatsAppText,
+} from '@/lib/whatsapp/client';
 import { generateWhatsAppReply } from '@/lib/whatsapp/handlers';
+
+const PER_MESSAGE_TIMEOUT_MS = 18_000;
 
 function hashSender(from: string): string {
   return crypto.createHash('sha256').update(from).digest('hex').slice(0, 16);
 }
 
+async function processSingleMessage(msg: ParsedWhatsAppMessage): Promise<boolean> {
+  // Idempotency guard per Meta `wamid` (24-hr TTL) — skip webhook retries silently
+  const idem = await reserveIdempotencyKey('wa-msg', msg.id, 86_400);
+  if (idem === 'duplicate') return false;
+
+  const quota = await checkRateLimit('wa-sender', hashSender(msg.from), 12, 60);
+  if (!quota.ok) return false;
+
+  const reply = await Promise.race([
+    generateWhatsAppReply(msg),
+    new Promise<string>((resolve) =>
+      setTimeout(
+        () => resolve('Thanks for messaging Astras AI! Processing took a bit longer than usual — please try again shortly.'),
+        PER_MESSAGE_TIMEOUT_MS
+      )
+    ),
+  ]);
+
+  return sendWhatsAppText(msg.from, reply);
+}
+
 /**
  * Processes verified Meta WhatsApp Cloud API messages safely:
- * - Rate limits per hashed sender (prevents quota/abuse drain without logging phone numbers)
- * - Replies via Meta Graph API within the free 24-hr inbound service window
+ * - Deduplicates repeated webhook deliveries by `wamid` (24h idempotency key)
+ * - Rate limits per hashed sender (no PII in Redis keys)
+ * - Runs messages concurrently with a bounded per-message timeout inside `after()`
  */
 export async function handleWhatsAppWebhookPayload(
   payload: unknown
 ): Promise<{ handled: number; skipped: number }> {
   const messages = parseWhatsAppWebhookMessages(payload);
+  if (messages.length === 0) return { handled: 0, skipped: 0 };
+
+  const results = await Promise.allSettled(messages.map((msg) => processSingleMessage(msg)));
   let handled = 0;
   let skipped = 0;
-
-  for (const msg of messages) {
-    const quota = await checkRateLimit('wa-sender', hashSender(msg.from), 12, 60);
-    if (!quota.ok) {
-      skipped += 1;
-      continue;
-    }
-
-    const reply = await generateWhatsAppReply(msg);
-    const sent = await sendWhatsAppText(msg.from, reply);
-    if (sent) handled += 1;
+  for (const r of results) {
+    if (r.status === 'fulfilled' && r.value) handled += 1;
     else skipped += 1;
   }
 

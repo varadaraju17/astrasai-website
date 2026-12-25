@@ -8,7 +8,8 @@ export type AgentCardType =
   | 'seo_scorecard'
   | 'audit_report'
   | 'doc_preview'
-  | 'claim_evidence';
+  | 'claim_evidence'
+  | 'image_card';
 
 export interface AgentTraceStep {
   step: string;

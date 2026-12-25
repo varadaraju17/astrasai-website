@@ -1,14 +1,18 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { deleteRagWidgetCascade } from '@/lib/agent/rag/firestoreVectorStore';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
   isAllowedOrigin,
   payloadTooLargeResponse,
+  rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 
@@ -25,10 +29,45 @@ const widgetSchema = z.object({
   active: z.boolean().default(true),
 });
 
+function sanitizeWidgetOrigin(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:') return parsed.origin;
+    if (parsed.protocol === 'http:' && parsed.hostname === 'localhost') return parsed.origin;
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+async function assertRagEnabled(isAdmin: boolean): Promise<NextResponse | null> {
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'rag_sandbox') && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Assistant widgets are currently paused.' },
+        { status: 503 }
+      );
+    }
+    return null;
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+}
+
 export async function GET(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
+  const isAdmin = auth.user.role === 'admin';
+
+  const disabled = await assertRagEnabled(isAdmin);
+  if (disabled) return disabled;
+
+  const rate = await checkRateLimit('rag-widget-read', auth.user.uid, 60, 60, req.signal);
+  if (!rate.ok) {
+    return rateLimitedResponse('Too many widget requests. Please wait a moment.', rate.retryAfter);
+  }
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
@@ -36,7 +75,7 @@ export async function GET(req: Request) {
   const snap = await db
     .collection('rag_widgets')
     .where('userId', '==', auth.user.uid)
-    .limit(25)
+    .limit(50)
     .get();
 
   const widgets = snap.docs.map((doc) => {
@@ -58,6 +97,16 @@ export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
+  const { user } = auth;
+  const isAdmin = user.role === 'admin';
+
+  const disabled = await assertRagEnabled(isAdmin);
+  if (disabled) return disabled;
+
+  const rate = await checkRateLimit('rag-widget-write', user.uid, 20, 60, req.signal);
+  if (!rate.ok) {
+    return rateLimitedResponse('Too many widget updates. Please wait a moment.', rate.retryAfter);
+  }
 
   const body = await readJsonWithLimit(req, 4096);
   if (!body.ok) {
@@ -78,27 +127,35 @@ export async function POST(req: Request) {
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
   const wsDoc = await db.collection('rag_workspaces').doc(parsed.data.workspaceId).get();
-  if (!wsDoc.exists || wsDoc.data()?.userId !== auth.user.uid) {
+  if (!wsDoc.exists || (wsDoc.data()?.userId !== user.uid && !isAdmin)) {
     return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   }
+  const ownerUid = String(wsDoc.data()?.userId || user.uid);
 
-  const sanitizedOrigins = parsed.data.allowedOrigins
-    .map((o) => {
-      try {
-        return new URL(o).origin;
-      } catch {
-        return '';
-      }
-    })
-    .filter((o) => o.startsWith('https://') || o.startsWith('http://localhost'));
+  const cap = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;
+  const existingSnap = await db
+    .collection('rag_widgets')
+    .where('userId', '==', ownerUid)
+    .select()
+    .get();
+  if (existingSnap.size >= cap && !isAdmin) {
+    return NextResponse.json(
+      { error: `Widget limit reached (${cap} max on your current plan).` },
+      { status: 403 }
+    );
+  }
+
+  const sanitizedOrigins = Array.from(
+    new Set(parsed.data.allowedOrigins.map(sanitizeWidgetOrigin).filter(Boolean))
+  );
 
   const ref = await db.collection('rag_widgets').add({
-    userId: auth.user.uid,
+    userId: ownerUid,
     workspaceId: parsed.data.workspaceId,
     name: parsed.data.name,
     primaryColor: parsed.data.primaryColor,
     greeting: parsed.data.greeting,
-    allowedOrigins: Array.from(new Set(sanitizedOrigins)),
+    allowedOrigins: sanitizedOrigins,
     active: parsed.data.active,
     createdAt: FieldValue.serverTimestamp(),
   });
@@ -108,7 +165,7 @@ export async function POST(req: Request) {
       widget: {
         id: ref.id,
         ...parsed.data,
-        allowedOrigins: Array.from(new Set(sanitizedOrigins)),
+        allowedOrigins: sanitizedOrigins,
       },
     },
     { headers: { 'Cache-Control': 'no-store' } }
@@ -119,21 +176,28 @@ export async function DELETE(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
+  const isAdmin = auth.user.role === 'admin';
+
+  const disabled = await assertRagEnabled(isAdmin);
+  if (disabled) return disabled;
+
+  const rate = await checkRateLimit('rag-widget-del', auth.user.uid, 15, 60, req.signal);
+  if (!rate.ok) {
+    return rateLimitedResponse('Too many delete requests. Please wait a moment.', rate.retryAfter);
+  }
 
   const id = new URL(req.url).searchParams.get('id')?.trim() || '';
   if (!id || id.length > 80) {
     return NextResponse.json({ error: 'Missing widget id.' }, { status: 400 });
   }
 
-  const db = getAdminDb();
-  if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
-
-  const ref = db.collection('rag_widgets').doc(id);
-  const snap = await ref.get();
-  if (!snap.exists || snap.data()?.userId !== auth.user.uid) {
-    return NextResponse.json({ error: 'Widget not found.' }, { status: 404 });
+  try {
+    const deleted = await deleteRagWidgetCascade(auth.user.uid, id, isAdmin);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Widget not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ deleted: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Could not delete widget.' }, { status: 503 });
   }
-
-  await ref.delete();
-  return NextResponse.json({ deleted: true }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -134,17 +134,17 @@ describe('http security helpers', () => {
 });
 
 describe('referenceExtractor', () => {
-  it('strips scripts/styles and extracts title, headings, nav links, and colors', () => {
+  it('strips scripts/styles before color extraction and decodes Unicode entities', () => {
     const html = `
       <html><head>
         <title>Test Studio</title>
         <meta name="description" content="Creative engineering studio">
-        <style>a { color: #2563eb; background: #06b6d4; }</style>
+        <style>a { color: #999999; }</style>
       </head><body>
         <script>alert('bad')</script>
         <nav><a href="#services">Services</a><a href="#contact">Contact</a></nav>
         <h1>Ship Great Software</h1>
-        <p>We craft fast, reliable AI-powered websites for global startups.</p>
+        <p style="color: #2563eb;">Plans start at &#8377;15,000 &mdash; fast, reliable AI-powered websites.</p>
       </body></html>
     `;
     const summary = extractReferenceSummaryFromHtml(html, 'https://test.example');
@@ -154,6 +154,9 @@ describe('referenceExtractor', () => {
     expect(summary?.navItems).toContain('Services');
     expect(summary?.headings).toContain('Ship Great Software');
     expect(summary?.colorHints).toContain('#2563eb');
+    expect(summary?.colorHints).not.toContain('#999999');
+    expect(summary?.bodyExcerpt).toContain('₹15,000');
+    expect(summary?.bodyExcerpt).toContain('—');
     expect(summary?.bodyExcerpt).not.toContain('alert');
   });
 });

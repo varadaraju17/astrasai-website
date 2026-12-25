@@ -100,6 +100,15 @@ export const claimEvidenceCardSchema = z.object({
   disclaimer: z.string().max(400),
 });
 
+export const imageCardSchema = z.object({
+  dataUrl: z.string().max(4_000_000),
+  prompt: z.string().max(600),
+  usedPrompt: z.string().max(800),
+  width: z.number().int().min(256).max(2048),
+  height: z.number().int().min(256).max(2048),
+  studioHref: z.string().max(120).optional(),
+});
+
 const CARD_SCHEMAS: Record<AgentCardType, z.ZodTypeAny> = {
   markdown: markdownCardSchema,
   missing_fields: missingFieldsCardSchema,
@@ -109,6 +118,7 @@ const CARD_SCHEMAS: Record<AgentCardType, z.ZodTypeAny> = {
   audit_report: z.record(z.string(), z.unknown()),
   doc_preview: docDocumentSchema,
   claim_evidence: claimEvidenceCardSchema,
+  image_card: imageCardSchema,
 };
 
 export function validateCardPayload(
@@ -123,6 +133,15 @@ export function validateCardPayload(
 
 export const agentRunRequestSchema = z.object({
   message: z.string().trim().min(1).max(4000),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(2000),
+      })
+    )
+    .max(10)
+    .optional(),
   skillId: z
     .enum([
       'chat',

@@ -5,7 +5,13 @@ import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { isBootstrapAdmin, resolveAccountRole } from '@/lib/auth/adminRole';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
-import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
+import {
+  forbiddenOriginResponse,
+  isAllowedOrigin,
+  rateLimitedResponse,
+  readJsonWithLimit,
+} from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 import { logAdminAction } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
@@ -26,10 +32,20 @@ export async function GET(req: Request) {
   const authorization = await requireActiveUser(req, 'admin');
   if (authorization.response) return authorization.response;
 
+  const limit = await checkRateLimit('admin-users-get', authorization.user.uid, 30, 60);
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many requests. Please slow down.', limit.retryAfter);
+  }
+
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
-  const snap = await db.collection('users').limit(200).get();
+  let snap;
+  try {
+    snap = await db.collection('users').orderBy('createdAt', 'desc').limit(200).get();
+  } catch {
+    return NextResponse.json({ error: 'Could not load users.' }, { status: 503 });
+  }
   const candidates = snap.docs.filter((doc) => {
     const email = doc.get('email');
     return (
@@ -104,6 +120,11 @@ export async function PATCH(req: Request) {
   if (authorization.response) return authorization.response;
   const { user: admin } = authorization;
 
+  const limit = await checkRateLimit('admin-users-patch', admin.uid, 30, 60);
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many user updates. Please slow down.', limit.retryAfter);
+  }
+
   const bodyResult = await readJsonWithLimit(req, 8 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
 
@@ -164,25 +185,30 @@ export async function PATCH(req: Request) {
   }
   if (changes.length === 0) return NextResponse.json({ ok: true });
 
-  const result = await db.runTransaction(async (transaction) => {
-    const actorRef = db.collection('users').doc(admin.uid);
-    const [actor, existing] = await transaction.getAll(actorRef, ref);
-    const actorData = actor.data();
-    if (
-      !actorData ||
-      actorData.disabled === true ||
-      actorData.deletionPending === true ||
-      resolveAccountRole(actorData, admin.email) !== 'admin'
-    )
-      return { status: 403 } as const;
-    if (!existing.exists || existing.get('deletionPending') === true)
-      return { status: 404 } as const;
-    transaction.update(ref, updates);
-    return {
-      status: 200,
-      targetEmail: (existing.get('email') as string | undefined) || uid,
-    } as const;
-  });
+  let result: { status: 403 } | { status: 404 } | { status: 200; targetEmail: string };
+  try {
+    result = await db.runTransaction(async (transaction) => {
+      const actorRef = db.collection('users').doc(admin.uid);
+      const [actor, existing] = await transaction.getAll(actorRef, ref);
+      const actorData = actor.data();
+      if (
+        !actorData ||
+        actorData.disabled === true ||
+        actorData.deletionPending === true ||
+        resolveAccountRole(actorData, admin.email) !== 'admin'
+      )
+        return { status: 403 } as const;
+      if (!existing.exists || existing.get('deletionPending') === true)
+        return { status: 404 } as const;
+      transaction.update(ref, updates);
+      return {
+        status: 200,
+        targetEmail: (existing.get('email') as string | undefined) || uid,
+      } as const;
+    });
+  } catch {
+    return NextResponse.json({ error: 'Could not update user.' }, { status: 503 });
+  }
   if (result.status !== 200) {
     return NextResponse.json(
       { error: result.status === 403 ? 'Forbidden.' : 'User not found.' },

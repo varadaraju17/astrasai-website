@@ -2,7 +2,8 @@ import type { TokenUsage } from '@/types';
 import {
   COMPLETION_USAGE_FIELDS,
   GEMINI_USAGE_FIELDS,
-  isPreDispatchFailure,
+  isRetryableProviderError,
+  parseRetryAfterSeconds,
   readProviderUsage,
 } from '@/lib/ai/telemetry';
 import { SYSTEM_PROMPT, extractHtmlDocument } from '@/lib/demo/prompt';
@@ -14,6 +15,7 @@ export interface ProviderResult {
   usage?: TokenUsage;
   unconfirmed?: boolean;
   failure?: string;
+  cooldownSeconds?: number;
 }
 
 export async function callGemini(
@@ -43,36 +45,52 @@ export async function callGemini(
     );
 
     if (!res.ok) {
+      const status = res.status;
+      const retryHeader = res.headers.get('retry-after');
       void res.body?.cancel().catch(() => {});
+      const retryable = isRetryableProviderError(null, status, signal);
       return {
         html: null,
-        unconfirmed: res.status === 408 || res.status === 504,
-        failure: `http_${res.status}`,
+        unconfirmed: !retryable && (status === 408 || status === 504),
+        failure: `http_${status}`,
+        ...(status === 429 || status === 503 || status === 408 || status === 504
+          ? { cooldownSeconds: parseRetryAfterSeconds(retryHeader, status === 429 ? 60 : 30) }
+          : {}),
       };
     }
     const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
-        totalTokenCount?: number;
-      };
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        finishReason?: string;
+      }>;
+      usageMetadata?: unknown;
     } | null;
 
     const text =
       data?.candidates?.[0]?.content?.parts
-        ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
+        ?.filter((part) => !part.thought && typeof part.text === 'string')
+        .map((part) => part.text)
         .join('') ?? '';
 
     const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
+    const finishReason = data?.candidates?.[0]?.finishReason;
+    if (finishReason === 'SAFETY' || finishReason === 'RECITATION') {
+      return { html: null, usage, failure: `finish_${finishReason.toLowerCase()}` };
+    }
 
     return { html: extractHtmlDocument(text), usage };
   } catch (error) {
-    const safe = isPreDispatchFailure(error);
+    if (signal.aborted) {
+      return { html: null, unconfirmed: true, failure: 'caller_aborted' };
+    }
+    const retryable = isRetryableProviderError(error, undefined, signal);
+    const isTimeout =
+      error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     return {
       html: null,
-      unconfirmed: !safe,
-      failure: safe ? 'pre_dispatch' : 'unconfirmed_response',
+      unconfirmed: !retryable,
+      failure: isTimeout ? 'provider_timeout' : retryable ? 'retryable_error' : 'unconfirmed_response',
+      ...(isTimeout ? { cooldownSeconds: 30 } : {}),
     };
   }
 }
@@ -99,37 +117,55 @@ export async function callOpenRouter(
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userPrompt },
         ],
+        temperature: 0.72,
         max_tokens: 8192,
       }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     });
 
     if (!res.ok) {
+      const status = res.status;
+      const retryHeader = res.headers.get('retry-after');
       void res.body?.cancel().catch(() => {});
+      const retryable = isRetryableProviderError(null, status, signal);
       return {
         html: null,
-        unconfirmed: res.status === 408 || res.status === 504,
-        failure: `http_${res.status}`,
+        unconfirmed: !retryable && (status === 408 || status === 504),
+        failure: `http_${status}`,
+        ...(status === 429 || status === 503 || status === 408 || status === 504
+          ? { cooldownSeconds: parseRetryAfterSeconds(retryHeader, status === 429 ? 60 : 30) }
+          : {}),
       };
     }
     const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-      usage?: {
-        prompt_tokens?: number;
-        completion_tokens?: number;
-        total_tokens?: number;
-      };
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }>;
+      usage?: unknown;
     } | null;
 
     const usage = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS);
+    const finishReason = data?.choices?.[0]?.finish_reason;
+    const html = extractHtmlDocument(data?.choices?.[0]?.message?.content ?? '');
 
-    return { html: extractHtmlDocument(data?.choices?.[0]?.message?.content ?? ''), usage };
+    if (!html && finishReason === 'length') {
+      return { html: null, usage, failure: 'truncated_length' };
+    }
+    if (!html && finishReason === 'content_filter') {
+      return { html: null, usage, failure: 'content_filter' };
+    }
+
+    return { html, usage };
   } catch (error) {
-    const safe = isPreDispatchFailure(error);
+    if (signal.aborted) {
+      return { html: null, unconfirmed: true, failure: 'caller_aborted' };
+    }
+    const retryable = isRetryableProviderError(error, undefined, signal);
+    const isTimeout =
+      error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     return {
       html: null,
-      unconfirmed: !safe,
-      failure: safe ? 'pre_dispatch' : 'unconfirmed_response',
+      unconfirmed: !retryable,
+      failure: isTimeout ? 'provider_timeout' : retryable ? 'retryable_error' : 'unconfirmed_response',
+      ...(isTimeout ? { cooldownSeconds: 30 } : {}),
     };
   }
 }

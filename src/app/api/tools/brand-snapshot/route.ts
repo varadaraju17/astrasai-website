@@ -11,7 +11,12 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+  recordProviderTokens,
+  reserveProviderCall,
+} from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
@@ -24,6 +29,34 @@ const brandSnapshotSchema = z.object({
   region: z.string().trim().max(60).optional().default('India'),
   consentFreeTierAi: z.literal(true),
 });
+
+function sanitizePromptField(raw: string): string {
+  return raw
+    .replace(/[\r\n\u0000-\u001F\u007F<>[\]{}`"]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isBrandMentioned(excerpt: string, brandName: string): boolean {
+  const escaped = escapeRegExp(brandName.trim());
+  if (!escaped) return false;
+  const re = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i');
+  return re.test(excerpt);
+}
+
+const POSITIVE_CUE_RE =
+  /\b(?:leader|leading|popular|trusted|best|top|renowned|innovative|strong|widely|recommended|known\s+for|specializ(?:es|ing)|flagship|premier)\b/i;
+
+function classifyMentionSentiment(excerpt: string, brandName: string, mentioned: boolean): 'positive' | 'neutral' | 'absent' {
+  if (!mentioned) return 'absent';
+  const idx = excerpt.toLowerCase().indexOf(brandName.toLowerCase());
+  const window = idx >= 0 ? excerpt.slice(Math.max(0, idx - 60), idx + brandName.length + 140) : excerpt;
+  return POSITIVE_CUE_RE.test(window) ? 'positive' : 'neutral';
+}
 
 async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
   const budget = await reserveProviderCall('gemini');
@@ -44,7 +77,10 @@ async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandM
     if (!res.ok) return null;
     const data = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: { totalTokenCount?: number };
     } | null;
+    const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
+    if (totalTokens > 0) void recordProviderTokens('gemini', totalTokens).catch(() => {});
     const text =
       data?.candidates?.[0]?.content?.parts
         ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
@@ -82,7 +118,10 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
     if (!res.ok) return null;
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
+      usage?: { total_tokens?: number };
     } | null;
+    const totalTokens = Number(data?.usage?.total_tokens || 0);
+    if (totalTokens > 0) void recordProviderTokens('groq', totalTokens).catch(() => {});
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
@@ -125,7 +164,10 @@ async function queryOpenRouterSample(
     const data = (await res.json().catch(() => null)) as {
       model?: string;
       choices?: Array<{ message?: { content?: string } }>;
+      usage?: { total_tokens?: number };
     } | null;
+    const totalTokens = Number(data?.usage?.total_tokens || 0);
+    if (totalTokens > 0) void recordProviderTokens('openrouter', totalTokens).catch(() => {});
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
@@ -147,10 +189,11 @@ export async function POST(req: Request) {
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
 
   try {
     const settings = await getSystemSettings();
-    if (!isSkillEnabled(settings, 'brand_snapshot') && user.role !== 'admin') {
+    if (!isSkillEnabled(settings, 'brand_snapshot') && !isAdmin) {
       return NextResponse.json(
         { error: 'AI Brand Mention Snapshot is currently paused by the administrator.' },
         { status: 503 }
@@ -158,6 +201,14 @@ export async function POST(req: Request) {
     }
   } catch {
     return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const maintenance = await checkAutoMaintenance(['gemini', 'groq', 'openrouter']);
+  if (maintenance.underMaintenance && !isAdmin) {
+    return NextResponse.json(
+      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
+    );
   }
 
   const bodyResult = await readJsonWithLimit(req, 4 * 1024);
@@ -175,19 +226,29 @@ export async function POST(req: Request) {
     );
   }
 
-  const dailyLimit = user.role === 'admin' ? 50 : user.plan === 'pro' ? 15 : 3;
+  const brandName = sanitizePromptField(parsed.data.brandName);
+  const industry = sanitizePromptField(parsed.data.industry);
+  const region = sanitizePromptField(parsed.data.region) || 'India';
+  if (brandName.length < 2 || industry.length < 2) {
+    return NextResponse.json(
+      { error: 'Enter a valid brand name and industry.' },
+      { status: 400 }
+    );
+  }
+
+  const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;
   const quota = await checkRateLimit(
     `brand-day:${getUtcDayBucket()}`,
     user.uid,
     dailyLimit,
-    86_400
+    86_400,
+    req.signal
   );
   if (!quota.ok) {
     return rateLimitedResponse('Daily AI Brand Mention Snapshot limit reached.', quota.retryAfter);
   }
 
-  const { brandName, industry, region } = parsed.data;
-  const prompt = `List 5 notable ${industry} companies or platforms serving ${region}. For each item, use one concise bullet formatted as "**Company Name** — one crisp sentence describing what they specialize in." Complete every sentence cleanly.`;
+  const prompt = `List 5 notable "${industry}" companies or platforms serving "${region}". For each item, use one concise bullet formatted as "**Company Name** — one crisp sentence describing what they specialize in." Complete every sentence cleanly.`;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
@@ -199,15 +260,14 @@ export async function POST(req: Request) {
     openRouterKey ? queryOpenRouterSample(prompt, openRouterKey) : Promise.resolve(null),
   ]);
 
-  const needle = brandName.toLowerCase();
   const samples = results
     .filter((item): item is BrandMentionSample => Boolean(item))
     .map((sample) => {
-      const mentioned = sample.excerpt.toLowerCase().includes(needle);
+      const mentioned = isBrandMentioned(sample.excerpt, brandName);
       return {
         ...sample,
         mentioned,
-        sentiment: mentioned ? ('neutral' as const) : ('absent' as const),
+        sentiment: classifyMentionSentiment(sample.excerpt, brandName, mentioned),
       };
     });
 
@@ -240,7 +300,7 @@ export async function POST(req: Request) {
       sampleCount: samples.length,
       samples,
       disclaimer:
-        'Single-run sampled responses — AI outputs vary over time and OpenRouter dynamically selects models.',
+        'Single-run sampled responses — outputs vary over time and sentiment is estimated heuristically from the surrounding excerpt.',
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );

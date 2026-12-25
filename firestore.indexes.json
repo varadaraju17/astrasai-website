@@ -9,6 +9,14 @@
       ]
     },
     {
+      "collectionGroup": "rag_leads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "rag_chunks",
       "queryScope": "COLLECTION",
       "fields": [

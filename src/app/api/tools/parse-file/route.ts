@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth/authorize';
+import { getOptionalAuthUser } from '@/lib/auth/session';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
@@ -11,8 +12,14 @@ import {
   rateLimitedResponse,
 } from '@/lib/security/http';
 import { logEvent } from '@/lib/observability/logger';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+  recordProviderTokens,
+  reserveProviderCall,
+} from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -36,6 +43,43 @@ function detectImageMime(file: File): string | null {
   return null;
 }
 
+function hasOfficeMagicBytes(bytes: Uint8Array, lowerFilename: string): boolean {
+  if (bytes.length < 4) return false;
+  if (lowerFilename.endsWith('.pdf')) {
+    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+  }
+  // .xlsx and .docx are ZIP archives starting with PK\x03\x04
+  return bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+}
+
+function hasImageMagicBytes(bytes: Uint8Array, mime: string): boolean {
+  if (bytes.length < 12) return false;
+  if (mime === 'image/png') {
+    return (
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    );
+  }
+  if (mime === 'image/jpeg') {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mime === 'image/webp') {
+    return (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+  return false;
+}
+
 function stripCodeFences(raw: string): string {
   return raw
     .trim()
@@ -46,6 +90,32 @@ function stripCodeFences(raw: string): string {
 
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
+
+  // Check Content-Length BEFORE parsing multipart formData
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES + 200_000) {
+    return payloadTooLargeResponse('File exceeds the 3.5 MB limit.');
+  }
+
+  try {
+    const settings = await getSystemSettings();
+    const anyFileSkillOn =
+      settings.agentEnabled !== false &&
+      (isSkillEnabled(settings, 'doc_studio') ||
+        isSkillEnabled(settings, 'invoice_auditor') ||
+        isSkillEnabled(settings, 'rag_sandbox'));
+    if (!anyFileSkillOn) {
+      const user = await getOptionalAuthUser(req);
+      if (user?.role !== 'admin') {
+        return NextResponse.json(
+          { error: 'File import is currently paused by the administrator.' },
+          { status: 503 }
+        );
+      }
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
 
   let formData: FormData;
   try {
@@ -67,18 +137,30 @@ export async function POST(req: Request) {
   }
 
   const filename = (entry.name || 'upload').trim().slice(0, 120);
+  const lowerName = filename.toLowerCase();
   const mode = formData.get('mode') === 'invoice' ? 'invoice' : 'text';
   const consent = formData.get('consent') === 'true';
+  const fileBytes = new Uint8Array(await entry.arrayBuffer());
 
-  // 1) Zero-AI server-side parsing for .xlsx, .docx, .pdf (in-memory only on FastAPI)
+  // 1) Server-side parsing for .xlsx, .docx, .pdf (in-memory only)
   if (OFFICE_EXT_RE.test(filename)) {
-    const quota = await checkRateLimit('parse-file', getClientIp(req), 15, 60);
+    if (!hasOfficeMagicBytes(fileBytes, lowerName)) {
+      return NextResponse.json(
+        { error: 'File contents do not match the declared PDF, DOCX, or XLSX format.' },
+        { status: 400 }
+      );
+    }
+
+    const quota = await checkRateLimit('parse-file', getClientIp(req), 15, 60, req.signal, {
+      failClosed: true,
+    });
     if (!quota.ok) {
       return rateLimitedResponse('Too many file imports. Please wait a minute and try again.', quota.retryAfter);
     }
 
     const fastApiUrl = process.env.FASTAPI_URL?.trim().replace(/\/+$/, '') || '';
-    if (!fastApiUrl) {
+    const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
+    if (!fastApiUrl || !secret) {
       return NextResponse.json(
         { error: 'Document import backend is not configured yet. CSV, TXT, and MD files still work locally.' },
         { status: 503 }
@@ -86,13 +168,14 @@ export async function POST(req: Request) {
     }
 
     const upstreamForm = new FormData();
-    upstreamForm.append('file', entry, filename);
+    upstreamForm.append('file', new Blob([fileBytes], { type: entry.type || 'application/octet-stream' }), filename);
 
     const requestId = getRequestId(req);
     const startedAt = Date.now();
-    const headers: Record<string, string> = { 'X-Request-Id': requestId };
-    const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
-    if (secret) headers['X-Internal-Secret'] = secret;
+    const headers: Record<string, string> = {
+      'X-Request-Id': requestId,
+      'X-Internal-Secret': secret,
+    };
 
     try {
       const upstream = await fetch(`${fastApiUrl}/parse-file`, {
@@ -154,10 +237,17 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+  if (!hasImageMagicBytes(fileBytes, imageMime)) {
+    return NextResponse.json(
+      { error: 'Uploaded file contents do not match a valid PNG, JPG, or WebP image.' },
+      { status: 400 }
+    );
+  }
 
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
 
   if (!consent) {
     return NextResponse.json(
@@ -166,23 +256,37 @@ export async function POST(req: Request) {
     );
   }
 
+  const maintenance = await checkAutoMaintenance(['gemini']);
+  if (maintenance.underMaintenance && !isAdmin) {
+    return NextResponse.json(
+      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
+    );
+  }
+
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
     return NextResponse.json({ error: 'Image text extraction is not configured yet.' }, { status: 503 });
   }
 
-  const dailyLimit = user.role === 'admin' ? 50 : user.plan === 'pro' ? 30 : 10;
-  const quota = await checkRateLimit(`parse-img-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400);
+  const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 30 : 10;
+  const quota = await checkRateLimit(`parse-img-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
   if (!quota.ok) {
     return rateLimitedResponse('Daily image extraction limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', req.signal);
   if (!budget.ok) {
+    if (budget.underMaintenance) {
+      return NextResponse.json(
+        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
+        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
+      );
+    }
     return rateLimitedResponse('Image extraction is temporarily busy. Please try again shortly.', budget.retryAfter);
   }
 
-  const base64 = Buffer.from(await entry.arrayBuffer()).toString('base64');
+  const base64 = Buffer.from(fileBytes).toString('base64');
   const prompt =
     mode === 'invoice'
       ? `Extract every visible invoice, receipt, or expense line item from this image as STRICT RFC-4180 CSV with NO markdown fences and NO commentary.
@@ -234,6 +338,10 @@ Rules:
         ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
         .join('') ?? ''
     );
+    const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
+    if (totalTokens > 0) {
+      void recordProviderTokens('gemini', totalTokens).catch(() => {});
+    }
 
     // Log token counts ONLY — never raw image or extracted content
     const db = getAdminDb();
@@ -247,7 +355,7 @@ Rules:
           ok: res.ok && Boolean(extracted),
           promptTokens: Number(data?.usageMetadata?.promptTokenCount || 0),
           completionTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0),
-          totalTokens: Number(data?.usageMetadata?.totalTokenCount || 0),
+          totalTokens,
           createdAt: FieldValue.serverTimestamp(),
         })
         .catch(() => {});

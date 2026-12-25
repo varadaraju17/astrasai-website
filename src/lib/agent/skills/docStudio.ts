@@ -1,9 +1,55 @@
 import type { DocDocument, DocSection } from '@/lib/agent/types';
 import { parseCsvRows } from '@/lib/agent/skills/invoiceAudit';
 
+function parseDelimitedText(text: string, delim: '\t' | ','): string[][] {
+  if (delim === ',') return parseCsvRows(text);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === '\t') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = '';
+      i += 1;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
+}
+
 /**
- * Zero-token client-safe parser turning CSV, TSV, or structured plain text/Markdown
- * into a canonical DocDocument ready for instant CSV/MD or optional PDF/XLSX/DOCX export.
+ * Local client-safe parser turning CSV, TSV, or structured plain text/Markdown
+ * into a canonical DocDocument ready for instant CSV/MD or PDF/XLSX/DOCX export.
  */
 export function parseTextToDocument(raw: string, fallbackTitle = 'Astras AI Document'): DocDocument {
   const text = raw.trim().slice(0, 25_000);
@@ -13,18 +59,18 @@ export function parseTextToDocument(raw: string, fallbackTitle = 'Astras AI Docu
     return { title, sections: [{ heading: 'Summary', paragraphs: ['No content provided.'], bullets: [] }] };
   }
 
-  // Detect CSV / TSV table first (zero LLM tokens!)
+  // Detect CSV / TSV table first (quote-aware!)
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length >= 2) {
     const commaHits = lines[0].split(',').length;
     const tabHits = lines[0].split('\t').length;
     if (tabHits >= 2 || commaHits >= 2) {
-      const normalized = tabHits > commaHits ? lines.map((l) => l.split('\t').join(',')).join('\n') : text;
-      const rows = parseCsvRows(normalized).slice(0, 250);
+      const delim: '\t' | ',' = tabHits > commaHits ? '\t' : ',';
+      const rows = parseDelimitedText(text, delim).slice(0, 250);
       if (rows.length >= 2 && rows[0].length >= 2) {
         return {
           title,
-          subtitle: `${rows.length - 1} data rows parsed locally (0 AI tokens)`,
+          subtitle: `${rows.length - 1} data rows parsed locally`,
           sections: [
             {
               heading: 'Data Table',
@@ -76,6 +122,13 @@ function escapeCsvCell(value: string): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+function escapeMarkdownCell(value: unknown): string {
+  return String(value ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, '<br>')
+    .trim();
+}
+
 export function documentToCsv(doc: DocDocument): string {
   const firstTable = doc.sections.find((s) => s.table)?.table;
   if (firstTable) {
@@ -103,10 +156,10 @@ export function documentToMarkdown(doc: DocDocument): string {
     }
     if (sec.table) {
       out.push('');
-      out.push(`| ${sec.table.headers.join(' | ')} |`);
+      out.push(`| ${sec.table.headers.map(escapeMarkdownCell).join(' | ')} |`);
       out.push(`| ${sec.table.headers.map(() => '---').join(' | ')} |`);
       for (const row of sec.table.rows) {
-        out.push(`| ${row.join(' | ')} |`);
+        out.push(`| ${row.map(escapeMarkdownCell).join(' | ')} |`);
       }
     }
   }

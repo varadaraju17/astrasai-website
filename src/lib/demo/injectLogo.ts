@@ -51,14 +51,14 @@ export function applyLogoToHtml(
     return `${hidePlaceholderSvgStyle}\n${html}`;
   };
 
-  // Prefer the first <a> inside <header> (brand link)
-  const headerAnchorRe = /(<header\b[\s\S]*?<a\b[^>]*>)/i;
+  // Prefer the first <a> strictly inside <header>...</header> (brand link)
+  const headerAnchorRe = /(<header\b(?:(?!<\/header>)[\s\S])*?<a\b[^>]*>)/i;
   if (headerAnchorRe.test(cleaned)) {
     return injectStyle(cleaned.replace(headerAnchorRe, `$1${logoTag}`));
   }
 
-  // Fallback: first <a> inside <nav>
-  const navAnchorRe = /(<nav\b[\s\S]*?<a\b[^>]*>)/i;
+  // Fallback: first <a> strictly inside <nav>...</nav>
+  const navAnchorRe = /(<nav\b(?:(?!<\/nav>)[\s\S])*?<a\b[^>]*>)/i;
   if (navAnchorRe.test(cleaned)) {
     return injectStyle(cleaned.replace(navAnchorRe, `$1${logoTag}`));
   }

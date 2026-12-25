@@ -4,16 +4,20 @@ import hashlib
 import json
 import logging
 import time
-from typing import Any, Dict, Optional, Tuple
+from collections import OrderedDict
+from typing import Any, Optional, Tuple
 from urllib.parse import quote
 
 import httpx
 
 from app.core.config import get_env, get_redis_key_prefix
+from app.core.security import get_http_client
 
 CACHE_PREFIX = "astras:cache:v1:"
 MAX_MEMORY_ENTRIES = 200
-_memory_store: Dict[str, Tuple[str, float]] = {}
+_REDIS_TIMEOUT = 2.5
+
+_memory_store: OrderedDict[str, Tuple[str, float]] = OrderedDict()
 _logger = logging.getLogger(__name__)
 _last_redis_warning = float("-inf")
 
@@ -39,10 +43,7 @@ def _prune_memory(now: float) -> None:
     for k in expired:
         _memory_store.pop(k, None)
     while len(_memory_store) >= MAX_MEMORY_ENTRIES:
-        oldest = next(iter(_memory_store), None)
-        if oldest is None:
-            break
-        _memory_store.pop(oldest, None)
+        _memory_store.popitem(last=False)
 
 
 def hash_cache_key(raw: str) -> str:
@@ -58,23 +59,24 @@ async def cache_get_json(key: str) -> Optional[Any]:
     if redis_cfg:
         url, token = redis_cfg
         try:
-            async with httpx.AsyncClient(timeout=2.5) as client:
-                res = await client.get(
-                    f"{url}/get/{quote(key, safe='')}",
-                    headers={"Authorization": f"Bearer {token}"},
-                )
-                if res.status_code == 200:
-                    payload = res.json()
-                    if (
-                        isinstance(payload, dict)
-                        and not payload.get("error")
-                        and "result" in payload
-                    ):
-                        raw = payload["result"]
-                        if isinstance(raw, str):
-                            return json.loads(raw)
-                        if raw is None:
-                            return None
+            client = get_http_client()
+            res = await client.get(
+                f"{url}/get/{quote(key, safe='')}",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=_REDIS_TIMEOUT,
+            )
+            if res.status_code == 200:
+                payload = res.json()
+                if (
+                    isinstance(payload, dict)
+                    and not payload.get("error")
+                    and "result" in payload
+                ):
+                    raw = payload["result"]
+                    if isinstance(raw, str):
+                        return json.loads(raw)
+                    if raw is None:
+                        return None
         except (httpx.HTTPError, ValueError, TypeError):
             pass
         _warn_redis_fallback()
@@ -87,10 +89,12 @@ async def cache_get_json(key: str) -> Optional[Any]:
         _memory_store.pop(key, None)
         return None
     try:
-        return json.loads(raw)
+        parsed = json.loads(raw)
     except ValueError:
         _memory_store.pop(key, None)
         return None
+    _memory_store.move_to_end(key)
+    return parsed
 
 
 async def cache_set_json(key: str, value: Any, ttl_seconds: int) -> None:
@@ -105,30 +109,35 @@ async def cache_set_json(key: str, value: Any, ttl_seconds: int) -> None:
     if redis_cfg:
         url, token = redis_cfg
         try:
-            async with httpx.AsyncClient(timeout=2.5) as client:
-                res = await client.post(
-                    f"{url}/pipeline",
-                    headers={
-                        "Authorization": f"Bearer {token}",
-                        "Content-Type": "application/json",
-                    },
-                    json=[["SET", key, serialized, "EX", int(ttl_seconds)]],
-                )
-                if res.status_code == 200:
-                    data = res.json()
-                    if (
-                        isinstance(data, list)
-                        and len(data) == 1
-                        and isinstance(data[0], dict)
-                        and not data[0].get("error")
-                        and data[0].get("result") == "OK"
-                    ):
-                        return
+            client = get_http_client()
+            res = await client.post(
+                f"{url}/pipeline",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+                json=[["SET", key, serialized, "EX", int(ttl_seconds)]],
+                timeout=_REDIS_TIMEOUT,
+            )
+            if res.status_code == 200:
+                data = res.json()
+                if (
+                    isinstance(data, list)
+                    and len(data) == 1
+                    and isinstance(data[0], dict)
+                    and not data[0].get("error")
+                    and data[0].get("result") == "OK"
+                ):
+                    return
         except (httpx.HTTPError, ValueError, TypeError):
             pass
         _warn_redis_fallback()
 
     now = time.monotonic()
+    if key in _memory_store:
+        _memory_store[key] = (serialized, now + float(ttl_seconds))
+        _memory_store.move_to_end(key)
+        return
     _prune_memory(now)
     _memory_store[key] = (serialized, now + float(ttl_seconds))
 

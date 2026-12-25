@@ -1,7 +1,10 @@
 import type { InvoiceAuditFinding, InvoiceAuditResult, InvoiceLineItem } from '@/lib/agent/types';
 
+const MAX_INVOICE_ROWS = 2000;
+
 /**
  * Pure RFC-4180 CSV parser running 100% client-side (zero server uploads, zero tokens).
+ * Supports quoted multiline fields and escaped double-quotes.
  */
 export function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -52,13 +55,16 @@ export function parseCsvRows(csvText: string): string[][] {
 }
 
 function parseAmount(raw: string): number {
-  const cleaned = raw.replace(/[₹$,€£\s,]/g, '').replace(/[^\d.-]/g, '');
+  const cleaned = raw
+    .replace(/\b(?:INR|Rs\.?|USD|EUR|GBP)\b/gi, '')
+    .replace(/[₹$,€£\s,]/g, '')
+    .replace(/[^\d.-]/g, '');
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : NaN;
 }
 
 function detectCurrency(raw: string, fallbackCurrency: string): string {
-  if (raw.includes('₹') || /\binr\b/i.test(raw)) return 'INR';
+  if (raw.includes('₹') || /\binr\b|\brs\.?\b/i.test(raw)) return 'INR';
   if (raw.includes('€') || /\beur\b/i.test(raw)) return 'EUR';
   if (raw.includes('£') || /\bgbp\b/i.test(raw)) return 'GBP';
   if (raw.includes('$') || /\busd\b/i.test(raw)) return 'USD';
@@ -74,9 +80,13 @@ export function extractLineItemsFromCsv(
   defaultCurrency: 'INR' | 'USD' = 'INR'
 ): {
   items: InvoiceLineItem[];
+  truncated?: boolean;
+  warning?: string;
   error?: string;
 } {
-  const rows = parseCsvRows(csvText).slice(0, 501);
+  const allRows = parseCsvRows(csvText);
+  const truncated = allRows.length > MAX_INVOICE_ROWS + 1;
+  const rows = allRows.slice(0, MAX_INVOICE_ROWS + 1);
   if (rows.length < 2) {
     return { items: [], error: 'CSV must include a header row and at least one expense row.' };
   }
@@ -118,54 +128,82 @@ export function extractLineItemsFromCsv(
   if (items.length === 0) {
     return { items: [], error: 'No valid positive numeric expense rows were found.' };
   }
-  return { items };
+  return {
+    items,
+    truncated: truncated || undefined,
+    warning: truncated
+      ? `Only the first ${MAX_INVOICE_ROWS.toLocaleString('en-IN')} rows were audited.`
+      : undefined,
+  };
 }
 
-function daysBetween(a: string, b: string): number {
+/**
+ * Returns absolute day difference between two parseable dates, or `null` when
+ * either date is missing/invalid so missing dates are never treated as same-day duplicates.
+ */
+function daysBetween(a: string, b: string): number | null {
+  if (!a.trim() || !b.trim()) return null;
   const ta = Date.parse(a);
   const tb = Date.parse(b);
-  if (Number.isNaN(ta) || Number.isNaN(tb)) return 0;
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return null;
   return Math.abs(ta - tb) / 86_400_000;
 }
 
 /**
- * 100% deterministic local invoice & spend auditor (0 LLM tokens, 0 bytes leave browser).
+ * 100% deterministic local invoice & spend auditor (0 bytes leave browser).
+ * Groups totals by currency so mixed INR + USD rows are never summed together.
  */
-export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditResult {
-  const currency = items[0]?.currency || 'USD';
-  const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
+export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditResult & {
+  currencyTotals?: Record<string, number>;
+  flaggedByCurrency?: Record<string, number>;
+  mixedCurrencies?: boolean;
+} {
+  const currencyTotals: Record<string, number> = {};
+  for (const item of items) {
+    const ccy = (item.currency || 'USD').toUpperCase();
+    currencyTotals[ccy] = Math.round(((currencyTotals[ccy] ?? 0) + item.amount) * 100) / 100;
+  }
+  const currencies = Object.keys(currencyTotals);
+  const mixedCurrencies = currencies.length > 1;
+  const currency = mixedCurrencies ? 'MIXED' : currencies[0] || 'USD';
+  const totalAmount = mixedCurrencies
+    ? currencyTotals[currencies[0]] ?? 0
+    : Object.values(currencyTotals)[0] ?? 0;
+
   const findings: InvoiceAuditFinding[] = [];
+  // Group vendors by (vendor, currency) so price-spike averages never mix currencies
   const vendorMap = new Map<string, InvoiceLineItem[]>();
 
   items.forEach((item, idx) => {
-    const normVendor = item.vendor.toLowerCase().replace(/\s+/g, ' ').trim() || 'unknown';
+    const ccy = (item.currency || 'USD').toUpperCase();
+    const normVendor = `${item.vendor.toLowerCase().replace(/\s+/g, ' ').trim() || 'unknown'}::${ccy}`;
     const list = vendorMap.get(normVendor) ?? [];
     list.push(item);
     vendorMap.set(normVendor, list);
 
-    // 1. Missing invoice/reference metadata
     if (!item.vendor.trim()) {
       findings.push({
         kind: 'missing_field',
         severity: 'low',
         vendor: 'Unknown',
         amount: item.amount,
-        currency: item.currency,
+        currency: ccy,
         reason: `Row ${idx + 1} is missing a vendor name.`,
         rowIndex: idx + 1,
       });
     }
   });
 
-  // 2. Duplicate detection (same vendor + exact amount within 7 days OR duplicate invoiceNo)
+  // 2. Duplicate detection (duplicate invoiceNo OR same vendor+currency+amount within 7 valid days)
   let duplicateCount = 0;
   const seenInv = new Set<string>();
   const flaggedDuplicateRows = new Set<number>();
   for (let i = 0; i < items.length; i++) {
     if (flaggedDuplicateRows.has(i)) continue;
     const a = items[i];
+    const ccyA = (a.currency || 'USD').toUpperCase();
     if (a.invoiceNo) {
-      const invKey = `${a.vendor.toLowerCase()}:${a.invoiceNo.toLowerCase()}`;
+      const invKey = `${a.vendor.toLowerCase()}:${ccyA}:${a.invoiceNo.toLowerCase()}`;
       if (seenInv.has(invKey)) {
         duplicateCount += 1;
         flaggedDuplicateRows.add(i);
@@ -174,7 +212,7 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
           severity: 'high',
           vendor: a.vendor || 'Unknown',
           amount: a.amount,
-          currency: a.currency,
+          currency: ccyA,
           reason: `Duplicate invoice number "${a.invoiceNo}" for ${a.vendor}.`,
           rowIndex: i + 1,
         });
@@ -186,10 +224,12 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
     for (let j = i + 1; j < items.length; j++) {
       if (flaggedDuplicateRows.has(j)) continue;
       const b = items[j];
+      const ccyB = (b.currency || 'USD').toUpperCase();
       const sameVendor = a.vendor.toLowerCase() === b.vendor.toLowerCase();
-      const sameAmount = Math.abs(a.amount - b.amount) < 0.01;
+      const sameAmount = ccyA === ccyB && Math.abs(a.amount - b.amount) < 0.01;
       const differentInv = Boolean(a.invoiceNo && b.invoiceNo && a.invoiceNo !== b.invoiceNo);
-      if (sameVendor && sameAmount && !differentInv && daysBetween(a.date, b.date) <= 7) {
+      const dayDiff = daysBetween(a.date, b.date);
+      if (sameVendor && sameAmount && !differentInv && dayDiff !== null && dayDiff <= 7) {
         duplicateCount += 1;
         flaggedDuplicateRows.add(j);
         findings.push({
@@ -197,15 +237,15 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
           severity: 'high',
           vendor: b.vendor || 'Unknown',
           amount: b.amount,
-          currency: b.currency,
-          reason: `Possible duplicate charge matching row ${i + 1} (${a.date || 'same period'}).`,
+          currency: ccyB,
+          reason: `Possible duplicate charge matching row ${i + 1} (${Math.round(dayDiff)} day(s) apart).`,
           rowIndex: j + 1,
         });
       }
     }
   }
 
-  // 3. Price spikes (>= 15% above vendor average when vendor appears >= 2 times)
+  // 3. Price spikes (>= 15% above vendor+currency average when appearing >= 2 times)
   let spikeCount = 0;
   const recurringVendors: Array<{ vendor: string; count: number; estimatedAnnual: number }> = [];
   vendorMap.forEach((list) => {
@@ -224,8 +264,8 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
             severity: item.amount >= avg * 1.35 ? 'high' : 'medium',
             vendor: item.vendor || 'Unknown',
             amount: item.amount,
-            currency: item.currency,
-            reason: `Charge is ${Math.round(((item.amount - avg) / avg) * 100)}% above vendor average (${avg.toFixed(2)}).`,
+            currency: (item.currency || 'USD').toUpperCase(),
+            reason: `Charge is ${Math.round(((item.amount - avg) / avg) * 100)}% above vendor average (${(item.currency || 'USD').toUpperCase()} ${avg.toFixed(2)}).`,
             rowIndex: items.indexOf(item) + 1,
           });
         }
@@ -235,9 +275,22 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
 
   recurringVendors.sort((a, b) => b.estimatedAnnual - a.estimatedAnnual);
 
-  const flaggedAmount = findings
-    .filter((f) => f.kind === 'duplicate' || f.kind === 'price_spike')
-    .reduce((sum, f) => sum + f.amount, 0);
+  const flaggedByCurrency: Record<string, number> = {};
+  for (const f of findings) {
+    if (f.kind === 'duplicate' || f.kind === 'price_spike') {
+      const ccy = (f.currency || 'USD').toUpperCase();
+      flaggedByCurrency[ccy] = Math.round(((flaggedByCurrency[ccy] ?? 0) + f.amount) * 100) / 100;
+    }
+  }
+  const flaggedAmount = mixedCurrencies
+    ? flaggedByCurrency[currencies[0]] ?? 0
+    : Object.values(flaggedByCurrency)[0] ?? 0;
+
+  const totalsLine = mixedCurrencies
+    ? `\nNote: Multiple currencies detected — grouped totals: ${Object.entries(currencyTotals)
+        .map(([ccy, amt]) => `${ccy} ${amt.toFixed(2)}`)
+        .join(', ')}.\n`
+    : '';
 
   const summaryBullets = findings
     .slice(0, 6)
@@ -247,7 +300,7 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
   const claimEmailDraft =
     findings.length === 0
       ? 'No duplicate charges or price spikes were flagged in the uploaded rows.'
-      : `Subject: Billing Review Request — Flagged Charges\n\nHello Billing Team,\n\nDuring our routine expense review, we noticed the following items that need clarification or a credit/refund check:\n\n${summaryBullets}\n\nPlease verify these charges and share updated invoices or refund confirmation at your earliest convenience.\n\nThank you.`;
+      : `Subject: Billing Review Request — Flagged Charges\n\nHello Billing Team,\n\nDuring our routine expense review, we noticed the following items that need clarification or a credit/refund check:${totalsLine}\n\n${summaryBullets}\n\nPlease verify these charges and share updated invoices or refund confirmation at your earliest convenience.\n\nThank you.`;
 
   return {
     rowCount: items.length,
@@ -259,5 +312,8 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
     recurringVendors: recurringVendors.slice(0, 8),
     findings,
     claimEmailDraft,
+    currencyTotals,
+    flaggedByCurrency,
+    mixedCurrencies: mixedCurrencies || undefined,
   };
 }

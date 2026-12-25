@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import io
+import re
 from typing import Final
 
 SUPPORTED_VOICES: Final[dict[str, str]] = {
@@ -12,6 +14,9 @@ SUPPORTED_VOICES: Final[dict[str, str]] = {
 }
 
 DEFAULT_VOICE: Final[str] = "en-IN-NeerjaNeural"
+TTS_TIMEOUT_SECONDS: Final[float] = 20.0
+MAX_AUDIO_BYTES: Final[int] = 8 * 1024 * 1024
+_XML_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 async def synthesize_mp3(text: str, voice: str = DEFAULT_VOICE) -> bytes:
@@ -20,7 +25,7 @@ async def synthesize_mp3(text: str, voice: str = DEFAULT_VOICE) -> bytes:
     Currently backed by edge-tts; swap implementation here to migrate to Piper/Kokoro.
     """
     resolved_voice = voice if voice in SUPPORTED_VOICES else DEFAULT_VOICE
-    cleaned = text.strip()
+    cleaned = _XML_CTRL_RE.sub("", text).strip()
     if not cleaned:
         raise ValueError("Text must not be empty.")
     if len(cleaned) > 1500:
@@ -28,14 +33,21 @@ async def synthesize_mp3(text: str, voice: str = DEFAULT_VOICE) -> bytes:
 
     import edge_tts  # imported lazily so tests/environments without network stay lightweight
 
-    communicate = edge_tts.Communicate(cleaned, resolved_voice)
-    buffer = io.BytesIO()
-    async for chunk in communicate.stream():
-        if chunk.get("type") == "audio":
-            data = chunk.get("data")
-            if isinstance(data, (bytes, bytearray)):
-                buffer.write(data)
-    audio = buffer.getvalue()
-    if not audio:
-        raise RuntimeError("TTS provider returned empty audio.")
-    return audio
+    async def _stream_audio() -> bytes:
+        communicate = edge_tts.Communicate(cleaned, resolved_voice)
+        buffer = io.BytesIO()
+        total_bytes = 0
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio":
+                data = chunk.get("data")
+                if isinstance(data, (bytes, bytearray)):
+                    total_bytes += len(data)
+                    if total_bytes > MAX_AUDIO_BYTES:
+                        raise RuntimeError("TTS provider audio exceeded maximum allowed size.")
+                    buffer.write(data)
+        audio = buffer.getvalue()
+        if not audio:
+            raise RuntimeError("TTS provider returned empty audio.")
+        return audio
+
+    return await asyncio.wait_for(_stream_audio(), timeout=TTS_TIMEOUT_SECONDS)

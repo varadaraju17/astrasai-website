@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
+import { getOptionalAuthUser } from '@/lib/auth/session';
 import { fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import {
@@ -11,6 +13,7 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -22,7 +25,24 @@ const ragUrlSchema = z.object({
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
 
-  const quota = await checkRateLimit('rag-url', getClientIp(req), 12, 60);
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'rag_sandbox')) {
+      const user = await getOptionalAuthUser(req);
+      if (user?.role !== 'admin') {
+        return NextResponse.json(
+          { error: 'URL import is currently paused by the administrator.' },
+          { status: 503 }
+        );
+      }
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const quota = await checkRateLimit('rag-url', getClientIp(req), 12, 60, req.signal, {
+    failClosed: true,
+  });
   if (!quota.ok) {
     return rateLimitedResponse('Too many URL imports. Please wait a minute.', quota.retryAfter);
   }
@@ -66,7 +86,11 @@ export async function POST(req: Request) {
   if (summary.navItems.length > 0) sections.push(`Navigation\n${summary.navItems.join(' | ')}`);
   if (summary.bodyExcerpt) sections.push(`Content\n${summary.bodyExcerpt}`);
 
-  const text = sections.join('\n\n').trim();
+  const rawText = sections.join('\n\n').trim();
+  const injectionScan = scanForPromptInjection(rawText);
+  const piiResult = redactPiiText(injectionScan.sanitizedText);
+  const text = piiResult.redactedText.trim();
+
   if (text.length < 40) {
     return NextResponse.json(
       {
@@ -89,6 +113,7 @@ export async function POST(req: Request) {
       name: summary.title ? `${hostname} — ${summary.title.slice(0, 42)}` : hostname,
       url: summary.url,
       text,
+      ...(injectionScan.safe ? {} : { injectionFlagged: true }),
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );

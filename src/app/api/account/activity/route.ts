@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
+import { rateLimitedResponse } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';
 
@@ -9,8 +11,13 @@ export async function GET(req: Request) {
   if (authorization.response) return authorization.response;
   const { user } = authorization;
 
+  const limit = await checkRateLimit('account-activity', user.uid, 30, 60);
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many requests. Please slow down.', limit.retryAfter);
+  }
+
   const db = getAdminDb();
-  if (!db) return NextResponse.json({ events: [] });
+  if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
   try {
     const snap = await db

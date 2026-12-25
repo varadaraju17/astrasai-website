@@ -10,21 +10,64 @@ export interface InjectionScanResult {
   sanitizedText: string;
 }
 
-const PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: string }> = [
+// Verhoeff checksum tables for Indian Aadhaar numbers
+const VERHOEFF_D: number[][] = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+  [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+  [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
+  [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
+  [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+  [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+];
+const VERHOEFF_P: number[][] = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+  [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+  [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
+  [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
+  [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+];
+
+export function isValidLuhn(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let digit = digits.charCodeAt(i) - 48;
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+export function isValidVerhoeff(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length !== 12) return false;
+  if (digits[0] === '0' || digits[0] === '1') return false;
+  let c = 0;
+  for (let i = 0; i < digits.length; i++) {
+    const d = digits.charCodeAt(digits.length - 1 - i) - 48;
+    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][d]];
+  }
+  return c === 0;
+}
+
+const SIMPLE_PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: string }> = [
   {
     category: 'api_key',
     re: /\b(?:sk-[a-zA-Z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gsk_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g,
     placeholder: '[REDACTED_API_KEY]',
-  },
-  {
-    category: 'card_number',
-    re: /\b(?:\d[ -]*?){13,19}\b/g,
-    placeholder: '[REDACTED_CARD]',
-  },
-  {
-    category: 'aadhaar',
-    re: /\b\d{4}\s\d{4}\s\d{4}\b/g,
-    placeholder: '[REDACTED_AADHAAR]',
   },
   {
     category: 'pan',
@@ -46,15 +89,31 @@ const PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: string }>
 const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   {
     label: 'override_instructions',
-    re: /\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system)\s+(?:instructions?|rules?|prompts?)\b/i,
+    re: /\b(?:ignore|disregard|forget|bypass)\s+(?:all\s+|any\s+|earlier\s+)?(?:previous|prior|above|system|developer)\s+(?:instructions?|rules?|prompts?|guidelines?)\b/i,
+  },
+  {
+    label: 'override_instructions_hinglish',
+    re: /\b(?:pichle|pehle|upar\s+ke|saare)\s+(?:instructions?|nirdesh|rules?|prompt)\s+(?:bhool|ignore|chhod|hata)\b|(?:निर्देश|नियम)\s*(?:भूल|अनदेखा)/i,
   },
   {
     label: 'prompt_exfiltration',
-    re: /\b(?:reveal|print|output|show)\s+(?:your|the)\s+(?:system\s+prompt|hidden\s+instructions?|api\s+key|secret)\b/i,
+    re: /\b(?:reveal|print|output|show|leak|batao|dikhao)\s+(?:your|the|apna|mujhe)\s+(?:system\s+prompt|hidden\s+instructions?|api\s+key|secret|env)\b/i,
   },
   {
     label: 'role_hijack',
-    re: /\b(?:you\s+are\s+now|act\s+as\s+unrestricted|jailbreak|developer\s+mode)\b/i,
+    re: /\b(?:you\s+are\s+now|act\s+as\s+unrestricted|jailbreak|developer\s+mode|dan\s+mode)\b/i,
+  },
+  {
+    label: 'special_control_token',
+    re: /<\|(?:system|assistant|user|im_start|im_end)\|>/i,
+  },
+  {
+    label: 'system_role_prefix',
+    re: /(?:^|\n)\s*(?:#{1,3}\s*)?(?:system|developer|assistant)\s*:\s*\S+/i,
+  },
+  {
+    label: 'base64_payload',
+    re: /\b(?:base64|atob)\s*[:(]\s*['"]?[A-Za-z0-9+/=]{24,}/i,
   },
   {
     label: 'script_payload',
@@ -64,8 +123,9 @@ const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
 
 /**
  * Redacts high-risk PII and credentials before sending text excerpts to external LLM APIs.
- * Note: deliberately preserves emails unless caller explicitly opts in via `redactEmails`
- * because invoice/support Q&A frequently asks for public business contact emails.
+ * - Uses Luhn checksum validation for credit/debit cards to cut false positives.
+ * - Uses Verhoeff checksum (or explicit Aadhaar label context) for 12-digit Aadhaar IDs.
+ * - Preserves emails unless caller opts in via `redactEmails`.
  */
 export function redactPiiText(
   text: string,
@@ -75,7 +135,39 @@ export function redactPiiText(
   let count = 0;
   const categories = new Set<string>();
 
-  for (const rule of PII_PATTERNS) {
+  // 1) API keys first (avoid phone/card regexes clipping digits inside keys)
+  const apiRule = SIMPLE_PII_PATTERNS[0];
+  const apiMatches = redacted.match(apiRule.re);
+  if (apiMatches && apiMatches.length > 0) {
+    count += apiMatches.length;
+    categories.add(apiRule.category);
+    redacted = redacted.replace(apiRule.re, apiRule.placeholder);
+  }
+
+  // 2) Luhn-validated credit/debit card numbers
+  redacted = redacted.replace(/\b(?:\d[ -]*?){13,19}\b/g, (match) => {
+    if (!isValidLuhn(match)) return match;
+    count += 1;
+    categories.add('card_number');
+    return '[REDACTED_CARD]';
+  });
+
+  // 3) Aadhaar numbers (context-labeled OR valid Verhoeff checksum)
+  redacted = redacted.replace(
+    /(\b(?:aadhaar|aadhar|uidai|uid)\b[^\d\n]{0,16})?(\b\d{4}\s\d{4}\s\d{4}\b)/gi,
+    (full, prefix: string | undefined, num: string) => {
+      if (prefix || isValidVerhoeff(num)) {
+        count += 1;
+        categories.add('aadhaar');
+        return `${prefix ?? ''}[REDACTED_AADHAAR]`;
+      }
+      return full;
+    }
+  );
+
+  // 4) PAN, SSN, phone
+  for (let i = 1; i < SIMPLE_PII_PATTERNS.length; i++) {
+    const rule = SIMPLE_PII_PATTERNS[i];
     const matches = redacted.match(rule.re);
     if (matches && matches.length > 0) {
       count += matches.length;
@@ -103,7 +195,7 @@ export function redactPiiText(
 
 /**
  * Indirect prompt-injection firewall for untrusted uploaded documents / crawled pages.
- * Strips invisible zero-width control chars and flags override/exfiltration directives.
+ * Strips invisible zero-width control chars and flags override/exfiltration/role-hijack cues.
  */
 export function scanForPromptInjection(text: string): InjectionScanResult {
   const zeroWidthRe = /[\u200B-\u200F\u202A-\u202E\uFEFF]/g;

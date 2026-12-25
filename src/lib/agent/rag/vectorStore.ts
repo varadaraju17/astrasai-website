@@ -18,15 +18,30 @@ function canUseIndexedDb(): boolean {
 }
 
 /**
- * Deterministic lightweight hash (FNV-1a 32-bit) to avoid re-embedding unchanged chunks.
+ * Deterministic dual-lane 64-bit synchronous hash (FNV-1a + Murmur-style avalanche)
+ * to avoid re-embedding unchanged chunks with minimal collision risk in both browser & Node.
  */
 export function hashChunkContent(text: string): string {
-  let hash = 0x811c9dc5;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
   for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
+    const ch = text.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+    h2 = (h2 << 13) | (h2 >>> 19);
   }
-  return `${EMBEDDING_MODEL_ID}:${EMBEDDING_DIM}:${(hash >>> 0).toString(16)}`;
+  h1 ^= text.length;
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 0x85ebca6b);
+  h1 = Math.imul(h1 ^ (h1 >>> 13), 0xc2b2ae35);
+  h1 ^= h1 >>> 16;
+  h2 ^= text.length;
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 0x27d4eb2f);
+  h2 ^= h2 >>> 15;
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `${EMBEDDING_MODEL_ID}:${EMBEDDING_DIM}:${hex1}${hex2}`;
 }
 
 function openVectorDb(): Promise<IDBDatabase> {

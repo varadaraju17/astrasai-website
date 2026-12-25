@@ -74,9 +74,17 @@ export function fuseRankingsRrf(
     }))
     .sort((a, b) => b.rrfScore - a.rrfScore);
 
-  const maxScore = results[0]?.rrfScore || 1;
-  return results.slice(0, topK).map((r) => ({
-    ...r,
-    normalizedScore: Math.min(99, Math.max(30, Math.round((r.rrfScore / maxScore) * 96))),
-  }));
+  const activeLists = lists.filter((l) => l.items.length > 0);
+  const theoreticalMax = activeLists.reduce((sum, l) => sum + (l.weight ?? 1) / (k + 1), 0) || 1;
+  const maxObserved = results[0]?.rrfScore || 1;
+  const scaleDenom = activeLists.length > 1 ? theoreticalMax : Math.max(theoreticalMax, maxObserved);
+
+  return results.slice(0, topK).map((r) => {
+    const rawPct = Math.round((r.rrfScore / scaleDenom) * 96);
+    const normalizedScore = Math.min(99, Math.max(20, rawPct));
+    return {
+      ...r,
+      normalizedScore,
+    };
+  });
 }

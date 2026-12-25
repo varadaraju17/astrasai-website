@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireActiveUser } from '@/lib/auth/authorize';
-import { searchFirestoreVectors } from '@/lib/agent/rag/firestoreVectorStore';
+import { isValidEmbeddingVector, searchFirestoreVectors } from '@/lib/agent/rag/firestoreVectorStore';
+import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
+import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
@@ -12,8 +13,13 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+  reserveProviderCall,
+} from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 
@@ -29,6 +35,27 @@ export async function POST(req: Request) {
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
+
+  try {
+    const settings = await getSystemSettings();
+    if (!isSkillEnabled(settings, 'rag_sandbox') && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Cloud vector search is currently paused.' },
+        { status: 503 }
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const maintenance = await checkAutoMaintenance(['gemini']);
+  if (maintenance.underMaintenance && !isAdmin) {
+    return NextResponse.json(
+      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
+    );
+  }
 
   const body = await readJsonWithLimit(req, 4096);
   if (!body.ok) {
@@ -46,24 +73,33 @@ export async function POST(req: Request) {
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
   const wsDoc = await db.collection('rag_workspaces').doc(parsed.data.workspaceId).get();
-  if (!wsDoc.exists || (wsDoc.data()?.userId !== user.uid && user.role !== 'admin')) {
+  if (!wsDoc.exists || (wsDoc.data()?.userId !== user.uid && !isAdmin)) {
     return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   }
 
-  const quota = await checkRateLimit(`rag-vsearch:${getUtcDayBucket()}`, user.uid, 120, 86_400);
+  const dailyLimit = isAdmin ? 200 : user.plan === 'pro' ? 100 : 25;
+  const quota = await checkRateLimit(`rag-vsearch:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector search limit reached.', quota.retryAfter);
   }
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
-    return NextResponse.json({ error: 'Embeddings API not configured.' }, { status: 503 });
+    return NextResponse.json({ error: 'Semantic search is not configured.' }, { status: 503 });
   }
 
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', req.signal);
   if (!budget.ok) {
+    if (budget.underMaintenance) {
+      return NextResponse.json(
+        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
+        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
+      );
+    }
     return rateLimitedResponse('Search temporarily at capacity.', budget.retryAfter);
   }
+
+  const safeQuery = redactPiiText(parsed.data.query).redactedText;
 
   try {
     const embRes = await fetch(
@@ -75,7 +111,7 @@ export async function POST(req: Request) {
           model: `models/${EMBEDDING_MODEL_ID}`,
           taskType: 'RETRIEVAL_QUERY',
           outputDimensionality: EMBEDDING_DIM,
-          content: { parts: [{ text: parsed.data.query }] },
+          content: { parts: [{ text: safeQuery }] },
         }),
         signal: AbortSignal.timeout(12_000),
       }
@@ -84,22 +120,25 @@ export async function POST(req: Request) {
       embedding?: { values?: number[] };
     } | null;
     const rawVec = embData?.embedding?.values;
-    if (!embRes.ok || !rawVec || rawVec.length !== EMBEDDING_DIM) {
+    if (!embRes.ok || !isValidEmbeddingVector(rawVec)) {
       return NextResponse.json({ error: 'Could not embed search query.' }, { status: 502 });
     }
+
+    const rawActiveVersion = wsDoc.data()?.activeVersion;
+    const activeVersion = typeof rawActiveVersion === 'string' && rawActiveVersion ? rawActiveVersion : undefined;
 
     const result = await searchFirestoreVectors({
       workspaceId: parsed.data.workspaceId,
       queryVector: l2Normalize(rawVec),
       aclTag: parsed.data.aclTag,
+      activeVersion,
       topK: parsed.data.topK,
     });
 
     if (result.needsIndex) {
       return NextResponse.json(
         {
-          error:
-            'Cloud search index is still preparing. Please try again in a minute.',
+          error: 'Cloud search index is still preparing. Please try again in a minute.',
           needsIndex: true,
         },
         { status: 503 }

@@ -1,3 +1,9 @@
+export interface CurrencyColumnSum {
+  currency: string;
+  count: number;
+  sum: number;
+}
+
 export interface NumericColumnSummary {
   column: string;
   count: number;
@@ -5,6 +11,8 @@ export interface NumericColumnSummary {
   avg: number;
   min: number;
   max: number;
+  mixedCurrencies?: boolean;
+  byCurrency?: CurrencyColumnSum[];
 }
 
 export interface CategoricalColumnSummary {
@@ -16,22 +24,26 @@ export interface CategoricalColumnSummary {
 export interface TableAnalyticsReport {
   delimiter: ',' | ';' | '\t';
   rowCount: number;
+  truncated?: boolean;
   headers: string[];
   numeric: NumericColumnSummary[];
   categorical: CategoricalColumnSummary[];
 }
 
+const MAX_TABLE_ROWS = 2000;
+
 const ANALYTICAL_QUERY_RE =
   /\b(?:how\s+many|row\s+count|number\s+of\s+(?:rows|records|entries|items|orders|errors|failures)|count|breakdown|distribution|total\s+(?:sum|count|rows|records)|average|avg|min(?:imum)?|max(?:imum)?|status\s+counts?|unique|distinct)\b/i;
 
-function splitDelimitedLine(line: string, delim: ',' | ';' | '\t'): string[] {
-  const cells: string[] = [];
+function splitDelimitedRows(rawText: string, delim: ',' | ';' | '\t'): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let field = '';
   let inQuotes = false;
 
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    const next = line[i + 1];
+  for (let i = 0; i < rawText.length; i++) {
+    const ch = rawText[i];
+    const next = rawText[i + 1];
     if (inQuotes) {
       if (ch === '"' && next === '"') {
         field += '"';
@@ -43,31 +55,44 @@ function splitDelimitedLine(line: string, delim: ',' | ';' | '\t'): string[] {
       }
       continue;
     }
-    if (ch === '"') inQuotes = true;
-    else if (ch === delim) {
-      cells.push(field.trim());
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = '';
+      i += 1;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
       field = '';
     } else {
       field += ch;
     }
   }
-  cells.push(field.trim());
-  return cells;
+  row.push(field.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
 }
 
-function detectDelimiter(lines: string[]): ',' | ';' | '\t' | null {
+function detectDelimiter(rawText: string): ',' | ';' | '\t' | null {
   const candidates: Array<',' | ';' | '\t'> = [';', ',', '\t'];
   let best: ',' | ';' | '\t' | null = null;
   let bestCols = 0;
 
   for (const delim of candidates) {
-    const headerCols = splitDelimitedLine(lines[0], delim).length;
+    const sampleRows = splitDelimitedRows(rawText.slice(0, 12_000), delim);
+    if (sampleRows.length < 2) continue;
+    const headerCols = sampleRows[0].length;
     if (headerCols < 2) continue;
-    const sample = lines.slice(1, Math.min(6, lines.length));
-    const ok = sample.filter(
-      (l) => splitDelimitedLine(l, delim).length >= Math.max(2, headerCols - 1)
-    ).length;
-    if (ok >= Math.min(sample.length, 2) || (lines.length === 2 && ok === 1)) {
+    const dataSample = sampleRows.slice(1, Math.min(6, sampleRows.length));
+    const ok = dataSample.filter((r) => r.length >= Math.max(2, headerCols - 1)).length;
+    if (ok >= Math.min(dataSample.length, 2) || (sampleRows.length === 2 && ok === 1)) {
       if (headerCols > bestCols) {
         bestCols = headerCols;
         best = delim;
@@ -77,42 +102,52 @@ function detectDelimiter(lines: string[]): ',' | ';' | '\t' | null {
   return best;
 }
 
-function parseNumericCell(raw: string): number | null {
+function detectCellCurrency(raw: string): string {
+  if (raw.includes('₹') || /\binr\b|\brs\.?\b/i.test(raw)) return 'INR';
+  if (raw.includes('€') || /\beur\b/i.test(raw)) return 'EUR';
+  if (raw.includes('£') || /\bgbp\b/i.test(raw)) return 'GBP';
+  if (raw.includes('$') || /\busd\b/i.test(raw)) return 'USD';
+  return '';
+}
+
+function parseNumericCell(raw: string): { value: number; currency: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   // Ignore dates/timestamps/IDs with hyphens or colons
   if (/^\d{4}[-/]\d{2}|:/.test(trimmed)) return null;
-  const cleaned = trimmed.replace(/[₹$,€£%\s]/g, '');
+  const currency = detectCellCurrency(trimmed);
+  const cleaned = trimmed
+    .replace(/\b(?:INR|Rs\.?|USD|EUR|GBP)\b/gi, '')
+    .replace(/[₹$,€£%\s]/g, '');
   if (!/^-?\d+(?:\.\d+)?$/.test(cleaned)) return null;
   const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? { value: n, currency } : null;
 }
 
 /**
  * Deterministic, mathematically exact CSV/TSV/semicolon-CSV analytics running
- * 100% client-side (zero LLM guessing on counts, sums, averages, or statuses).
+ * 100% client-side (handles quoted multiline cells and groups mixed currencies).
  */
 export function computeTableAnalytics(rawText: string): TableAnalyticsReport | null {
-  const lines = rawText
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return null;
+  const normalized = rawText.replace(/\r\n/g, '\n').trim();
+  if (!normalized) return null;
 
-  const delimiter = detectDelimiter(lines);
+  const delimiter = detectDelimiter(normalized);
   if (!delimiter) return null;
 
-  const headers = splitDelimitedLine(lines[0], delimiter).map(
-    (h, idx) => h.replace(/^"|"$/g, '').trim() || `Column ${idx + 1}`
-  );
-  const rows = lines.slice(1, 2001).map((line) => splitDelimitedLine(line, delimiter));
+  const allRows = splitDelimitedRows(normalized, delimiter);
+  if (allRows.length < 2) return null;
+
+  const headers = allRows[0].map((h, idx) => h.replace(/^"|"$/g, '').trim() || `Column ${idx + 1}`);
+  const dataRows = allRows.slice(1);
+  const truncated = dataRows.length > MAX_TABLE_ROWS;
+  const rows = dataRows.slice(0, MAX_TABLE_ROWS);
   const numeric: NumericColumnSummary[] = [];
   const categorical: CategoricalColumnSummary[] = [];
 
   for (let colIdx = 0; colIdx < Math.min(headers.length, 16); colIdx++) {
     const colName = headers[colIdx];
-    const nums: number[] = [];
+    const nums: Array<{ value: number; currency: string }> = [];
     const counts = new Map<string, number>();
     let nonEmpty = 0;
 
@@ -129,14 +164,36 @@ export function computeTableAnalytics(rawText: string): TableAnalyticsReport | n
     if (nonEmpty === 0) continue;
 
     if (nums.length >= Math.max(1, Math.floor(nonEmpty * 0.75))) {
-      const sum = nums.reduce((a, b) => a + b, 0);
+      const byCurMap = new Map<string, { sum: number; count: number }>();
+      for (const n of nums) {
+        const key = n.currency || 'PLAIN';
+        const cur = byCurMap.get(key) ?? { sum: 0, count: 0 };
+        cur.sum += n.value;
+        cur.count += 1;
+        byCurMap.set(key, cur);
+      }
+      const explicitCurrencies = Array.from(byCurMap.keys()).filter((k) => k !== 'PLAIN');
+      const mixedCurrencies = explicitCurrencies.length > 1;
+      const byCurrency: CurrencyColumnSum[] | undefined =
+        explicitCurrencies.length > 0
+          ? Array.from(byCurMap.entries()).map(([currency, agg]) => ({
+              currency,
+              count: agg.count,
+              sum: Math.round(agg.sum * 100) / 100,
+            }))
+          : undefined;
+
+      const values = nums.map((n) => n.value);
+      const sum = values.reduce((a, b) => a + b, 0);
       numeric.push({
         column: colName,
-        count: nums.length,
-        sum: Math.round(sum * 100) / 100,
-        avg: Math.round((sum / nums.length) * 100) / 100,
-        min: Math.min(...nums),
-        max: Math.max(...nums),
+        count: values.length,
+        sum: mixedCurrencies ? 0 : Math.round(sum * 100) / 100,
+        avg: mixedCurrencies ? 0 : Math.round((sum / values.length) * 100) / 100,
+        min: Math.min(...values),
+        max: Math.max(...values),
+        mixedCurrencies: mixedCurrencies || undefined,
+        byCurrency,
       });
     } else if (counts.size >= 1 && counts.size <= 25) {
       const topValues = Array.from(counts.entries())
@@ -150,6 +207,7 @@ export function computeTableAnalytics(rawText: string): TableAnalyticsReport | n
   return {
     delimiter,
     rowCount: rows.length,
+    truncated: truncated || undefined,
     headers,
     numeric: numeric.slice(0, 6),
     categorical: categorical.slice(0, 6),
@@ -162,7 +220,7 @@ export function isAnalyticalQuestion(query: string): boolean {
 
 /**
  * Formats exact deterministic table stats into clean structured markdown
- * compatible with RagAnswerContent (zero LLM hallucinations).
+ * compatible with RagAnswerContent.
  */
 export function formatTableStatsMarkdown(
   report: TableAnalyticsReport,
@@ -171,7 +229,7 @@ export function formatTableStatsMarkdown(
 ): string {
   const lines: string[] = [
     `**Exact Table Analytics (${docName})**`,
-    `- **Rows**: ${report.rowCount.toLocaleString('en-IN')}`,
+    `- **Rows**: ${report.rowCount.toLocaleString('en-IN')}${report.truncated ? ` (truncated at ${MAX_TABLE_ROWS.toLocaleString('en-IN')} rows)` : ''}`,
     `- **Columns (${report.headers.length})**: ${report.headers.slice(0, 10).join(', ')}`,
   ];
 
@@ -184,9 +242,16 @@ export function formatTableStatsMarkdown(
   const catsToShow = focusStatuses.length > 0 ? focusStatuses : report.categorical.slice(0, 3);
 
   for (const num of report.numeric.slice(0, 4)) {
-    lines.push(
-      `- **${num.column}**: sum ${num.sum.toLocaleString('en-IN')} · avg ${num.avg.toLocaleString('en-IN')} · min ${num.min.toLocaleString('en-IN')} · max ${num.max.toLocaleString('en-IN')}`
-    );
+    if (num.mixedCurrencies && num.byCurrency) {
+      const grouped = num.byCurrency
+        .map((c) => `${c.currency} ${c.sum.toLocaleString('en-IN')} (${c.count})`)
+        .join(' · ');
+      lines.push(`- **${num.column}** (mixed currencies, grouped): ${grouped}`);
+    } else {
+      lines.push(
+        `- **${num.column}**: sum ${num.sum.toLocaleString('en-IN')} · avg ${num.avg.toLocaleString('en-IN')} · min ${num.min.toLocaleString('en-IN')} · max ${num.max.toLocaleString('en-IN')}`
+      );
+    }
   }
 
   if (catsToShow.length > 0) {

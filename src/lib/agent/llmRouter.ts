@@ -1,6 +1,18 @@
 import { z } from 'zod';
 import type { AgentSkillId } from '@/types';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  COMPLETION_USAGE_FIELDS,
+  GEMINI_USAGE_FIELDS,
+  logAiTelemetry,
+  parseRetryAfterSeconds,
+  readProviderUsage,
+} from '@/lib/ai/telemetry';
+import {
+  isModelOnCooldown,
+  recordProviderTokens,
+  reserveProviderCall,
+  tripModelCooldown,
+} from '@/lib/security/providerBudget';
 
 const intentSchema = z.object({
   skillId: z.enum([
@@ -30,7 +42,7 @@ export interface SmartRouteResult {
 }
 
 const ROUTING_SYSTEM_PROMPT = `Classify the user's request into ONE Astras AI skill. Return STRICT JSON only:
-{"skillId":"chat|fetch_url|website_builder|seo_snapshot|invoice_auditor|doc_studio|brand_snapshot|claim_evidence|voice_studio","confidence":0.0,"reason":"short reason"}
+{"skillId":"chat|fetch_url|website_builder|seo_snapshot|invoice_auditor|doc_studio|brand_snapshot|claim_evidence|voice_studio|rag_sandbox","confidence":0.0,"reason":"short reason"}
 
 Skills:
 - seo_snapshot: audit a webpage's SEO, meta tags, headings, or technical score
@@ -55,17 +67,30 @@ function parseJsonIntent(raw: string): z.infer<typeof intentSchema> | null {
 }
 
 /**
- * Lightweight (~150 token) LLM intent fallback called ONLY after deterministic
- * routing misses and auth + kill-switch + rate-limit checks have already passed.
+ * Lightweight LLM intent fallback called ONLY after deterministic routing
+ * misses and auth + kill-switch + rate-limit checks have already passed.
  */
-export async function classifyIntentWithLlm(message: string): Promise<SmartRouteResult | null> {
+export async function classifyIntentWithLlm(
+  message: string,
+  options?: { signal?: AbortSignal; requestId?: string }
+): Promise<SmartRouteResult | null> {
   const snippet = message.trim().slice(0, 600);
   if (snippet.length < 12) return null;
+  const callerSignal = options?.signal;
+  const requestId = options?.requestId || 'agent-router';
+  if (callerSignal?.aborted) return null;
+
+  const makeSignal = (timeoutMs: number) =>
+    callerSignal
+      ? AbortSignal.any([callerSignal, AbortSignal.timeout(timeoutMs)])
+      : AbortSignal.timeout(timeoutMs);
 
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    const budget = await reserveProviderCall('groq');
-    if (budget.ok) {
+    const cooling = await isModelOnCooldown('groq', 'openai/gpt-oss-20b').catch(() => false);
+    const budget = !cooling ? await reserveProviderCall('groq', callerSignal) : null;
+    if (budget?.ok) {
+      const started = Date.now();
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
@@ -76,38 +101,80 @@ export async function classifyIntentWithLlm(message: string): Promise<SmartRoute
               { role: 'system', content: ROUTING_SYSTEM_PROMPT },
               { role: 'user', content: snippet },
             ],
-            max_tokens: 140,
+            max_tokens: 256,
             temperature: 0,
             response_format: { type: 'json_object' },
           }),
-          signal: AbortSignal.timeout(7_000),
+          signal: makeSignal(7_000),
         });
-        if (res.ok) {
+        if (!res.ok) {
+          void res.body?.cancel().catch(() => {});
+          logAiTelemetry({
+            requestId,
+            route: '/api/agent/run:router',
+            provider: 'groq',
+            model: 'openai/gpt-oss-20b',
+            latencyMs: Date.now() - started,
+            ok: false,
+            fallbackReason: `http_${res.status}`,
+          });
+          if (res.status === 429 || res.status === 503) {
+            const secs = parseRetryAfterSeconds(res.headers.get('retry-after'), 45);
+            void tripModelCooldown('groq', 'openai/gpt-oss-20b', secs, `http_${res.status}`).catch(
+              () => {}
+            );
+          }
+        } else {
           const data = (await res.json().catch(() => null)) as {
             choices?: Array<{ message?: { content?: string } }>;
-            usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+            usage?: unknown;
           } | null;
+          const usage = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS);
+          if (usage?.totalTokens && usage.totalTokens > 0) {
+            void recordProviderTokens('groq', usage.totalTokens).catch(() => {});
+          }
           const intent = parseJsonIntent(data?.choices?.[0]?.message?.content || '');
+          logAiTelemetry({
+            requestId,
+            route: '/api/agent/run:router',
+            provider: 'groq',
+            model: 'openai/gpt-oss-20b',
+            latencyMs: Date.now() - started,
+            ok: Boolean(intent),
+            fallbackReason: intent ? undefined : 'invalid_json',
+            usage,
+          });
           if (intent) {
             return {
               ...intent,
               provider: 'groq/gpt-oss-20b',
-              promptTokens: Number(data?.usage?.prompt_tokens || 0),
-              completionTokens: Number(data?.usage?.completion_tokens || 0),
-              totalTokens: Number(data?.usage?.total_tokens || 0),
+              promptTokens: usage?.promptTokens ?? 0,
+              completionTokens: usage?.completionTokens ?? 0,
+              totalTokens: usage?.totalTokens ?? 0,
             };
           }
         }
-      } catch {
-        // Fall through to Gemini fallback
+      } catch (err) {
+        logAiTelemetry({
+          requestId,
+          route: '/api/agent/run:router',
+          provider: 'groq',
+          model: 'openai/gpt-oss-20b',
+          latencyMs: Date.now() - started,
+          ok: false,
+          fallbackReason: err instanceof Error ? err.name : 'router_error',
+        });
+        if (callerSignal?.aborted) return null;
       }
     }
   }
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    const budget = await reserveProviderCall('gemini');
-    if (budget.ok) {
+  if (geminiKey && geminiKey !== 'your_gemini_api_key_here' && !callerSignal?.aborted) {
+    const cooling = await isModelOnCooldown('gemini', 'gemini-3.5-flash-lite').catch(() => false);
+    const budget = !cooling ? await reserveProviderCall('gemini', callerSignal) : null;
+    if (budget?.ok) {
+      const started = Date.now();
       try {
         const res = await fetch(
           'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -122,40 +189,81 @@ export async function classifyIntentWithLlm(message: string): Promise<SmartRoute
                 },
               ],
               generationConfig: {
-                maxOutputTokens: 140,
+                maxOutputTokens: 256,
                 temperature: 0,
                 responseMimeType: 'application/json',
               },
             }),
-            signal: AbortSignal.timeout(7_000),
+            signal: makeSignal(7_000),
           }
         );
-        if (res.ok) {
+        if (!res.ok) {
+          void res.body?.cancel().catch(() => {});
+          logAiTelemetry({
+            requestId,
+            route: '/api/agent/run:router',
+            provider: 'gemini',
+            model: 'gemini-3.5-flash-lite',
+            latencyMs: Date.now() - started,
+            ok: false,
+            fallbackReason: `http_${res.status}`,
+          });
+          if (res.status === 429 || res.status === 503) {
+            const secs = parseRetryAfterSeconds(res.headers.get('retry-after'), 45);
+            void tripModelCooldown(
+              'gemini',
+              'gemini-3.5-flash-lite',
+              secs,
+              `http_${res.status}`
+            ).catch(() => {});
+          }
+        } else {
           const data = (await res.json().catch(() => null)) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-            usageMetadata?: {
-              promptTokenCount?: number;
-              candidatesTokenCount?: number;
-              totalTokenCount?: number;
-            };
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+            }>;
+            usageMetadata?: unknown;
           } | null;
+          const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
+          if (usage?.totalTokens && usage.totalTokens > 0) {
+            void recordProviderTokens('gemini', usage.totalTokens).catch(() => {});
+          }
           const raw =
             data?.candidates?.[0]?.content?.parts
-              ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
+              ?.filter((p) => !p.thought && typeof p.text === 'string')
+              .map((p) => p.text)
               .join('') ?? '';
           const intent = parseJsonIntent(raw);
+          logAiTelemetry({
+            requestId,
+            route: '/api/agent/run:router',
+            provider: 'gemini',
+            model: 'gemini-3.5-flash-lite',
+            latencyMs: Date.now() - started,
+            ok: Boolean(intent),
+            fallbackReason: intent ? undefined : 'invalid_json',
+            usage,
+          });
           if (intent) {
             return {
               ...intent,
               provider: 'gemini-3.5-flash-lite',
-              promptTokens: Number(data?.usageMetadata?.promptTokenCount || 0),
-              completionTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0),
-              totalTokens: Number(data?.usageMetadata?.totalTokenCount || 0),
+              promptTokens: usage?.promptTokens ?? 0,
+              completionTokens: usage?.completionTokens ?? 0,
+              totalTokens: usage?.totalTokens ?? 0,
             };
           }
         }
-      } catch {
-        // Return null and stay on deterministic fallback
+      } catch (err) {
+        logAiTelemetry({
+          requestId,
+          route: '/api/agent/run:router',
+          provider: 'gemini',
+          model: 'gemini-3.5-flash-lite',
+          latencyMs: Date.now() - started,
+          ok: false,
+          fallbackReason: err instanceof Error ? err.name : 'router_error',
+        });
       }
     }
   }

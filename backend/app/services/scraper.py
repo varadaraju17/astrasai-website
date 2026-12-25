@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
+import ipaddress
 import re
 from collections import Counter
 from typing import List, Optional, Tuple
@@ -15,7 +17,30 @@ from app.services.cache import build_cache_key, cache_get_json, cache_set_json, 
 from app.services.url_safety import is_allowed_reference_url, resolve_public_host_sync
 
 COLOR_FIND_RE = re.compile(r"#[0-9a-fA-F]{6}\b")
+CHARSET_RE = re.compile(r"""charset\s*=\s*["']?([a-zA-Z0-9._-]+)["']?""", re.IGNORECASE)
 REF_CACHE_TTL_SECONDS = 3600
+MAX_LOCATION_LENGTH = 2048
+MAX_BODY_EXCERPT_CHARS = 3500
+
+
+def _is_ip_literal(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def _detect_charset(content_type: str) -> str:
+    match = CHARSET_RE.search(content_type)
+    if not match:
+        return "utf-8"
+    candidate = match.group(1).strip()
+    try:
+        codecs.lookup(candidate)
+        return candidate
+    except LookupError:
+        return "utf-8"
 
 
 def extract_reference_summary(raw_html: str, url: str) -> Optional[ReferenceSummary]:
@@ -54,8 +79,10 @@ def extract_reference_summary(raw_html: str, url: str) -> Optional[ReferenceSumm
         if len(headings) >= 12:
             break
 
-    body_node = soup.body or soup
-    body_text = re.sub(r"\s+", " ", body_node.get_text(" ", strip=True))[:1600]
+    content_node = soup.find("main") or soup.body or soup
+    body_text = re.sub(r"\s+", " ", content_node.get_text(" ", strip=True))[
+        :MAX_BODY_EXCERPT_CHARS
+    ]
 
     return ReferenceSummary(
         url=url,
@@ -71,7 +98,7 @@ def extract_reference_summary(raw_html: str, url: str) -> Optional[ReferenceSumm
 async def fetch_reference_summary(
     start_url: str,
 ) -> Tuple[Optional[ReferenceSummary], Optional[str]]:
-    cache_key = build_cache_key("ref-v22", hash_cache_key(start_url))
+    cache_key = build_cache_key("ref-v23", hash_cache_key(start_url))
     cached = await cache_get_json(cache_key)
     if isinstance(cached, dict):
         try:
@@ -88,7 +115,9 @@ async def fetch_reference_summary(
 
     # Pooling by the dial address could reuse a TLS session for a different hostname.
     async with httpx.AsyncClient(
-        timeout=6.0, follow_redirects=False, trust_env=False,
+        timeout=6.0,
+        follow_redirects=False,
+        trust_env=False,
         limits=httpx.Limits(max_keepalive_connections=0),
     ) as client:
         for hop in range(MAX_REF_REDIRECTS + 1):
@@ -110,14 +139,16 @@ async def fetch_reference_summary(
                 host = f"[{hostname}]" if ":" in hostname else hostname
                 if parsed.port is not None:
                     host = f"{host}:{parsed.port}"
+                extensions = {} if _is_ip_literal(hostname) else {"sni_hostname": hostname}
                 async with client.stream(
-                    "GET", parsed.copy_with(host=pinned_ip),
+                    "GET",
+                    parsed.copy_with(host=pinned_ip),
                     headers={**headers, "Host": host},
-                    extensions={"sni_hostname": hostname},
+                    extensions=extensions,
                 ) as res:
                     if 300 <= res.status_code < 400:
                         location = res.headers.get("location")
-                        if not location or hop == MAX_REF_REDIRECTS:
+                        if not location or len(location) > MAX_LOCATION_LENGTH or hop == MAX_REF_REDIRECTS:
                             return (
                                 None,
                                 "Reference website redirected too many times. Generated from your brief instead.",
@@ -131,7 +162,8 @@ async def fetch_reference_summary(
                             f"Reference website returned HTTP {res.status_code}. Generated from your brief instead.",
                         )
 
-                    content_type = res.headers.get("content-type", "").lower()
+                    raw_content_type = res.headers.get("content-type", "")
+                    content_type = raw_content_type.lower()
                     if (
                         "text/html" not in content_type
                         and "application/xhtml+xml" not in content_type
@@ -150,14 +182,15 @@ async def fetch_reference_summary(
                         if total > MAX_REF_HTML_BYTES:
                             return None, "Reference website exceeded the permitted response size."
                         chunks.append(chunk)
-                    raw_html = b"".join(chunks).decode("utf-8", errors="ignore")
+                    charset = _detect_charset(raw_content_type)
+                    raw_html = b"".join(chunks).decode(charset, errors="ignore")
             except (httpx.HTTPError, ValueError):
                 return (
                     None,
                     "Could not reach the reference website (timed out or blocked). Generated from your brief instead.",
                 )
 
-            summary = extract_reference_summary(raw_html, current_url)
+            summary = await asyncio.to_thread(extract_reference_summary, raw_html, current_url)
             if not summary:
                 return (
                     None,

@@ -11,18 +11,39 @@ load_dotenv(BACKEND_DIR / ".env", override=False)
 load_dotenv(BACKEND_DIR.parent / ".env.local", override=False)
 
 GEMINI_FREE_MODELS: Tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+OPENROUTER_DEFAULT_MODEL = "openrouter/free"
 MAX_REF_HTML_BYTES = 512 * 1024
 MAX_REF_REDIRECTS = 2
 COOLDOWN_SECONDS = 30.0
 
-DEFAULT_ORIGINS = (
+PROD_DEFAULT_ORIGINS = "https://astrasai.in,https://www.astrasai.in"
+DEV_DEFAULT_ORIGINS = (
     "https://astrasai.in,https://www.astrasai.in,http://localhost:3000,http://127.0.0.1:3000"
 )
+DEFAULT_ORIGINS = PROD_DEFAULT_ORIGINS
+
+
+def is_dev_env() -> bool:
+    return get_env("ENV").lower() in ("dev", "development", "local")
 
 
 def get_allowed_origins() -> List[str]:
-    raw = os.getenv("ALLOWED_ORIGINS", DEFAULT_ORIGINS)
+    raw = os.getenv("ALLOWED_ORIGINS")
+    if raw is None or not raw.strip():
+        raw = DEV_DEFAULT_ORIGINS if is_dev_env() else PROD_DEFAULT_ORIGINS
     return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def get_gemini_demo_models() -> Tuple[str, ...]:
+    raw = get_env("GEMINI_DEMO_MODELS")
+    if not raw:
+        return GEMINI_FREE_MODELS
+    models = tuple(m.strip() for m in raw.split(",") if m.strip())
+    return models or GEMINI_FREE_MODELS
+
+
+def get_openrouter_demo_model() -> str:
+    return get_env("OPENROUTER_DEMO_MODEL") or OPENROUTER_DEFAULT_MODEL
 
 
 def get_env(name: str) -> str:

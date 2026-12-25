@@ -1,10 +1,12 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireActiveUser } from '@/lib/auth/authorize';
-import { getAdminDb } from '@/lib/firebase/admin';
+import { isValidEmbeddingVector } from '@/lib/agent/rag/firestoreVectorStore';
+import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
+import { requireActiveUser } from '@/lib/auth/authorize';
+import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
   isAllowedOrigin,
@@ -12,7 +14,11 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+  reserveProviderCall,
+} from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
@@ -31,10 +37,11 @@ export async function POST(req: Request) {
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
 
   try {
     const settings = await getSystemSettings();
-    if (!isSkillEnabled(settings, 'rag_sandbox') && user.role !== 'admin') {
+    if (!isSkillEnabled(settings, 'rag_sandbox') && !isAdmin) {
       return NextResponse.json(
         { error: 'Smart semantic indexing is currently paused. Instant local search remains active.' },
         { status: 503 }
@@ -42,6 +49,14 @@ export async function POST(req: Request) {
     }
   } catch {
     return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
+  }
+
+  const maintenance = await checkAutoMaintenance(['gemini']);
+  if (maintenance.underMaintenance && !isAdmin) {
+    return NextResponse.json(
+      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
+    );
   }
 
   const bodyResult = await readJsonWithLimit(req, 36 * 1024);
@@ -67,21 +82,37 @@ export async function POST(req: Request) {
     );
   }
 
-  const dailyLimit = user.role === 'admin' ? 120 : user.plan === 'pro' ? 60 : 20;
-  const quota = await checkRateLimit(`rag-embed-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400);
+  const units = Math.max(1, parsed.data.texts.length);
+  // Charge per-text units so a 24-text batch cannot evade user or global budgets
+  const dailyUnitLimit = isAdmin ? 1200 : user.plan === 'pro' ? 600 : 240;
+  const quota = await checkRateLimit(
+    `rag-embed-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyUnitLimit,
+    86_400,
+    req.signal,
+    { units }
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily semantic indexing limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', req.signal, units);
   if (!budget.ok) {
+    if (budget.underMaintenance) {
+      return NextResponse.json(
+        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
+        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
+      );
+    }
     return rateLimitedResponse(
       'Semantic search is temporarily at capacity. Instant local search still works right away.',
       budget.retryAfter
     );
   }
 
-  const requests = parsed.data.texts.map((text) => ({
+  const sanitizedTexts = parsed.data.texts.map((t) => redactPiiText(t).redactedText);
+  const requests = sanitizedTexts.map((text) => ({
     model: `models/${EMBEDDING_MODEL_ID}`,
     taskType: parsed.data.taskType,
     outputDimensionality: EMBEDDING_DIM,
@@ -107,7 +138,7 @@ export async function POST(req: Request) {
     const valid =
       res.ok &&
       rawVectors.length === parsed.data.texts.length &&
-      rawVectors.every((v) => v.length === EMBEDDING_DIM);
+      rawVectors.every((v) => isValidEmbeddingVector(v));
 
     // Log counts ONLY — never raw text or embedding vectors
     const db = getAdminDb();
@@ -119,7 +150,7 @@ export async function POST(req: Request) {
           tool: 'rag_embed',
           provider: EMBEDDING_MODEL_ID,
           ok: valid,
-          batchCount: parsed.data.texts.length,
+          batchCount: units,
           createdAt: FieldValue.serverTimestamp(),
         })
         .catch(() => {});
@@ -132,7 +163,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Required L2 normalization for gemini-embedding-001 when dim < 3072
     const vectors = rawVectors.map((vec) => l2Normalize(vec));
     return NextResponse.json(
       { dim: EMBEDDING_DIM, vectors },

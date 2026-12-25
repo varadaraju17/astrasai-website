@@ -10,12 +10,15 @@ const BLOCKED_HOSTNAMES = new Set([
   'metadata',
 ]);
 
+const MAX_REFERENCE_URL_LENGTH = 300;
+
 export function normalizeReferenceUrl(rawInput: string | undefined): {
   url: URL | null;
   invalid: boolean;
 } {
-  const raw = (rawInput || '').replace(/\0/g, '').trim().slice(0, 300);
+  const raw = (rawInput || '').replace(/\0/g, '').trim();
   if (!raw) return { url: null, invalid: false };
+  if (raw.length > MAX_REFERENCE_URL_LENGTH) return { url: null, invalid: true };
   const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   try {
     const parsed = new URL(candidate);
@@ -123,8 +126,10 @@ export async function resolvePublicHost(
   try {
     const records = await dns.lookup(host, { all: true });
     if (!records.length) return { ok: false };
+    // Every resolved address must be public (defeats dual-stack / round-robin SSRF bypasses).
     if (!records.every((rec) => !isPrivateIp(rec.address))) return { ok: false };
-    const chosen = records[0];
+    // Prefer IPv4 when available to avoid IPv6-only egress failures on serverless hosts.
+    const chosen = records.find((rec) => rec.family === 4) ?? records[0];
     return {
       ok: true,
       address: chosen.address,

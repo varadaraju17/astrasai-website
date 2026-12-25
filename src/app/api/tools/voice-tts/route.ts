@@ -5,6 +5,7 @@ import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
+  getRequestId,
   isAllowedOrigin,
   payloadTooLargeResponse,
   rateLimitedResponse,
@@ -15,6 +16,8 @@ import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
+
+const MAX_TTS_BYTES = 10 * 1024 * 1024; // 10 MB cap
 
 const ttsSchema = z.object({
   text: z.string().trim().min(1).max(1500),
@@ -30,16 +33,48 @@ const ttsSchema = z.object({
     .default('en-IN-NeerjaNeural'),
 });
 
+async function readAudioWithLimit(
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<Uint8Array | null> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged;
+  } catch {
+    await reader.cancel().catch(() => {});
+    return null;
+  }
+}
+
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
 
   const auth = await requireActiveUser(req);
   if (auth.response) return auth.response;
   const { user } = auth;
+  const isAdmin = user.role === 'admin';
 
   try {
     const settings = await getSystemSettings();
-    if (!isSkillEnabled(settings, 'voice_studio') && user.role !== 'admin') {
+    if (!isSkillEnabled(settings, 'voice_studio') && !isAdmin) {
       return NextResponse.json(
         { error: 'Voice MP3 synthesis is currently paused. Browser playback remains available.' },
         { status: 503 }
@@ -64,8 +99,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const dailyLimit = user.role === 'admin' ? 50 : user.plan === 'pro' ? 25 : 5;
-  const quota = await checkRateLimit(`tts-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400);
+  const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 25 : 5;
+  const quota = await checkRateLimit(`tts-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
   if (!quota.ok) {
     return rateLimitedResponse('Daily MP3 synthesis limit reached.', quota.retryAfter);
   }
@@ -79,7 +114,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const requestId = req.headers.get('x-request-id')?.trim() || crypto.randomUUID();
+  const requestId = getRequestId(req);
   try {
     const res = await fetch(`${fastApiUrl}/tts`, {
       method: 'POST',
@@ -106,7 +141,7 @@ export async function POST(req: Request) {
         .catch(() => {});
     }
 
-    if (!res.ok) {
+    if (!res.ok || !res.body) {
       return NextResponse.json(
         {
           error:
@@ -118,13 +153,30 @@ export async function POST(req: Request) {
       );
     }
 
-    const bytes = await res.arrayBuffer();
-    return new Response(bytes, {
+    const contentLength = Number(res.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_TTS_BYTES) {
+      await res.body.cancel().catch(() => {});
+      return NextResponse.json(
+        { error: 'Generated audio exceeds the 10 MB limit. Try shorter text.' },
+        { status: 413 }
+      );
+    }
+
+    const bytes = await readAudioWithLimit(res.body, MAX_TTS_BYTES);
+    if (!bytes) {
+      return NextResponse.json(
+        { error: 'Generated audio exceeded the 10 MB limit or failed to transfer.' },
+        { status: 502 }
+      );
+    }
+
+    return new Response(Buffer.from(bytes), {
       status: 200,
       headers: {
         'Content-Type': 'audio/mpeg',
         'Content-Disposition': 'attachment; filename="astras-voice.mp3"',
         'X-Content-Type-Options': 'nosniff',
+        'X-Request-Id': requestId,
         'Cache-Control': 'no-store',
       },
     });

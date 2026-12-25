@@ -1,12 +1,9 @@
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
 import { NextResponse } from 'next/server';
 
-const DEFAULT_ALLOWED_ORIGINS = [
-  'https://astrasai.in',
-  'https://www.astrasai.in',
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-];
+const PROD_ALLOWED_ORIGINS = ['https://astrasai.in', 'https://www.astrasai.in'];
+const DEV_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
 function addVercelHost(allowed: Set<string>, rawHost: string | undefined): void {
   const host = rawHost?.trim();
@@ -15,7 +12,11 @@ function addVercelHost(allowed: Set<string>, rawHost: string | undefined): void 
 }
 
 function buildAllowedOrigins(): Set<string> {
-  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const allowed = new Set(
+    process.env.NODE_ENV === 'production'
+      ? PROD_ALLOWED_ORIGINS
+      : [...PROD_ALLOWED_ORIGINS, ...DEV_ALLOWED_ORIGINS]
+  );
   addVercelHost(allowed, process.env.VERCEL_URL);
   addVercelHost(allowed, process.env.VERCEL_BRANCH_URL);
   addVercelHost(allowed, process.env.VERCEL_PROJECT_PRODUCTION_URL);
@@ -33,12 +34,31 @@ export function getRequestId(req: Request): string {
   return crypto.randomUUID();
 }
 
-export function getClientIp(req: Request): string {
-  const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  if (vercelIp) return vercelIp.slice(0, 64);
+function normalizeCandidateIp(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().slice(0, 64);
+  if (!trimmed) return null;
+  if (isIP(trimmed) !== 0) return trimmed;
+  // Strip port on bracketed IPv6 ([::1]:3000) or IPv4 (1.2.3.4:3000)
+  if (trimmed.startsWith('[')) {
+    const close = trimmed.indexOf(']');
+    if (close > 1) {
+      const inner = trimmed.slice(1, close);
+      if (isIP(inner) !== 0) return inner;
+    }
+  } else if (trimmed.includes(':') && trimmed.indexOf(':') === trimmed.lastIndexOf(':')) {
+    const host = trimmed.slice(0, trimmed.indexOf(':'));
+    if (isIP(host) === 4) return host;
+  }
+  return null;
+}
 
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+export function getClientIp(req: Request): string {
+  const vercelIp = normalizeCandidateIp(req.headers.get('x-vercel-forwarded-for')?.split(',')[0]);
+  if (vercelIp) return vercelIp;
+
+  const realIp = normalizeCandidateIp(req.headers.get('x-real-ip') ?? undefined);
+  if (realIp) return realIp;
 
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
@@ -46,7 +66,10 @@ export function getClientIp(req: Request): string {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1].slice(0, 64);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const valid = normalizeCandidateIp(parts[i]);
+      if (valid) return valid;
+    }
   }
   return 'unknown';
 }

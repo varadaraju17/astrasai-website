@@ -21,36 +21,68 @@ function scoreToGrade(score: number): 'A' | 'B' | 'C' | 'D' | 'F' {
   return 'F';
 }
 
+function stripCommentsAndScripts(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<script(?![^>]*application\/ld\+json)[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ');
+}
+
+function isDecorativeImg(tag: string): boolean {
+  const hasEmptyAlt = /\balt\s*=\s*(?:""|'')/i.test(tag);
+  const ariaHidden = /\baria-hidden\s*=\s*["']true["']/i.test(tag);
+  const presentation = /\brole\s*=\s*["'](?:presentation|none)["']/i.test(tag);
+  return hasEmptyAlt || ariaHidden || presentation;
+}
+
 /**
- * Deterministic zero-token technical SEO audit over static HTML.
- * Never makes any LLM call and never stores raw page content.
+ * Deterministic technical SEO audit over static HTML.
+ * Strips comments, scripts, styles, and `<head>` before body-level checks.
  */
 export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResult {
-  const titleRaw = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+  const cleanHtml = stripCommentsAndScripts(html);
+  const headSafeHtml = cleanHtml.replace(/<script[\s\S]*?<\/script>/gi, ' ');
+  const bodyHtml = headSafeHtml
+    .replace(/<head\b[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ');
+
+  const titleRaw = headSafeHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
   const title = decodeBasic(titleRaw).slice(0, 180);
 
   const metaDescRaw =
-    html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i)?.[1] ??
-    html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i)?.[1] ??
+    headSafeHtml.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i)?.[1] ??
+    headSafeHtml.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i)?.[1] ??
     '';
   const metaDescription = decodeBasic(metaDescRaw).slice(0, 320);
 
-  const h1Count = (html.match(/<h1\b[^>]*>/gi) || []).length;
-  const h2Count = (html.match(/<h2\b[^>]*>/gi) || []).length;
-  const hasViewport = /<meta[^>]*name=["']viewport["'][^>]*>/i.test(html);
-  const hasCanonical = /<link[^>]*rel=["']canonical["'][^>]*>/i.test(html);
-  const hasOgTitle = /<meta[^>]*property=["']og:title["'][^>]*>/i.test(html);
-  const hasOgDesc = /<meta[^>]*property=["']og:description["'][^>]*>/i.test(html);
-  const hasOgImage = /<meta[^>]*property=["']og:image["'][^>]*>/i.test(html);
-  const hasJsonLd = /<script[^>]*type=["']application\/ld\+json["'][^>]*>/i.test(html);
-  const hasNoindex = /<meta[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(html);
+  const h1Count = (bodyHtml.match(/<h1\b[^>]*>/gi) || []).length;
+  const h2Count = (bodyHtml.match(/<h2\b[^>]*>/gi) || []).length;
+  const hasViewport = /<meta[^>]*name=["']viewport["'][^>]*>/i.test(headSafeHtml);
+  const hasCanonical = /<link[^>]*rel=["']canonical["'][^>]*>/i.test(headSafeHtml);
+  const hasOgTitle = /<meta[^>]*property=["']og:title["'][^>]*>/i.test(headSafeHtml);
+  const hasOgDesc = /<meta[^>]*property=["']og:description["'][^>]*>/i.test(headSafeHtml);
+  const hasOgImage = /<meta[^>]*property=["']og:image["'][^>]*>/i.test(headSafeHtml);
+  const hasJsonLd = /<script[^>]*type=["']application\/ld\+json["'][^>]*>/i.test(cleanHtml);
+  const hasNoindex =
+    /<meta[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(headSafeHtml) ||
+    /<meta[^>]*content=["'][^"']*noindex[^"']*["'][^>]*name=["']robots["']/i.test(headSafeHtml);
 
-  const imgTags = html.match(/<img\b[^>]*>/gi) || [];
-  const imgsWithAlt = imgTags.filter((tag) => /\balt\s*=\s*["'][^"']+["']/i.test(tag)).length;
-  const altRatio = imgTags.length === 0 ? 1 : imgsWithAlt / imgTags.length;
+  const imgTags = bodyHtml.match(/<img\b[^>]*>/gi) || [];
+  let imgsWithValidAlt = 0;
+  let decorativeImgs = 0;
+  for (const tag of imgTags) {
+    if (/\balt\s*=\s*["'][^"']+["']/i.test(tag)) {
+      imgsWithValidAlt += 1;
+    } else if (isDecorativeImg(tag)) {
+      decorativeImgs += 1;
+    }
+  }
+  const meaningfulImgCount = imgTags.length - decorativeImgs;
+  const altRatio = meaningfulImgCount === 0 ? 1 : imgsWithValidAlt / meaningfulImgCount;
 
-  const anchorTags = html.match(/<a\b[^>]*href=["']([^"']+)["']/gi) || [];
-  const host = (() => {
+  const anchorTags = bodyHtml.match(/<a\b[^>]*href=["']([^"']+)["']/gi) || [];
+  const baseHost = (() => {
     try {
       return new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
     } catch {
@@ -59,18 +91,26 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
   })();
   let internalLinks = 0;
   for (const tag of anchorTags) {
-    const href = tag.match(/href=["']([^"']+)["']/i)?.[1] ?? '';
-    if (href.startsWith('/') || href.startsWith('#') || (host && href.toLowerCase().includes(host))) {
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1]?.trim() ?? '';
+    if (!href) continue;
+    if (href.startsWith('#')) {
       internalLinks += 1;
+      continue;
+    }
+    try {
+      const resolved = new URL(href, url);
+      if (resolved.protocol === 'http:' || resolved.protocol === 'https:') {
+        const linkHost = resolved.hostname.replace(/^www\./i, '').toLowerCase();
+        if (baseHost && linkHost === baseHost) {
+          internalLinks += 1;
+        }
+      }
+    } catch {
+      // Ignore malformed href values
     }
   }
 
-  const bodyText = decodeBasic(
-    html
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-  );
+  const bodyText = decodeBasic(bodyHtml);
   const wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
 
   const checks: SeoCheckItem[] = [
@@ -151,7 +191,9 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
       detail:
         imgTags.length === 0
           ? 'No <img> tags in static HTML.'
-          : `${imgsWithAlt}/${imgTags.length} images have alt text.`,
+          : decorativeImgs > 0
+            ? `${imgsWithValidAlt}/${meaningfulImgCount} content images have alt text (${decorativeImgs} decorative).`
+            : `${imgsWithValidAlt}/${imgTags.length} images have alt text.`,
     },
     {
       id: 'links',

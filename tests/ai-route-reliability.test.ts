@@ -4,6 +4,7 @@ import { POST as generateDemo } from '@/app/api/generate-demo/route';
 import { MAX_CHAT_BODY_BYTES, trimHistory } from '@/lib/ai/chatHistory';
 import { astrasResponder, astrasStreamResponder } from '@/lib/ai/responder';
 import { resetInMemoryCache } from '@/lib/cache/redisCache';
+import { resetInMemoryProviderBudgets } from '@/lib/security/providerBudget';
 import { resetInMemoryRateLimits } from '@/lib/security/rateLimit';
 import { askRequestSchema } from '@/lib/security/schemas';
 import { SystemSettingsUnavailable } from '@/lib/system/settings';
@@ -84,6 +85,7 @@ beforeEach(() => {
   }
   resetInMemoryCache();
   resetInMemoryRateLimits();
+  resetInMemoryProviderBudgets();
 });
 
 it('suppresses provider calls for disabled and unavailable AI settings', async () => {
@@ -138,7 +140,13 @@ describe('AI request reliability', () => {
       provider: 'fallback',
       ok: false,
     });
-    expect(models).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.5-flash-lite']);
+    expect(models).toEqual([
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+    ]);
+    resetInMemoryProviderBudgets();
     fetchStub.mockReset();
     fetchStub.mockImplementation(async (_url, options) => {
       controller.abort();
@@ -201,6 +209,7 @@ describe('AI request reliability', () => {
     await stubs.after.shift()?.();
     expect(stubs.guestUsage).toHaveBeenLastCalledWith(expect.objectContaining({ ok: false }));
 
+    resetInMemoryProviderBudgets();
     const complete = await ask(request('/api/ask', question, '192.0.2.2'));
     expect(complete.headers.get('X-Cache')).toBe('MISS');
     expect(await complete.text()).toBe(reply);
@@ -238,7 +247,10 @@ describe('AI request reliability', () => {
     const [url, options] = fetchStub.mock.calls[0];
     expect(url).toBe('https://fastapi.example/api/v1/generate-demo');
     expect(options.headers).toMatchObject({ 'X-Internal-Secret': 'fixture-shared-secret' });
-    expect(JSON.parse(String(options.body))).toMatchObject(input);
+    expect(JSON.parse(String(options.body))).toMatchObject({
+      ...input,
+      referenceUrl: 'https://example.com/',
+    });
     await stubs.after.shift()?.();
     expect(stubs.userUsage).toHaveBeenCalledWith(
       expect.anything(),
@@ -261,7 +273,7 @@ describe('AI request reliability', () => {
     expect(response.status).toBe(504);
     expect(fetchStub).toHaveBeenCalledTimes(1);
     expect(fetchStub.mock.calls[0][1].headers).toMatchObject({
-      'X-Generation-Timeout-Ms': '32000',
+      'X-Generation-Timeout-Ms': '22000',
     });
   });
 
@@ -302,7 +314,6 @@ describe('AI request reliability', () => {
       demoDailyLimit: 100,
     };
     stubs.settings
-      .mockResolvedValueOnce(settings)
       .mockResolvedValueOnce(settings)
       .mockResolvedValueOnce({ ...settings, demoEnabled: false });
     network.mockClear().mockResolvedValueOnce(

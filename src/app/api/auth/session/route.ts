@@ -8,8 +8,15 @@ import {
   getOptionalAuthUser,
 } from '@/lib/auth/session';
 import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
-import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
-import { getRateLimitCount, getUtcDayBucket } from '@/lib/security/rateLimit';
+import {
+  forbiddenOriginResponse,
+  getClientIp,
+  getRequestId,
+  isAllowedOrigin,
+  rateLimitedResponse,
+  readJsonWithLimit,
+} from '@/lib/security/http';
+import { checkRateLimit, getRateLimitCount, getUtcDayBucket } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';
 
@@ -27,11 +34,19 @@ const sessionSchema = z.object({
 });
 
 export async function GET(req: Request) {
+  const requestId = getRequestId(req);
+  const ipLimit = await checkRateLimit('auth-session-get', getClientIp(req), 60, 60);
+  if (!ipLimit.ok) {
+    const res = rateLimitedResponse('Too many session checks. Please slow down.', ipLimit.retryAfter);
+    res.headers.set('X-Request-Id', requestId);
+    return res;
+  }
+
   const user = await getOptionalAuthUser(req);
   if (!user) {
     return NextResponse.json(
       { user: null, quotas: null },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': 'no-store', 'X-Request-Id': requestId } }
     );
   }
 
@@ -85,16 +100,27 @@ export async function GET(req: Request) {
         savedPreviewsLimit: tierConfig.savedPreviewsMax,
       },
     },
-    { headers: { 'Cache-Control': 'no-store' } }
+    { headers: { 'Cache-Control': 'no-store', 'X-Request-Id': requestId } }
   );
 }
 
 export async function POST(req: Request) {
-  if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
+  const requestId = getRequestId(req);
+  if (!isAllowedOrigin(req)) {
+    const res = forbiddenOriginResponse();
+    res.headers.set('X-Request-Id', requestId);
+    return res;
+  }
+  const ipLimit = await checkRateLimit('auth-session-post', getClientIp(req), 20, 60);
+  if (!ipLimit.ok) {
+    const res = rateLimitedResponse('Too many sign-in attempts. Please wait a minute.', ipLimit.retryAfter);
+    res.headers.set('X-Request-Id', requestId);
+    return res;
+  }
   if (!isFirebaseAdminConfigured()) {
     return NextResponse.json(
       { error: 'Authentication service is not configured yet.' },
-      { status: 503 }
+      { status: 503, headers: { 'X-Request-Id': requestId } }
     );
   }
 
@@ -135,7 +161,10 @@ export async function POST(req: Request) {
     const sessionCookie = await adminAuth.createSessionCookie(parsed.data.idToken, {
       expiresIn: SESSION_MAX_AGE_MS,
     });
-    const res = NextResponse.json({ user: profile }, { headers: { 'Cache-Control': 'no-store' } });
+    const res = NextResponse.json(
+      { user: profile },
+      { headers: { 'Cache-Control': 'no-store', 'X-Request-Id': requestId } }
+    );
     res.cookies.set({
       name: SESSION_COOKIE_NAME,
       value: sessionCookie,
@@ -157,8 +186,19 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
-  const res = NextResponse.json({ ok: true });
+  const requestId = getRequestId(req);
+  if (!isAllowedOrigin(req)) {
+    const res = forbiddenOriginResponse();
+    res.headers.set('X-Request-Id', requestId);
+    return res;
+  }
+  const ipLimit = await checkRateLimit('auth-session-del', getClientIp(req), 20, 60);
+  if (!ipLimit.ok) {
+    const res = rateLimitedResponse('Too many sign-out requests. Please wait a minute.', ipLimit.retryAfter);
+    res.headers.set('X-Request-Id', requestId);
+    return res;
+  }
+  const res = NextResponse.json({ ok: true }, { headers: { 'X-Request-Id': requestId } });
   res.cookies.set({
     name: SESSION_COOKIE_NAME,
     value: '',

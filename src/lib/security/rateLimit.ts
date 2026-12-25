@@ -7,14 +7,51 @@ interface Bucket {
   owner?: string;
 }
 
+const MAX_BUCKETS = 2000;
 const buckets = new Map<string, Bucket>();
 let lastRedisAlertAt = 0;
 
-function pruneExpired(now: number): void {
-  if (buckets.size < 500) return;
-  buckets.forEach((value, key) => {
-    if (now >= value.resetAt) buckets.delete(key);
-  });
+function isProductionLike(): boolean {
+  return (
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview'
+  );
+}
+
+function getValidatedRedisConfig(): { url: string; token: string } | null {
+  const rawUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '') || '';
+  const rawToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || '';
+  if (!rawUrl || !rawToken) return null;
+  if (rawUrl.toLowerCase().startsWith('your_') || rawToken.toLowerCase().startsWith('your_')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  } catch {
+    return null;
+  }
+  return { url: rawUrl, token: rawToken };
+}
+
+function hasAnyRedisEnv(): boolean {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  );
+}
+
+function pruneAndCapBuckets(now: number): void {
+  if (buckets.size >= 500) {
+    buckets.forEach((value, key) => {
+      if (now >= value.resetAt) buckets.delete(key);
+    });
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    buckets.delete(oldestKey);
+  }
 }
 
 function reportRedisDegradation(reason: string): void {
@@ -29,6 +66,11 @@ export interface RateLimitResult {
   retryAfter: number;
 }
 
+export interface CheckRateLimitOptions {
+  failClosed?: boolean;
+  units?: number;
+}
+
 function getRateLimitPrefix(): string {
   const custom = process.env.REDIS_KEY_PREFIX?.trim();
   if (custom) return `${custom.endsWith(':') ? custom : `${custom}:`}rl:`;
@@ -39,64 +81,90 @@ export function getUtcDayBucket(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-function secondsUntilUtcMidnight(day: Date, now = Date.now()): number {
+export function secondsUntilUtcMidnight(day = new Date(), now = Date.now()): number {
   const midnight = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 1);
   return Math.max(1, Math.ceil((midnight - now) / 1000));
 }
 
+// Atomic check-and-increment: never increments past maxRequests and repairs TTL === -1.
+const CHECK_RATE_LIMIT_LUA = `
+  local key = KEYS[1]
+  local max_req = tonumber(ARGV[1])
+  local window = tonumber(ARGV[2])
+  local units = tonumber(ARGV[3])
+  local raw = redis.call('GET', key)
+  if raw and not string.match(raw, '^%d+$') then
+    return redis.error_reply('invalid rate limit counter')
+  end
+  local current = tonumber(raw or '0')
+  local ttl = redis.call('TTL', key)
+  if current > 0 and ttl == -1 then
+    redis.call('EXPIRE', key, window)
+    ttl = window
+  end
+  if current + units > max_req then
+    return { 0, ttl > 0 and ttl or window }
+  end
+  local next_val = redis.call('INCRBY', key, units)
+  if next_val == units or ttl == -1 or ttl == -2 then
+    redis.call('EXPIRE', key, window)
+    ttl = window
+  end
+  return { 1, ttl > 0 and ttl or window }
+`;
+
 /**
  * Checks a fixed-window rate limit backed by Upstash Redis REST when
  * UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are configured,
- * falling back cleanly to a pruned in-memory Map in dev / outage scenarios.
+ * falling back cleanly to a capped in-memory Map in dev / outage scenarios.
+ * When `options.failClosed` is true in production/preview, Redis unavailability denies requests.
  */
 export async function checkRateLimit(
   namespace: string,
   key: string,
   maxRequests: number,
   windowSeconds: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: CheckRateLimitOptions
 ): Promise<RateLimitResult> {
   signal?.throwIfAborted();
-  if (maxRequests <= 0) return { ok: false, retryAfter: windowSeconds };
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const safeWindow = Math.max(1, Math.floor(windowSeconds));
+  const units =
+    typeof options?.units === 'number' && Number.isSafeInteger(options.units) && options.units > 0
+      ? options.units
+      : 1;
+  if (maxRequests <= 0 || units > maxRequests) return { ok: false, retryAfter: safeWindow };
 
-  if (redisUrl && redisToken) {
+  const failClosed = Boolean(options?.failClosed) && isProductionLike();
+  const redis = getValidatedRedisConfig();
+
+  if (redis) {
     try {
       const redisKey = `${getRateLimitPrefix()}${namespace}:${key}`;
-      const res = await fetch(`${redisUrl}/pipeline`, {
+      const res = await fetch(`${redis.url}/pipeline`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${redisToken}`,
+          Authorization: `Bearer ${redis.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify([
-          ['INCR', redisKey],
-          ['EXPIRE', redisKey, windowSeconds, 'NX'],
-          ['TTL', redisKey],
-        ]),
+        body: JSON.stringify([['EVAL', CHECK_RATE_LIMIT_LUA, 1, redisKey, maxRequests, safeWindow, units]]),
         signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(2500)]),
       });
       if (res.ok) {
-        const data = (await res.json()) as Array<{ result?: number; error?: unknown }> | null;
-        const count = data?.[0]?.result;
-        const expiry = data?.[1]?.result;
-        const ttl = data?.[2]?.result;
-        if (
-          Array.isArray(data) &&
-          data.length === 3 &&
-          data.every((command) => command && !command.error) &&
-          typeof count === 'number' &&
-          Number.isSafeInteger(count) &&
-          count >= 1 &&
-          (expiry === 0 || expiry === 1) &&
-          typeof ttl === 'number' &&
-          Number.isSafeInteger(ttl) &&
-          ttl >= 0
-        ) {
-          return count > maxRequests
-            ? { ok: false, retryAfter: Math.max(1, ttl) }
-            : { ok: true, retryAfter: 0 };
+        const data = (await res.json()) as Array<{ result?: unknown; error?: unknown }> | null;
+        const result = Array.isArray(data) && data.length === 1 && !data[0]?.error ? data[0]?.result : undefined;
+        if (Array.isArray(result) && result.length === 2) {
+          const [allowed, ttl] = result;
+          if (
+            (allowed === 0 || allowed === 1) &&
+            typeof ttl === 'number' &&
+            Number.isSafeInteger(ttl) &&
+            ttl >= 0
+          ) {
+            return allowed === 1
+              ? { ok: true, retryAfter: 0 }
+              : { ok: false, retryAfter: Math.max(1, ttl) };
+          }
         }
         reportRedisDegradation('invalid pipeline results');
       } else {
@@ -106,39 +174,42 @@ export async function checkRateLimit(
       signal?.throwIfAborted();
       reportRedisDegradation(err instanceof Error ? err.name : 'fetch_error');
     }
+    if (failClosed) return { ok: false, retryAfter: 60 };
+  } else if (failClosed) {
+    reportRedisDegradation('redis_unconfigured');
+    return { ok: false, retryAfter: 60 };
   }
 
   signal?.throwIfAborted();
   const now = Date.now();
-  pruneExpired(now);
   const bucketKey = `${namespace}:${key}`;
   const existing = buckets.get(bucketKey);
 
   if (!existing || now >= existing.resetAt) {
-    buckets.set(bucketKey, { count: 1, resetAt: now + windowSeconds * 1000 });
+    pruneAndCapBuckets(now);
+    buckets.set(bucketKey, { count: units, resetAt: now + safeWindow * 1000 });
     return { ok: true, retryAfter: 0 };
   }
 
-  if (existing.count >= maxRequests) {
+  if (existing.count + units > maxRequests) {
     return {
       ok: false,
       retryAfter: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
     };
   }
 
-  existing.count += 1;
+  existing.count += units;
   return { ok: true, retryAfter: 0 };
 }
 
 export async function getRateLimitCount(namespace: string, key: string): Promise<number> {
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const redis = getValidatedRedisConfig();
 
-  if (redisUrl && redisToken) {
+  if (redis) {
     try {
       const redisKey = encodeURIComponent(`${getRateLimitPrefix()}${namespace}:${key}`);
-      const res = await fetch(`${redisUrl}/get/${redisKey}`, {
-        headers: { Authorization: `Bearer ${redisToken}` },
+      const res = await fetch(`${redis.url}/get/${redisKey}`, {
+        headers: { Authorization: `Bearer ${redis.token}` },
         signal: AbortSignal.timeout(2500),
       });
       if (res.ok) {
@@ -154,15 +225,74 @@ export async function getRateLimitCount(namespace: string, key: string): Promise
           }
         }
         reportRedisDegradation('invalid GET result');
+      } else {
+        reportRedisDegradation(`GET HTTP ${res.status}`);
       }
-    } catch {
-      // Fall back to in-memory bucket
+    } catch (err) {
+      reportRedisDegradation(err instanceof Error ? `GET ${err.name}` : 'GET fetch_error');
     }
   }
 
   const existing = buckets.get(`${namespace}:${key}`);
   if (!existing || Date.now() >= existing.resetAt) return 0;
   return existing.count;
+}
+
+/**
+ * Reserves a one-time idempotency key atomically using Redis `SET key 1 EX ttl NX`.
+ * Falls back to a capped in-memory map in local development/test only.
+ */
+export async function reserveIdempotencyKey(
+  namespace: string,
+  key: string,
+  ttlSeconds: number,
+  signal?: AbortSignal
+): Promise<'acquired' | 'duplicate' | 'unavailable'> {
+  signal?.throwIfAborted();
+  const safeTtl = Math.max(1, Math.floor(ttlSeconds));
+  const redis = getValidatedRedisConfig();
+
+  if (redis) {
+    try {
+      const redisKey = `${getRateLimitPrefix()}idem:${namespace}:${key}`;
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['SET', redisKey, '1', 'EX', safeTtl, 'NX']]),
+        signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(2500)]),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as Array<{ result?: unknown; error?: unknown }> | null;
+        if (Array.isArray(data) && data.length === 1 && !data[0]?.error) {
+          if (data[0]?.result === 'OK') return 'acquired';
+          if (data[0]?.result === null) return 'duplicate';
+        }
+        reportRedisDegradation('invalid idempotency SET result');
+      } else {
+        reportRedisDegradation(`idempotency HTTP ${res.status}`);
+      }
+    } catch (err) {
+      signal?.throwIfAborted();
+      reportRedisDegradation(err instanceof Error ? `idempotency ${err.name}` : 'idempotency error');
+    }
+    return 'unavailable';
+  }
+
+  if (hasAnyRedisEnv() || isProductionLike()) {
+    reportRedisDegradation('idempotency redis_unavailable');
+    return 'unavailable';
+  }
+
+  const now = Date.now();
+  const bucketKey = `idem:${namespace}:${key}`;
+  const existing = buckets.get(bucketKey);
+  if (existing && now < existing.resetAt) return 'duplicate';
+  pruneAndCapBuckets(now);
+  buckets.set(bucketKey, { count: 1, resetAt: now + safeTtl * 1000 });
+  return 'acquired';
 }
 
 export function resetInMemoryRateLimits(): void {
@@ -287,20 +417,19 @@ export async function reserveAiQuota(
         : retryAfter,
   });
 
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const redis = getValidatedRedisConfig();
   const rlPrefix = getRateLimitPrefix();
   const keys = quotas.map(({ key }) => `${rlPrefix}${key}`);
   if (receipt) keys.push(`${rlPrefix}demo-reservation:${receipt}`);
-  if (redisUrl && redisToken) {
+  if (redis) {
     const execute = async (
       script: string,
       args: (number | string)[],
       requestSignal: AbortSignal
     ) => {
-      const response = await fetch(`${redisUrl}/pipeline`, {
+      const response = await fetch(`${redis.url}/pipeline`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${redis.token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify([['EVAL', script, keys.length, ...keys, ...args]]),
         signal: requestSignal,
       });
@@ -335,7 +464,7 @@ export async function reserveAiQuota(
     try {
       const result = await execute(
         RESERVE_AI_QUOTA,
-        [receipt, ...quotas.flatMap(({ limit, window, reason }) => [limit, window, reason])],
+        [receipt, ...quotas.flatMap(({ limit, window: w, reason }) => [limit, w, reason])],
         AbortSignal.any([signal, AbortSignal.timeout(2500)])
       );
       if (Array.isArray(result) && result.length === 2) {
@@ -363,18 +492,13 @@ export async function reserveAiQuota(
     return { ok: false, reason: 'unavailable' };
   }
 
-  if (
-    redisUrl ||
-    redisToken ||
-    process.env.VERCEL_ENV === 'production' ||
-    process.env.VERCEL_ENV === 'preview'
-  ) {
+  if (hasAnyRedisEnv() || isProductionLike()) {
     reportAiQuotaUnavailable();
     return { ok: false, reason: 'unavailable' };
   }
 
   const nowMs = now.getTime();
-  pruneExpired(nowMs);
+  pruneAndCapBuckets(nowMs);
   for (const quota of quotas) {
     const bucket = buckets.get(quota.key);
     if (bucket && nowMs < bucket.resetAt && bucket.count >= quota.limit) {

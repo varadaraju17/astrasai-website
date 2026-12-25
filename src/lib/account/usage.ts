@@ -1,4 +1,4 @@
-import type { DocumentData, Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 
 export async function recordUserUsage(
   db: Firestore,
@@ -12,6 +12,10 @@ export async function recordUserUsage(
     const user = await transaction.get(profile);
     if (!user.exists || user.get('disabled') === true || user.get('deletionPending') === true)
       return;
-    transaction.create(event, { ...data, userId: uid });
+    transaction.create(event, {
+      ...data,
+      userId: uid,
+      ...(data.createdAt === undefined ? { createdAt: FieldValue.serverTimestamp() } : {}),
+    });
   });
 }

@@ -75,33 +75,54 @@ export function isSkillEnabled(settings: SystemSettings, skillId: AgentSkillId):
   return DEFAULT_ENABLED_SKILLS[skillId];
 }
 
+const SETTINGS_CACHE_TTL_MS = 5_000;
+let settingsCache: { value: SystemSettings; expiresAt: number } | null = null;
+
+export function resetSystemSettingsCache(): void {
+  settingsCache = null;
+}
+
 export async function getSystemSettings(): Promise<SystemSettings> {
+  if (
+    process.env.NODE_ENV !== 'test' &&
+    settingsCache &&
+    Date.now() < settingsCache.expiresAt
+  ) {
+    return settingsCache.value;
+  }
   try {
     const db = getAdminDb();
     if (!db) throw new SystemSettingsUnavailable();
     const snap = await db.collection('system_settings').doc('global').get();
     const defaults = getDefaultSystemSettings();
-    if (!snap.exists) return defaults;
-    const raw = snap.data() as Omit<Partial<SystemSettings>, 'updatedAt'> & {
-      updatedAt?: { toDate?: () => Date } | string;
-    };
-    const validated = settingsPatchSchema.parse(raw);
-    const updatedAt =
-      typeof raw.updatedAt === 'string'
-        ? raw.updatedAt
-        : raw.updatedAt?.toDate
-          ? raw.updatedAt.toDate().toISOString()
-          : '';
-    return {
-      ...defaults,
-      ...validated,
-      enabledSkills: {
-        ...DEFAULT_ENABLED_SKILLS,
-        ...(validated.enabledSkills || {}),
-      },
-      updatedAt,
-      updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : 'system',
-    };
+    const resolved: SystemSettings = !snap.exists
+      ? defaults
+      : (() => {
+          const raw = snap.data() as Omit<Partial<SystemSettings>, 'updatedAt'> & {
+            updatedAt?: { toDate?: () => Date } | string;
+          };
+          const validated = settingsPatchSchema.parse(raw);
+          const updatedAt =
+            typeof raw.updatedAt === 'string'
+              ? raw.updatedAt
+              : raw.updatedAt?.toDate
+                ? raw.updatedAt.toDate().toISOString()
+                : '';
+          return {
+            ...defaults,
+            ...validated,
+            enabledSkills: {
+              ...DEFAULT_ENABLED_SKILLS,
+              ...(validated.enabledSkills || {}),
+            },
+            updatedAt,
+            updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : 'system',
+          };
+        })();
+    if (process.env.NODE_ENV !== 'test') {
+      settingsCache = { value: resolved, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS };
+    }
+    return resolved;
   } catch {
     throw new SystemSettingsUnavailable();
   }

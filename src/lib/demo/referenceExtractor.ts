@@ -1,14 +1,17 @@
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import zlib from 'node:zlib';
 import type { ReferenceSummary } from '@/types';
 import { withinDeadline } from '@/lib/ai/deadline';
 import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
 import { pinnedAddressLookup, resolvePublicHost } from '@/lib/demo/urlSafety';
 
-const MAX_REF_HTML_BYTES = 512 * 1024;
+const MAX_REF_COMPRESSED_BYTES = 512 * 1024;
+const MAX_REF_HTML_BYTES = 1024 * 1024;
 const MAX_REF_REDIRECTS = 2;
 const REF_CACHE_TTL_SECONDS = 3600;
+const PUBLIC_HTML_CACHE_TTL_SECONDS = 1800;
 const ALLOWED_PORTS = new Set(['', '80', '443']);
 
 function decodeHtmlEntities(input: string): string {
@@ -19,10 +22,43 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&hellip;/gi, '…')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const n = Number.parseInt(hex, 16);
+      if (!Number.isFinite(n) || n < 0x20 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) {
+        return ' ';
+      }
+      return String.fromCodePoint(n);
+    })
     .replace(/&#(\d+);/g, (_, code: string) => {
-      const n = Number(code);
-      return Number.isFinite(n) && n > 0 && n < 128 ? String.fromCharCode(n) : ' ';
+      const n = Number.parseInt(code, 10);
+      if (!Number.isFinite(n) || n < 0x20 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) {
+        return ' ';
+      }
+      return String.fromCodePoint(n);
     });
+}
+
+function detectCharset(contentType: string): string {
+  const match = contentType.match(/charset\s*=\s*["']?([a-z0-9._-]+)["']?/i);
+  const raw = match?.[1]?.toLowerCase() ?? 'utf-8';
+  try {
+    // Validate that Node's TextDecoder supports the advertised label.
+    new TextDecoder(raw);
+    return raw;
+  } catch {
+    return 'utf-8';
+  }
+}
+
+function decompressWithCap(raw: Buffer, encoding: string): Buffer {
+  const opts = { maxOutputLength: MAX_REF_HTML_BYTES };
+  if (encoding === 'gzip' || encoding === 'x-gzip') return zlib.gunzipSync(raw, opts);
+  if (encoding === 'deflate') return zlib.inflateSync(raw, opts);
+  if (encoding === 'br') return zlib.brotliDecompressSync(raw, opts);
+  throw new Error('Unsupported reference response encoding');
 }
 
 function stripTags(html: string): string {
@@ -45,7 +81,14 @@ export function extractReferenceSummaryFromHtml(
     html.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i);
   const metaDescription = metaDescMatch ? stripTags(metaDescMatch[1]).slice(0, 260) : '';
 
-  const colorMatches = html.match(/#[0-9a-fA-F]{6}\b/g) || [];
+  const sanitizedHtml = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+
+  const colorMatches = sanitizedHtml.match(/#[0-9a-fA-F]{6}\b/g) || [];
   const colorCounts = new Map<string, number>();
   for (const c of colorMatches) {
     const lower = c.toLowerCase();
@@ -56,13 +99,6 @@ export function extractReferenceSummaryFromHtml(
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
     .map(([hex]) => hex);
-
-  const sanitizedHtml = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
 
   const navItems: string[] = [];
   const navBlockMatch = sanitizedHtml.match(/<nav[\s\S]*?<\/nav>/i);
@@ -137,7 +173,7 @@ function fetchPinnedHtml(
           Host: url.host,
           'User-Agent': 'AstrasAI-PreviewBot/1.0 (+https://astrasai.in)',
           Accept: 'text/html,application/xhtml+xml',
-          'Accept-Encoding': 'identity',
+          'Accept-Encoding': 'gzip, deflate, br',
         },
         timeout: 6000,
         signal,
@@ -165,15 +201,27 @@ function fetchPinnedHtml(
         }
 
         const chunks: Buffer[] = [];
-        if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
+        const encodingHeader = (res.headers['content-encoding'] || 'identity')
+          .toString()
+          .trim()
+          .toLowerCase();
+        const isCompressed = encodingHeader !== '' && encodingHeader !== 'identity';
+        if (
+          isCompressed &&
+          encodingHeader !== 'gzip' &&
+          encodingHeader !== 'x-gzip' &&
+          encodingHeader !== 'deflate' &&
+          encodingHeader !== 'br'
+        ) {
           reject(new Error('Unsupported reference response encoding'));
           res.destroy();
           return;
         }
+        const wireCap = isCompressed ? MAX_REF_COMPRESSED_BYTES : MAX_REF_HTML_BYTES;
         let received = 0;
         res.on('data', (chunk: Buffer) => {
           received += chunk.byteLength;
-          if (received <= MAX_REF_HTML_BYTES) {
+          if (received <= wireCap) {
             chunks.push(chunk);
           } else {
             reject(new Error('Reference response exceeded its size limit'));
@@ -181,12 +229,17 @@ function fetchPinnedHtml(
           }
         });
         res.on('end', () => {
-          resolve({
-            status,
-            location,
-            contentType,
-            body: Buffer.concat(chunks).toString('utf8'),
-          });
+          try {
+            const rawBuffer = Buffer.concat(chunks);
+            const decodedBuffer = isCompressed
+              ? decompressWithCap(rawBuffer, encodingHeader)
+              : rawBuffer;
+            const charset = detectCharset(contentType);
+            const body = new TextDecoder(charset).decode(decodedBuffer);
+            resolve({ status, location, contentType, body });
+          } catch (err) {
+            reject(err);
+          }
         });
         res.on('close', () => {
           if (!res.complete) reject(new Error('Reference response was interrupted'));
@@ -221,6 +274,12 @@ export async function fetchPublicHtml(
       finalUrl: startUrl.toString(),
       note: 'URL must point to a public HTTP/HTTPS website.',
     };
+  }
+
+  const htmlCacheKey = buildCacheKey('html-v1', hashCacheKey(startUrl.toString()));
+  const cached = await cacheGet<{ html: string; finalUrl: string }>(htmlCacheKey, signal);
+  if (cached && typeof cached.html === 'string' && typeof cached.finalUrl === 'string') {
+    return { html: cached.html, finalUrl: cached.finalUrl };
   }
 
   let currentUrl = startUrl;
@@ -299,6 +358,14 @@ export async function fetchPublicHtml(
       };
     }
 
+    if (res.body.length <= 256 * 1024) {
+      const cacheWrite = cacheSet(
+        htmlCacheKey,
+        { html: res.body, finalUrl: currentUrl.toString() },
+        PUBLIC_HTML_CACHE_TTL_SECONDS
+      );
+      await withinDeadline(cacheWrite, signal).catch(() => {});
+    }
     return { html: res.body, finalUrl: currentUrl.toString() };
   }
 
@@ -320,7 +387,7 @@ export async function fetchReferenceSummary(
   ) {
     return { summary: null, note: 'Reference URL must point to a public HTTP/HTTPS website.' };
   }
-  const cacheKey = buildCacheKey('ref-v22', hashCacheKey(startUrl.toString()));
+  const cacheKey = buildCacheKey('ref-v23', hashCacheKey(startUrl.toString()));
   const cached = await cacheGet<ReferenceSummary>(cacheKey, signal);
   if (cached) {
     return { summary: cached };

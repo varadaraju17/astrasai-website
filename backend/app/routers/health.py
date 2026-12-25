@@ -17,7 +17,6 @@ async def health() -> Dict[str, object]:
         "providers": {
             "gemini": has_real_key("GEMINI_API_KEY", "your_gemini_api_key_here"),
             "openrouter": has_real_key("OPENROUTER_API_KEY", "your_openrouter_api_key_here"),
-            "groq": has_real_key("GROQ_API_KEY", "your_groq_api_key_here"),
         },
         "authProtected": bool(get_env("FASTAPI_SHARED_SECRET")),
     }

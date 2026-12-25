@@ -7,20 +7,29 @@ import { handleWhatsAppWebhookPayload } from '@/lib/whatsapp/router';
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
+const MAX_WEBHOOK_BYTES = 64 * 1024;
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Meta WhatsApp Business API webhook endpoint.
- * - GET handles Meta's one-time subscription challenge (`WHATSAPP_VERIFY_TOKEN`).
+ * - GET handles Meta's one-time subscription challenge with timing-safe token comparison.
  * - POST validates `X-Hub-Signature-256` HMAC, replies `200` immediately to Meta,
  *   and processes voice/image/RAG replies asynchronously via Next.js `after()`.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const mode = url.searchParams.get('hub.mode');
-  const token = url.searchParams.get('hub.verify_token');
-  const challenge = url.searchParams.get('hub.challenge');
+  const mode = url.searchParams.get('hub.mode') || '';
+  const token = url.searchParams.get('hub.verify_token') || '';
+  const challenge = url.searchParams.get('hub.challenge') || '';
   const expected = process.env.WHATSAPP_VERIFY_TOKEN?.trim() || '';
 
-  if (mode === 'subscribe' && expected && token === expected && challenge) {
+  if (mode === 'subscribe' && expected && token && timingSafeEquals(token, expected) && challenge) {
     return new NextResponse(challenge, { status: 200 });
   }
   return NextResponse.json({ error: 'Webhook verification failed.' }, { status: 403 });
@@ -36,16 +45,19 @@ export async function POST(req: Request) {
     );
   }
 
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
+  }
+
   const signature = req.headers.get('x-hub-signature-256') || '';
   const rawBody = await req.text();
-  if (rawBody.length > 64 * 1024) {
+  if (Buffer.byteLength(rawBody, 'utf8') > MAX_WEBHOOK_BYTES) {
     return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
   }
 
   const expected = `sha256=${crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex')}`;
-  const sigBuf = Buffer.from(signature);
-  const expBuf = Buffer.from(expected);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+  if (!timingSafeEquals(signature, expected)) {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 });
   }
 
@@ -68,12 +80,15 @@ export async function POST(req: Request) {
         latencyMs: Date.now() - startedAt,
         meta: summary,
       });
-    } catch {
+    } catch (err) {
+      const errName = err instanceof Error ? err.name : 'UnknownError';
+      const errMessage = err instanceof Error ? err.message.slice(0, 180) : 'Unhandled error';
       logEvent({
         event: 'whatsapp_webhook_job',
         requestId,
         status: 'error',
         latencyMs: Date.now() - startedAt,
+        meta: { errorName: errName, errorMessage: errMessage },
       });
     }
   });

@@ -35,7 +35,9 @@ export function buildHighlightSegments(
     }
   }
 
-  const patterns: string[] = Array.from(tokens).slice(0, 12).map(escapeRegExp);
+  const patterns: string[] = Array.from(tokens)
+    .slice(0, 12)
+    .map((tok) => `\\b${escapeRegExp(tok)}\\b`);
   if (/\b(?:email|mail|contact|issuer|sender)\b/i.test(query)) {
     patterns.push('[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}');
   }

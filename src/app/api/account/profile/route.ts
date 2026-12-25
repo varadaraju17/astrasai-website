@@ -3,7 +3,13 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
-import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
+import {
+  forbiddenOriginResponse,
+  isAllowedOrigin,
+  rateLimitedResponse,
+  readJsonWithLimit,
+} from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';
 
@@ -25,6 +31,11 @@ export async function PATCH(req: Request) {
   if (authorization.response) return authorization.response;
   const { user } = authorization;
 
+  const limit = await checkRateLimit('account-profile', user.uid, 15, 60);
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many profile updates. Please wait a minute.', limit.retryAfter);
+  }
+
   const bodyResult = await readJsonWithLimit(req, 8 * 1024);
   if (!bodyResult.ok) {
     return NextResponse.json({ error: 'Invalid profile payload.' }, { status: 400 });
@@ -41,15 +52,19 @@ export async function PATCH(req: Request) {
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
-  await db.collection('users').doc(user.uid).update({
-    displayName: parsed.data.displayName,
-    phone: parsed.data.phone,
-    company: parsed.data.company,
-    useCase: parsed.data.useCase,
-    industry: parsed.data.industry,
-    onboardingCompleted: true,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+  try {
+    await db.collection('users').doc(user.uid).update({
+      displayName: parsed.data.displayName,
+      phone: parsed.data.phone,
+      company: parsed.data.company,
+      useCase: parsed.data.useCase,
+      industry: parsed.data.industry,
+      onboardingCompleted: true,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  } catch {
+    return NextResponse.json({ error: 'Could not update profile.' }, { status: 503 });
+  }
 
   return NextResponse.json({ ok: true });
 }

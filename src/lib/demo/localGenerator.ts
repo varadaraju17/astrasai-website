@@ -3,7 +3,12 @@ import { logAiTelemetry } from '@/lib/ai/telemetry';
 import { buildUserPrompt } from '@/lib/demo/prompt';
 import { GEMINI_FREE_MODELS, callGemini, callOpenRouter } from '@/lib/demo/providers';
 import { fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import {
+  isModelOnCooldown,
+  recordProviderTokens,
+  reserveProviderCall,
+  tripModelCooldown,
+} from '@/lib/security/providerBudget';
 
 export interface LocalGenerationResult {
   html: string | null;
@@ -52,12 +57,27 @@ export async function generateDemoLocally(params: {
   const userPrompt = buildUserPrompt(params.input, referenceSummary);
   let remaining = (params.hasGemini ? GEMINI_FREE_MODELS.length : 0) + Number(params.hasOpenRouter);
   const budget = () =>
-    Math.max(1, Math.min(18_000, Math.floor((params.deadlineAt - Date.now()) / remaining--)));
+    Math.max(1, Math.min(18_000, Math.floor((params.deadlineAt - Date.now()) / Math.max(1, remaining--))));
 
   if (params.hasGemini) {
     for (const model of GEMINI_FREE_MODELS) {
-      await params.beforeAttempt();
       params.signal.throwIfAborted();
+      const cooling = await isModelOnCooldown('gemini', model).catch(() => false);
+      if (cooling) {
+        remaining = Math.max(1, remaining - 1);
+        logAiTelemetry({
+          requestId: params.requestId,
+          route: '/api/generate-demo',
+          provider: 'gemini',
+          model,
+          latencyMs: 0,
+          ok: false,
+          fallbackReason: 'model_cooldown',
+        });
+        continue;
+      }
+
+      await params.beforeAttempt();
       const start = Date.now();
       const geminiBudget = await reserveProviderCall('gemini', params.signal);
       if (!geminiBudget.ok) {
@@ -68,11 +88,22 @@ export async function generateDemoLocally(params: {
           model,
           latencyMs: Date.now() - start,
           ok: false,
-          fallbackReason: 'provider_budget_exhausted',
+          fallbackReason: geminiBudget.reason ?? 'provider_budget_exhausted',
         });
         break;
       }
       const result = await callGemini(params.geminiKey, model, userPrompt, params.signal, budget());
+      if (result.usage?.totalTokens && result.usage.totalTokens > 0) {
+        void recordProviderTokens('gemini', result.usage.totalTokens).catch(() => {});
+      }
+      if (result.cooldownSeconds) {
+        void tripModelCooldown(
+          'gemini',
+          model,
+          result.cooldownSeconds,
+          result.failure ?? 'retryable_error'
+        ).catch(() => {});
+      }
       logAiTelemetry({
         requestId: params.requestId,
         route: '/api/generate-demo',
@@ -97,6 +128,20 @@ export async function generateDemoLocally(params: {
   }
 
   if (params.hasOpenRouter) {
+    const cooling = await isModelOnCooldown('openrouter', 'openrouter/free').catch(() => false);
+    if (cooling) {
+      logAiTelemetry({
+        requestId: params.requestId,
+        route: '/api/generate-demo',
+        provider: 'openrouter',
+        model: 'openrouter/free',
+        latencyMs: 0,
+        ok: false,
+        fallbackReason: 'model_cooldown',
+      });
+      return { html: null, provider: 'none', referenceStatus, referenceNote };
+    }
+
     await params.beforeAttempt();
     const start = Date.now();
     const openRouterBudget = await reserveProviderCall('openrouter', params.signal);
@@ -108,11 +153,22 @@ export async function generateDemoLocally(params: {
         model: 'openrouter/free',
         latencyMs: Date.now() - start,
         ok: false,
-        fallbackReason: 'provider_budget_exhausted',
+        fallbackReason: openRouterBudget.reason ?? 'provider_budget_exhausted',
       });
       return { html: null, provider: 'none', referenceStatus, referenceNote };
     }
     const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal, budget());
+    if (result.usage?.totalTokens && result.usage.totalTokens > 0) {
+      void recordProviderTokens('openrouter', result.usage.totalTokens).catch(() => {});
+    }
+    if (result.cooldownSeconds) {
+      void tripModelCooldown(
+        'openrouter',
+        'openrouter/free',
+        result.cooldownSeconds,
+        result.failure ?? 'retryable_error'
+      ).catch(() => {});
+    }
     logAiTelemetry({
       requestId: params.requestId,
       route: '/api/generate-demo',

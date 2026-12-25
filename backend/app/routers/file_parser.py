@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+import asyncio
+from typing import Awaitable, Callable
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
+from starlette.responses import Response
+from starlette.types import Message
 
 from app.core.security import verify_internal_secret
 from app.services.file_parser import (
@@ -10,8 +16,43 @@ from app.services.file_parser import (
     parse_xlsx_bytes,
 )
 
-router = APIRouter(tags=["files"])
+MAX_MULTIPART_BYTES = MAX_FILE_BYTES + 256 * 1024
+PARSE_TIMEOUT_SECONDS = 20.0
 _UPLOAD_FILE = File(...)
+
+
+class BoundedUploadRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handle = super().get_route_handler()
+
+        async def bounded(request: Request) -> Response:
+            declared = request.headers.get("content-length", "").lstrip("0")
+            if (
+                declared.isascii()
+                and declared.isdecimal()
+                and (
+                    len(declared) > len(str(MAX_MULTIPART_BYTES))
+                    or int(declared) > MAX_MULTIPART_BYTES
+                )
+            ):
+                raise HTTPException(status_code=413, detail="File exceeds the 3.5 MB limit.")
+
+            received = 0
+
+            async def limited_receive() -> Message:
+                nonlocal received
+                message = await request.receive()
+                received += len(message.get("body", b""))
+                if received > MAX_MULTIPART_BYTES:
+                    raise HTTPException(status_code=413, detail="File exceeds the 3.5 MB limit.")
+                return message
+
+            return await handle(Request(request.scope, limited_receive))
+
+        return bounded
+
+
+router = APIRouter(tags=["files"], route_class=BoundedUploadRoute)
 
 
 @router.post("/parse-file", dependencies=[Depends(verify_internal_secret)])
@@ -24,22 +65,32 @@ async def parse_uploaded_file(file: UploadFile = _UPLOAD_FILE) -> dict:
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(status_code=413, detail="File exceeds the 3.5 MB limit.")
 
+    if lower.endswith(".xlsx"):
+        parser = parse_xlsx_bytes
+    elif lower.endswith(".docx"):
+        parser = parse_docx_bytes
+    elif lower.endswith(".pdf"):
+        parser = parse_pdf_bytes
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Supported server formats: .xlsx, .docx, and .pdf.",
+        )
+
     try:
-        if lower.endswith(".xlsx"):
-            result = parse_xlsx_bytes(raw)
-        elif lower.endswith(".docx"):
-            result = parse_docx_bytes(raw)
-        elif lower.endswith(".pdf"):
-            result = parse_pdf_bytes(raw)
-        else:
-            raise HTTPException(
-                status_code=400,
-                detail="Supported server formats: .xlsx, .docx, and .pdf.",
-            )
+        result = await asyncio.wait_for(
+            asyncio.to_thread(parser, raw),
+            timeout=PARSE_TIMEOUT_SECONDS,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="File parsing timed out.") from exc
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=422, detail="Could not read that file. Make sure it is not password-protected or corrupted.") from exc
+        raise HTTPException(
+            status_code=422,
+            detail="Could not read that file. Make sure it is not password-protected or corrupted.",
+        ) from exc
 
     if not result.get("text"):
         raise HTTPException(

@@ -91,17 +91,18 @@ export function extractHtmlDocument(raw: string): string | null {
     return null;
   }
 
-  const htmlEndIdx = cleaned.search(/<\/html>/i);
+  const htmlEndIdx = cleaned.toLowerCase().lastIndexOf('</html>');
   if (htmlEndIdx === -1) return null;
   cleaned = cleaned.slice(0, htmlEndIdx + '</html>'.length).trim();
 
   cleaned = sanitizeGeneratedHtml(cleaned);
   if (!validatePreviewHtmlStructure(cleaned).valid) return null;
 
-  const bodyCloseIdx = cleaned.search(/<\/body>/i);
+  const lowerCleaned = cleaned.toLowerCase();
+  const bodyCloseIdx = lowerCleaned.lastIndexOf('</body>');
   if (bodyCloseIdx !== -1) {
     return `${cleaned.slice(0, bodyCloseIdx)}\n${PREVIEW_NAV_INTERCEPTOR}\n${cleaned.slice(bodyCloseIdx)}`;
   }
-  const closeHtmlIdx = cleaned.search(/<\/html>/i);
+  const closeHtmlIdx = lowerCleaned.lastIndexOf('</html>');
   return `${cleaned.slice(0, closeHtmlIdx)}\n${PREVIEW_NAV_INTERCEPTOR}\n${cleaned.slice(closeHtmlIdx)}`;
 }

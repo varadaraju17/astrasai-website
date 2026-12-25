@@ -11,6 +11,7 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
+import { getSystemSettings } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -41,6 +42,22 @@ export async function POST(req: Request) {
       { error: 'This account has been suspended. Please contact services@astrasai.in.' },
       { status: 403 }
     );
+  }
+
+  try {
+    const sysSettings = await getSystemSettings();
+    if (!sysSettings.demoEnabled && user.role !== 'admin') {
+      return NextResponse.json(
+        {
+          error:
+            sysSettings.maintenanceMessage ||
+            'The AI preview generator is temporarily paused for maintenance. Please check back shortly.',
+        },
+        { status: 503 }
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: 'Tool settings unavailable.' }, { status: 503 });
   }
 
   const limit = await checkRateLimit('fetch-ref', user.uid, 10, 60);

@@ -1,32 +1,40 @@
 import type { ChatMessage, TokenUsage } from '@/types';
+import { redactSensitivePromptText, runPolicyGuard, wrapWithNonceBoundary } from '@/lib/agent/policyGuard';
 import { trimHistory } from '@/lib/ai/chatHistory';
 import { buildSystemPrompt, type AssistantMode } from '@/lib/ai/knowledgeBase';
 import { fallbackAnswer, readSseData } from '@/lib/ai/streamUtils';
 import {
   COMPLETION_USAGE_FIELDS,
   GEMINI_USAGE_FIELDS,
-  isPreDispatchFailure,
+  isRetryableProviderError,
   logAiTelemetry,
+  parseRetryAfterSeconds,
   readProviderUsage,
 } from '@/lib/ai/telemetry';
-import { reserveProviderCall } from '@/lib/security/providerBudget';
+import { TIERED_FREE_MODELS } from '@/lib/ai/tieredModels';
+import {
+  isModelOnCooldown,
+  recordProviderTokens,
+  reserveProviderCall,
+  tripModelCooldown,
+} from '@/lib/security/providerBudget';
 
 export { trimHistory } from '@/lib/ai/chatHistory';
 
-const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
-const FALLBACK_GROQ_MODEL = 'openai/gpt-oss-20b';
-const GEMINI_CHAT_MODEL = 'gemini-3.5-flash-lite';
-const ATTEMPT_TIMEOUT_MS = 8000;
+type ChatProviderId = 'groq' | 'gemini' | 'openrouter';
 
 interface ChatProvider {
-  provider: 'groq' | 'gemini';
+  provider: ChatProviderId;
   model: string;
   apiKey: string;
+  timeoutMs: number;
+  maxOutputTokens: number;
+  isHeavy: boolean;
 }
 
 interface ChatReply {
   text: string;
-  provider: ChatProvider['provider'] | 'fallback';
+  provider: ChatProviderId | 'fallback';
   ok: boolean;
   usage?: TokenUsage;
 }
@@ -49,20 +57,95 @@ interface ChatFrame {
   usageMetadata?: unknown;
 }
 
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 8_000;
+const COOLDOWN_429_SECONDS = 60;
+const COOLDOWN_503_SECONDS = 30;
+const COOLDOWN_TIMEOUT_SECONDS = 30;
+
+function isConfiguredKey(value: string | undefined, placeholder: string): value is string {
+  const trimmed = value?.trim();
+  return Boolean(trimmed && trimmed !== placeholder);
+}
+
+function getLighterModel(provider: ChatProviderId): string | null {
+  const match = TIERED_FREE_MODELS.low.find((c) => c.provider === provider);
+  return match?.model ?? null;
+}
+
+/**
+ * Builds the ordered fallback chain from TIERED_FREE_MODELS (single source of truth):
+ * Groq (120b -> 20b) -> Gemini (3.5-flash-lite -> 3.1-flash-lite) -> OpenRouter free.
+ */
 function chatProviders(): ChatProvider[] {
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const groqKey = isConfiguredKey(process.env.GROQ_API_KEY, 'your_groq_api_key_here')
+    ? process.env.GROQ_API_KEY!.trim()
+    : null;
+  const geminiKey = isConfiguredKey(process.env.GEMINI_API_KEY, 'your_gemini_api_key_here')
+    ? process.env.GEMINI_API_KEY!.trim()
+    : null;
+  const openRouterKey = isConfiguredKey(
+    process.env.OPENROUTER_API_KEY,
+    'your_openrouter_api_key_here'
+  )
+    ? process.env.OPENROUTER_API_KEY!.trim()
+    : null;
+
+  const keyByProvider: Record<ChatProviderId, string | null> = {
+    groq: groqKey,
+    gemini: geminiKey,
+    openrouter: openRouterKey,
+  };
+
+  const orderedSpecs = [
+    ...TIERED_FREE_MODELS.high.filter((c) => c.provider === 'groq'),
+    ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'groq'),
+    ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'gemini'),
+    ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'gemini'),
+    ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'openrouter'),
+  ];
+
+  const groqOverride = process.env.GROQ_MODEL?.trim();
+  const lowGroqModel = getLighterModel('groq');
+  const seen = new Set<string>();
   const providers: ChatProvider[] = [];
-  if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    if (process.env.GROQ_MODEL?.trim() !== FALLBACK_GROQ_MODEL) {
-      providers.push({ provider: 'groq', model: DEFAULT_GROQ_MODEL, apiKey: groqKey });
+
+  for (const spec of orderedSpecs) {
+    const provider = spec.provider as ChatProviderId;
+    const apiKey = keyByProvider[provider];
+    if (!apiKey) continue;
+    if (provider === 'groq' && groqOverride === lowGroqModel && spec.model !== lowGroqModel) {
+      continue;
     }
-    providers.push({ provider: 'groq', model: FALLBACK_GROQ_MODEL, apiKey: groqKey });
+    const id = `${provider}:${spec.model}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    const lighter = getLighterModel(provider);
+    providers.push({
+      provider,
+      model: spec.model,
+      apiKey,
+      timeoutMs: Math.min(spec.timeoutMs, DEFAULT_ATTEMPT_TIMEOUT_MS),
+      maxOutputTokens: spec.maxOutputTokens,
+      isHeavy: Boolean(lighter && lighter !== spec.model),
+    });
   }
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    providers.push({ provider: 'gemini', model: GEMINI_CHAT_MODEL, apiKey: geminiKey });
-  }
+
   return providers;
+}
+
+function sanitizeHistoryForDispatch(history: ChatMessage[]): ChatMessage[] {
+  return history.map((msg, idx) => {
+    const redacted = redactSensitivePromptText(msg.content);
+    if (msg.role === 'user' && idx === history.length - 1) {
+      const check = runPolicyGuard(redacted);
+      if (check.flags.includes('prompt_injection_pattern')) {
+        return { role: msg.role, content: wrapWithNonceBoundary(check.sanitizedText) };
+      }
+      return { role: msg.role, content: check.sanitizedText };
+    }
+    return { role: msg.role, content: redacted };
+  });
 }
 
 function fetchCompletion(
@@ -73,15 +156,29 @@ function fetchCompletion(
   deadline: AbortSignal
 ): Promise<Response> {
   deadline.throwIfAborted();
-  const signal = AbortSignal.any([deadline, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)]);
+  const signal = AbortSignal.any([deadline, AbortSignal.timeout(attempt.timeoutMs)]);
   const systemPrompt = buildSystemPrompt(mode);
-  if (attempt.provider === 'groq') {
-    return fetch('https://api.groq.com/openai/v1/chat/completions', {
+  const dispatchHistory = sanitizeHistoryForDispatch(history);
+
+  if (attempt.provider === 'groq' || attempt.provider === 'openrouter') {
+    const url =
+      attempt.provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://openrouter.ai/api/v1/chat/completions';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${attempt.apiKey}`,
+    };
+    if (attempt.provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://astrasai.in';
+      headers['X-Title'] = 'Astras AI Assistant';
+    }
+    return fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${attempt.apiKey}` },
+      headers,
       body: JSON.stringify({
         model: attempt.model,
-        messages: [{ role: 'system', content: systemPrompt }, ...history],
+        messages: [{ role: 'system', content: systemPrompt }, ...dispatchHistory],
         temperature: 0.6,
         top_p: 0.95,
         max_tokens: mode === 'authenticated' ? 1536 : 900,
@@ -98,7 +195,7 @@ function fetchCompletion(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': attempt.apiKey },
       body: JSON.stringify({
-        contents: history.map((message) => ({
+        contents: dispatchHistory.map((message) => ({
           role: message.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: message.content }],
         })),
@@ -138,10 +235,43 @@ function reportAttempt(
   });
 }
 
-function frameUsage(frame: ChatFrame, provider: ChatProvider['provider']): TokenUsage | undefined {
-  return provider === 'groq'
-    ? readProviderUsage(frame.usage ?? frame.x_groq?.usage, COMPLETION_USAGE_FIELDS)
-    : readProviderUsage(frame.usageMetadata, GEMINI_USAGE_FIELDS);
+function frameUsage(frame: ChatFrame, provider: ChatProviderId): TokenUsage | undefined {
+  return provider === 'gemini'
+    ? readProviderUsage(frame.usageMetadata, GEMINI_USAGE_FIELDS)
+    : readProviderUsage(frame.usage ?? frame.x_groq?.usage, COMPLETION_USAGE_FIELDS);
+}
+
+function trackTokens(provider: ChatProviderId, usage?: TokenUsage): void {
+  const total = usage?.totalTokens;
+  if (typeof total === 'number' && Number.isFinite(total) && total > 0) {
+    void recordProviderTokens(provider, Math.round(total)).catch(() => {});
+  }
+}
+
+function buildCompletion(
+  text: string,
+  provider: ChatProviderId,
+  ok: boolean,
+  usage?: TokenUsage
+): ChatReply {
+  return usage ? { text, provider, ok, usage } : { text, provider, ok };
+}
+
+async function resolveCooldownOrShift(
+  attempt: ChatProvider,
+  mode: AssistantMode,
+  nearLimit: boolean | undefined,
+  tried: Set<string>,
+  deadline: AbortSignal
+): Promise<ChatProvider | null> {
+  if (!nearLimit || mode !== 'guest' || !attempt.isHeavy) return attempt;
+  const lighterModel = getLighterModel(attempt.provider);
+  if (!lighterModel || lighterModel === attempt.model) return attempt;
+  const lighterKey = `${attempt.provider}:${lighterModel}`;
+  if (tried.has(lighterKey)) return null;
+  const cooling = await isModelOnCooldown(attempt.provider, lighterModel).catch(() => false);
+  if (cooling || deadline.aborted) return attempt;
+  return { ...attempt, model: lighterModel, isHeavy: false };
 }
 
 export async function astrasResponder(
@@ -152,33 +282,64 @@ export async function astrasResponder(
   beforeAttempt?: () => Promise<void>
 ): Promise<ChatReply> {
   const trimmed = trimHistory(history);
-  for (const attempt of chatProviders()) {
+  const tried = new Set<string>();
+
+  for (const candidate of chatProviders()) {
     if (deadline.aborted) break;
-    await beforeAttempt?.();
-    const started = Date.now();
-    const budget = await reserveProviderCall(attempt.provider, deadline);
-    if (!budget.ok) {
-      reportAttempt(attempt, requestId, started, 'provider_budget_exhausted');
+    const baseKey = `${candidate.provider}:${candidate.model}`;
+    if (tried.has(baseKey)) continue;
+
+    const cooling = await isModelOnCooldown(candidate.provider, candidate.model).catch(() => false);
+    if (cooling) {
+      reportAttempt(candidate, requestId, Date.now(), 'model_cooldown');
       continue;
     }
+
+    await beforeAttempt?.();
+    const started = Date.now();
+    const budget = await reserveProviderCall(candidate.provider, deadline);
+    if (!budget.ok) {
+      reportAttempt(candidate, requestId, started, budget.reason ?? 'provider_budget_exhausted');
+      continue;
+    }
+
+    const attempt = await resolveCooldownOrShift(candidate, mode, budget.nearLimit, tried, deadline);
+    if (!attempt) continue;
+    tried.add(`${attempt.provider}:${attempt.model}`);
+
     try {
       const response = await fetchCompletion(trimmed, attempt, mode, false, deadline);
       if (!response.ok) {
+        const status = response.status;
+        const retryHeader = response.headers.get('retry-after');
         void response.body?.cancel().catch(() => {});
-        reportAttempt(attempt, requestId, started, `http_${response.status}`);
-        if (response.status === 408 || response.status === 504) break;
+        reportAttempt(attempt, requestId, started, `http_${status}`);
+        if (status === 429) {
+          const secs = parseRetryAfterSeconds(retryHeader, COOLDOWN_429_SECONDS);
+          void tripModelCooldown(attempt.provider, attempt.model, secs, 'http_429').catch(() => {});
+          continue;
+        }
+        if (status === 503 || status === 408 || status === 504 || status === 500 || status === 502) {
+          const secs = parseRetryAfterSeconds(retryHeader, COOLDOWN_503_SECONDS);
+          void tripModelCooldown(attempt.provider, attempt.model, secs, `http_${status}`).catch(
+            () => {}
+          );
+          continue;
+        }
         continue;
       }
+
       const data = (await response.json()) as ChatFrame;
       const text = (
-        attempt.provider === 'groq' ? data.choices?.[0]?.message?.content : geminiText(data)
+        attempt.provider === 'gemini' ? geminiText(data) : data.choices?.[0]?.message?.content
       )?.trim();
       deadline.throwIfAborted();
       const usage = frameUsage(data, attempt.provider);
+      trackTokens(attempt.provider, usage);
       const reason =
-        attempt.provider === 'groq'
-          ? data.choices?.[0]?.finish_reason
-          : data.candidates?.[0]?.finishReason;
+        attempt.provider === 'gemini'
+          ? data.candidates?.[0]?.finishReason
+          : data.choices?.[0]?.finish_reason;
       const ok = Boolean(text && (!reason || reason === 'stop' || reason === 'STOP'));
       reportAttempt(
         attempt,
@@ -187,13 +348,33 @@ export async function astrasResponder(
         ok ? undefined : text ? 'incomplete' : 'empty',
         usage
       );
-      if (text) return { text, provider: attempt.provider, ok, usage };
+      if (text) return buildCompletion(text, attempt.provider, ok, usage);
     } catch (error) {
-      const safe = isPreDispatchFailure(error);
-      reportAttempt(attempt, requestId, started, safe ? 'pre_dispatch' : 'completion_unconfirmed');
-      if (!safe) break;
+      if (deadline.aborted) {
+        reportAttempt(attempt, requestId, started, 'caller_aborted');
+        break;
+      }
+      const retryable = isRetryableProviderError(error, undefined, deadline);
+      const isTimeout =
+        error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      reportAttempt(
+        attempt,
+        requestId,
+        started,
+        isTimeout ? 'provider_timeout' : retryable ? 'retryable_error' : 'completion_unconfirmed'
+      );
+      if (isTimeout) {
+        void tripModelCooldown(
+          attempt.provider,
+          attempt.model,
+          COOLDOWN_TIMEOUT_SECONDS,
+          'timeout'
+        ).catch(() => {});
+      }
+      if (!retryable) break;
     }
   }
+
   return { text: fallbackAnswer(trimmed.at(-1)?.content ?? ''), provider: 'fallback', ok: false };
 }
 
@@ -205,32 +386,72 @@ async function* streamReplies(
   complete: Completion,
   beforeAttempt?: () => Promise<void>
 ): AsyncGenerator<string> {
-  for (const attempt of chatProviders()) {
+  const tried = new Set<string>();
+
+  for (const candidate of chatProviders()) {
     if (deadline.aborted) break;
-    await beforeAttempt?.();
-    const started = Date.now();
-    const budget = await reserveProviderCall(attempt.provider, deadline);
-    if (!budget.ok) {
-      reportAttempt(attempt, requestId, started, 'provider_budget_exhausted');
+    const baseKey = `${candidate.provider}:${candidate.model}`;
+    if (tried.has(baseKey)) continue;
+
+    const cooling = await isModelOnCooldown(candidate.provider, candidate.model).catch(() => false);
+    if (cooling) {
+      reportAttempt(candidate, requestId, Date.now(), 'model_cooldown');
       continue;
     }
+
+    await beforeAttempt?.();
+    const started = Date.now();
+    const budget = await reserveProviderCall(candidate.provider, deadline);
+    if (!budget.ok) {
+      reportAttempt(candidate, requestId, started, budget.reason ?? 'provider_budget_exhausted');
+      continue;
+    }
+
+    const attempt = await resolveCooldownOrShift(candidate, mode, budget.nearLimit, tried, deadline);
+    if (!attempt) continue;
+    tried.add(`${attempt.provider}:${attempt.model}`);
+
     let text = '';
     let confirmed = false;
-    let unknown = false;
+    let gracefulTruncationNote: string | null = null;
+    let nonRetryableError = false;
     let usage: TokenUsage | undefined;
+
     try {
       const response = await fetchCompletion(history, attempt, mode, true, deadline);
       if (!response.ok || !response.body) {
+        const status = response.status;
+        const retryHeader = response.headers.get('retry-after');
         void response.body?.cancel().catch(() => {});
-        reportAttempt(attempt, requestId, started, `stream_http_${response.status}`);
-        if (response.status === 408 || response.status === 504) break;
+        reportAttempt(attempt, requestId, started, `stream_http_${status}`);
+        if (status === 429) {
+          const secs = parseRetryAfterSeconds(retryHeader, COOLDOWN_429_SECONDS);
+          void tripModelCooldown(attempt.provider, attempt.model, secs, 'http_429').catch(() => {});
+        } else if (
+          status === 503 ||
+          status === 408 ||
+          status === 504 ||
+          status === 500 ||
+          status === 502
+        ) {
+          const secs = parseRetryAfterSeconds(retryHeader, COOLDOWN_503_SECONDS);
+          void tripModelCooldown(attempt.provider, attempt.model, secs, `http_${status}`).catch(
+            () => {}
+          );
+        }
         continue;
       }
+
       let finishReason: string | undefined;
       for await (const payload of readSseData(response.body)) {
         deadline.throwIfAborted();
-        if (attempt.provider === 'groq' && payload === '[DONE]') {
-          confirmed = !finishReason || finishReason === 'stop';
+        if (attempt.provider !== 'gemini' && payload === '[DONE]') {
+          if (!finishReason || finishReason === 'stop') {
+            confirmed = true;
+          } else if (finishReason === 'length' && text) {
+            gracefulTruncationNote =
+              '\n\n*(Response reached maximum length — ask to continue for more.)*';
+          }
           break;
         }
         const frame = JSON.parse(payload) as ChatFrame;
@@ -238,34 +459,72 @@ async function* streamReplies(
         const counts = frameUsage(frame, attempt.provider);
         if (counts) usage = { ...usage, ...counts };
         const delta =
-          attempt.provider === 'groq' ? frame.choices?.[0]?.delta?.content : geminiText(frame);
+          attempt.provider === 'gemini' ? geminiText(frame) : frame.choices?.[0]?.delta?.content;
         if (typeof delta === 'string' && (text || delta.trim())) {
           text += delta;
           yield delta;
         }
-        if (attempt.provider === 'groq') {
+        if (attempt.provider !== 'gemini') {
           finishReason = frame.choices?.[0]?.finish_reason ?? finishReason;
         } else if (frame.candidates?.[0]?.finishReason) {
-          confirmed = frame.candidates[0].finishReason === 'STOP';
+          const reason = frame.candidates[0].finishReason;
+          if (reason === 'STOP') {
+            confirmed = true;
+          } else if (reason === 'MAX_TOKENS' && text) {
+            gracefulTruncationNote =
+              '\n\n*(Response reached maximum length — ask to continue for more.)*';
+          } else if (reason === 'SAFETY' && text) {
+            gracefulTruncationNote = '\n\n*(Response ended early due to safety guidelines.)*';
+          }
           break;
         }
       }
 
+      trackTokens(attempt.provider, usage);
+
       if (confirmed && text) {
         reportAttempt(attempt, requestId, started, undefined, usage);
-        complete({ text, provider: attempt.provider, ok: true, usage });
+        complete(buildCompletion(text, attempt.provider, true, usage));
+        return;
+      }
+      if (gracefulTruncationNote && text) {
+        yield gracefulTruncationNote;
+        const finalText = `${text}${gracefulTruncationNote}`;
+        reportAttempt(attempt, requestId, started, 'truncated_graceful', usage);
+        complete(buildCompletion(finalText, attempt.provider, false, usage));
         return;
       }
     } catch (error) {
-      unknown = !isPreDispatchFailure(error);
+      if (deadline.aborted) {
+        reportAttempt(attempt, requestId, started, 'caller_aborted', usage);
+        if (text) {
+          complete(buildCompletion(text, attempt.provider, false, usage));
+          throw error;
+        }
+        break;
+      }
+      const retryable = isRetryableProviderError(error, undefined, deadline);
+      nonRetryableError = !retryable;
+      const isTimeout =
+        error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      if (isTimeout) {
+        void tripModelCooldown(
+          attempt.provider,
+          attempt.model,
+          COOLDOWN_TIMEOUT_SECONDS,
+          'timeout'
+        ).catch(() => {});
+      }
     }
+
     reportAttempt(attempt, requestId, started, text ? 'stream_interrupted' : 'stream_empty', usage);
     if (text) {
-      complete({ text, provider: attempt.provider, ok: false, usage });
+      complete(buildCompletion(text, attempt.provider, false, usage));
       throw new Error('AI response stream interrupted');
     }
-    if (unknown) break;
+    if (nonRetryableError) break;
   }
+
   deadline.throwIfAborted();
   const text = fallbackAnswer(history.at(-1)?.content ?? '');
   complete({ text, provider: 'fallback', ok: false });

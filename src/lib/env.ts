@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  VERCEL_ENV: z.string().optional().default(''),
   GROQ_API_KEY: z.string().optional().default(''),
   GROQ_MODEL: z.string().optional().default('openai/gpt-oss-120b'),
   GEMINI_API_KEY: z.string().optional().default(''),
@@ -10,6 +11,8 @@ const serverEnvSchema = z.object({
   EMAIL_PASS: z.string().optional().default(''),
   UPSTASH_REDIS_REST_URL: z.string().optional().default(''),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional().default(''),
+  REDIS_KEY_PREFIX: z.string().optional().default(''),
+  ALLOWED_EXTRA_ORIGINS: z.string().optional().default(''),
   FASTAPI_URL: z.string().optional().default(''),
   FASTAPI_SHARED_SECRET: z.string().optional().default(''),
   SENTRY_DSN: z.string().optional().default(''),
@@ -19,11 +22,16 @@ const serverEnvSchema = z.object({
   ADMIN_EMAILS: z.string().optional().default(''),
   DEMO_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().max(100_000).default(200),
   ASK_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().max(500_000).default(1500),
+  GEMINI_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(800),
+  GROQ_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(1500),
+  OPENROUTER_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(400),
+  CLOUDFLARE_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(300),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 let cached: ServerEnv | null = null;
+let warnedInvalidEnv = false;
 
 export function getServerEnv(): ServerEnv {
   if (cached && process.env.NODE_ENV !== 'test') return cached;
@@ -31,6 +39,13 @@ export function getServerEnv(): ServerEnv {
   if (parsed.success) {
     cached = parsed.data;
     return cached;
+  }
+  if (!warnedInvalidEnv) {
+    warnedInvalidEnv = true;
+    const keys = Array.from(
+      new Set(parsed.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))
+    );
+    console.warn(`[env] Invalid environment configuration keys: ${keys.join(', ') || 'unknown'}`);
   }
   return serverEnvSchema.parse({});
 }

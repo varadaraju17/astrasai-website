@@ -7,6 +7,7 @@ import { recordUserUsage } from '@/lib/account/usage';
 import { getOptionalAuthUser } from '@/lib/auth/session';
 import { MAX_CHAT_BODY_BYTES } from '@/lib/ai/chatHistory';
 import { withinDeadline } from '@/lib/ai/deadline';
+import { isTimeSensitiveQuery } from '@/lib/ai/knowledgeBase';
 import { astrasResponder, astrasStreamResponder } from '@/lib/ai/responder';
 import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
 import { getAdminDb } from '@/lib/firebase/admin';
@@ -20,6 +21,10 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import {
+  checkAutoMaintenance,
+  formatMaintenanceResponse,
+} from '@/lib/security/providerBudget';
 import { reserveAiQuota } from '@/lib/security/rateLimit';
 import { askRequestSchema } from '@/lib/security/schemas';
 
@@ -30,6 +35,7 @@ const GUEST_FAQ_MAX_QUERY_LEN = 200;
 
 function getGuestFaqCacheKey(history: ChatMessage[]): string | null {
   if (history.length !== 1 || history[0].role !== 'user') return null;
+  if (isTimeSensitiveQuery(history[0].content)) return null;
   const normalized = history[0].content.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!normalized || normalized.length > GUEST_FAQ_MAX_QUERY_LEN) return null;
   // Entries from before completion was verified may contain truncated output.
@@ -116,6 +122,7 @@ export async function POST(req: Request) {
       );
     }
 
+    // Read system settings once per request (reused below instead of re-reading per hop).
     const sysSettings = await withinDeadline(getSystemSettings(), signal);
     if (!sysSettings.askEnabled) {
       const msg =
@@ -125,12 +132,40 @@ export async function POST(req: Request) {
     }
 
     mode = user ? 'authenticated' : 'guest';
+    const wantsStream = parsed.data.stream === true;
+    const guestCacheKey = user ? null : getGuestFaqCacheKey(history);
+
+    // Check 1-turn guest FAQ cache BEFORE reserving quota so cache hits don't burn daily allowance.
+    const cached = guestCacheKey ? await cacheGet<string>(guestCacheKey, signal) : null;
+    if (typeof cached === 'string' && cached.trim()) {
+      after(() => recordUsage(undefined, 'cache', true));
+      return send(
+        wantsStream
+          ? streamResponse(cached, 'HIT')
+          : NextResponse.json({ response: cached }, { headers: { 'X-Cache': 'HIT' } })
+      );
+    }
+
+    const maintenance = await withinDeadline(
+      checkAutoMaintenance(['groq', 'gemini', 'openrouter']),
+      signal
+    );
+    if (maintenance.underMaintenance) {
+      const payload = formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        sysSettings.maintenanceMessage || maintenance.message
+      );
+      return send(
+        NextResponse.json(
+          { ...payload, response: payload.error },
+          { status: 503, headers: { 'Retry-After': String(payload.retryAfter) } }
+        )
+      );
+    }
+
     const tier = TIER_QUOTAS[user?.tier ?? 'guest'];
     const identity = user?.uid ?? getClientIp(req);
-    const guestCacheKey = user ? null : getGuestFaqCacheKey(history);
-    const cached = guestCacheKey ? await cacheGet<string>(guestCacheKey, signal) : null;
-    const cacheHit = typeof cached === 'string' && Boolean(cached.trim());
-    const wantsStream = parsed.data.stream === true;
 
     const quota = await reserveAiQuota(
       'ask',
@@ -138,7 +173,7 @@ export async function POST(req: Request) {
       {
         cooldown: tier.askCooldownSeconds,
         daily: tier.askPerDay,
-        global: cacheHit ? undefined : sysSettings.askDailyLimit,
+        global: sysSettings.askDailyLimit,
       },
       signal
     );
@@ -174,19 +209,9 @@ export async function POST(req: Request) {
       }
     }
 
-    if (typeof cached === 'string' && cached.trim()) {
-      after(() => recordUsage(undefined, 'cache', true));
-      return send(
-        wantsStream
-          ? streamResponse(cached, 'HIT')
-          : NextResponse.json({ response: cached }, { headers: { 'X-Cache': 'HIT' } })
-      );
-    }
-
     const cacheStatus = guestCacheKey ? 'MISS' : 'BYPASS';
     const beforeAttempt = async () => {
-      const current = await withinDeadline(getSystemSettings(), signal);
-      if (!current.askEnabled || current.askDailyLimit !== sysSettings.askDailyLimit) {
+      if (!sysSettings.askEnabled) {
         throw new SystemSettingsUnavailable();
       }
     };
@@ -231,9 +256,9 @@ export async function POST(req: Request) {
       signal
     );
     after(() => finish(result));
-    return send(
-      NextResponse.json({ response: result.text }, { headers: { 'X-Cache': cacheStatus } })
-    );
+    const responseHeaders: Record<string, string> = { 'X-Cache': cacheStatus };
+    if (result.provider === 'fallback') responseHeaders['X-Astra-Fallback'] = '1';
+    return send(NextResponse.json({ response: result.text }, { headers: responseHeaders }));
   } catch (error) {
     if (error instanceof SystemSettingsUnavailable) {
       const message = 'The AI assistant is temporarily unavailable.';
