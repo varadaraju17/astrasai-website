@@ -8,6 +8,7 @@ export interface LocalGenerationResult {
   html: string | null;
   provider: string;
   usage?: TokenUsage;
+  unconfirmed?: boolean;
   referenceStatus?: 'used' | 'unavailable';
   referenceNote?: string;
 }
@@ -21,6 +22,8 @@ export async function generateDemoLocally(params: {
   openRouterKey: string;
   requestId: string;
   signal: AbortSignal;
+  deadlineAt: number;
+  beforeAttempt: () => Promise<void>;
 }): Promise<LocalGenerationResult> {
   let referenceSummary: ReferenceSummary | null = null;
   let referenceStatus: 'used' | 'unavailable' | undefined;
@@ -46,12 +49,16 @@ export async function generateDemoLocally(params: {
 
   params.signal.throwIfAborted();
   const userPrompt = buildUserPrompt(params.input, referenceSummary);
+  let remaining = (params.hasGemini ? GEMINI_FREE_MODELS.length : 0) + Number(params.hasOpenRouter);
+  const budget = () =>
+    Math.max(1, Math.min(18_000, Math.floor((params.deadlineAt - Date.now()) / remaining--)));
 
   if (params.hasGemini) {
     for (const model of GEMINI_FREE_MODELS) {
+      await params.beforeAttempt();
       params.signal.throwIfAborted();
       const start = Date.now();
-      const result = await callGemini(params.geminiKey, model, userPrompt, params.signal);
+      const result = await callGemini(params.geminiKey, model, userPrompt, params.signal, budget());
       logAiTelemetry({
         requestId: params.requestId,
         route: '/api/generate-demo',
@@ -59,7 +66,8 @@ export async function generateDemoLocally(params: {
         model,
         latencyMs: Date.now() - start,
         ok: Boolean(result.html),
-        fallbackReason: result.html ? undefined : 'empty_or_invalid',
+        fallbackReason: result.html ? undefined : (result.failure ?? 'empty_or_invalid'),
+        usage: result.usage,
       });
       if (result.html) {
         return {
@@ -70,12 +78,14 @@ export async function generateDemoLocally(params: {
           referenceNote,
         };
       }
+      if (result.unconfirmed) return { html: null, provider: model, unconfirmed: true };
     }
   }
 
   if (params.hasOpenRouter) {
+    await params.beforeAttempt();
     const start = Date.now();
-    const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal);
+    const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal, budget());
     logAiTelemetry({
       requestId: params.requestId,
       route: '/api/generate-demo',
@@ -83,7 +93,8 @@ export async function generateDemoLocally(params: {
       model: 'openrouter/free',
       latencyMs: Date.now() - start,
       ok: Boolean(result.html),
-      fallbackReason: result.html ? undefined : 'empty_or_invalid',
+      fallbackReason: result.html ? undefined : (result.failure ?? 'empty_or_invalid'),
+      usage: result.usage,
     });
     if (result.html) {
       return {
@@ -94,6 +105,7 @@ export async function generateDemoLocally(params: {
         referenceNote,
       };
     }
+    if (result.unconfirmed) return { html: null, provider: 'openrouter/free', unconfirmed: true };
   }
 
   return { html: null, provider: 'none', referenceStatus, referenceNote };

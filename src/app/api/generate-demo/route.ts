@@ -11,7 +11,7 @@ import { proxyGenerateDemoToFastApi } from '@/lib/demo/fastApiProxy';
 import { generateDemoLocally } from '@/lib/demo/localGenerator';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import { getAdminDb } from '@/lib/firebase/admin';
-import { getSystemSettings } from '@/lib/system/settings';
+import { getSystemSettings, SystemSettingsUnavailable } from '@/lib/system/settings';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -27,13 +27,22 @@ import { generateDemoSchema, normalizeHex } from '@/lib/security/schemas';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 const REQUEST_TIMEOUT_MS = 56_000;
-const PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS = 30_000;
+const PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS = 34_000;
 const MAX_BODY_BYTES = 16 * 1024;
-const GLOBAL_DAILY_LIMIT = Math.max(1, Number(process.env.DEMO_GLOBAL_DAILY_LIMIT || 200));
 
 function withRequestId(res: NextResponse, requestId: string): NextResponse {
   res.headers.set('X-Request-Id', requestId);
   return res;
+}
+
+function retryableGeneration(status: number, error: string, refunded: boolean): NextResponse {
+  return NextResponse.json(
+    { error },
+    {
+      status,
+      headers: refunded ? { 'X-Generation-Retryable': 'true' } : undefined,
+    }
+  );
 }
 
 async function recordUsageEvent(
@@ -49,23 +58,20 @@ async function recordUsageEvent(
       tool: 'generate-demo',
       provider,
       ok,
-      ...(usage
-        ? {
-            promptTokens: usage.promptTokens,
-            completionTokens: usage.completionTokens,
-            totalTokens: usage.totalTokens,
-          }
-        : {}),
+      ...usage,
       createdAt: FieldValue.serverTimestamp(),
     });
   } catch {
-    // Non-blocking audit logging
+    Sentry.captureMessage('Could not persist demo usage event.', 'warning');
   }
 }
 
 export async function POST(req: Request) {
   const requestId = getRequestId(req);
+  const deadlineAt = Date.now() + REQUEST_TIMEOUT_MS;
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+  let refund: (() => Promise<boolean>) | undefined;
+  let dispatched = false;
   try {
     if (!isAllowedOrigin(req)) return withRequestId(forbiddenOriginResponse(), requestId);
 
@@ -93,7 +99,7 @@ export async function POST(req: Request) {
     }
 
     const sysSettings = await withinDeadline(getSystemSettings(), signal);
-    if (!sysSettings.demoEnabled && user.role !== 'admin') {
+    if (!sysSettings.demoEnabled) {
       return withRequestId(
         NextResponse.json(
           {
@@ -180,7 +186,7 @@ export async function POST(req: Request) {
       {
         cooldown: tierConfig.previewCooldownSeconds,
         daily: tierConfig.previewsPerDay,
-        global: sysSettings.demoDailyLimit || GLOBAL_DAILY_LIMIT,
+        global: sysSettings.demoDailyLimit,
         idempotencyKey: idempotencyKey ? hashCacheKey(idempotencyKey) : undefined,
       },
       signal
@@ -232,6 +238,14 @@ export async function POST(req: Request) {
           );
       }
     }
+    refund = quota.refund;
+    const beforeDispatch = async () => {
+      const current = await withinDeadline(getSystemSettings(), signal);
+      if (!current.demoEnabled || current.demoDailyLimit !== sysSettings.demoDailyLimit) {
+        throw new SystemSettingsUnavailable();
+      }
+      signal.throwIfAborted();
+    };
 
     const input: DemoInput = {
       businessName: parsed.data.businessName,
@@ -245,10 +259,13 @@ export async function POST(req: Request) {
       referenceMode: parsed.data.referenceMode,
     };
 
-    if (fastApiUrl) {
-      const proxySignal = hasLocalProvider
-        ? AbortSignal.any([signal, AbortSignal.timeout(PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS)])
-        : signal;
+    const proxySignal = hasLocalProvider
+      ? AbortSignal.any([signal, AbortSignal.timeout(PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS)])
+      : signal;
+    for (let backendAttempt = 0; fastApiUrl && backendAttempt < 3; backendAttempt++) {
+      await beforeDispatch();
+      const wasDispatched: boolean = dispatched;
+      dispatched = true;
       const proxyResult = await withinDeadline(
         proxyGenerateDemoToFastApi({
           fastApiUrl,
@@ -258,6 +275,7 @@ export async function POST(req: Request) {
           input,
           referenceUrl: parsed.data.referenceUrl,
           signal: proxySignal,
+          backendAttempt,
           backendTimeoutMs: hasLocalProvider
             ? PROXY_TIMEOUT_WITH_LOCAL_FALLBACK_MS - 2_000
             : undefined,
@@ -278,6 +296,7 @@ export async function POST(req: Request) {
         );
       }
       if (proxyResult.kind === 'passthrough_error') {
+        const refunded = !wasDispatched && proxyResult.notStarted ? await refund?.() : false;
         return withRequestId(
           NextResponse.json(
             {
@@ -286,10 +305,14 @@ export async function POST(req: Request) {
             },
             {
               status: proxyResult.status,
-              headers:
-                proxyResult.status === 429
+              headers: {
+                ...(proxyResult.status === 429
                   ? { 'Retry-After': String(proxyResult.retryAfter ?? 30) }
-                  : undefined,
+                  : {}),
+                ...(refunded || proxyResult.status === 429
+                  ? { 'X-Generation-Retryable': 'true' }
+                  : {}),
+              },
             }
           ),
           requestId
@@ -313,6 +336,8 @@ export async function POST(req: Request) {
           requestId
         );
       }
+      dispatched = wasDispatched || !proxyResult.notStarted;
+      if (proxyResult.nextAttempt !== backendAttempt + 1 || proxySignal.aborted) break;
     }
 
     const local = hasLocalProvider
@@ -326,6 +351,11 @@ export async function POST(req: Request) {
             openRouterKey,
             requestId,
             signal,
+            deadlineAt,
+            beforeAttempt: async () => {
+              await beforeDispatch();
+              dispatched = true;
+            },
           }),
           signal
         )
@@ -349,32 +379,52 @@ export async function POST(req: Request) {
     after(() =>
       recordUsageEvent(user.uid, fastApiUrl && !hasLocalProvider ? 'fastapi' : 'none', false)
     );
+    if (local?.unconfirmed)
+      return withRequestId(
+        retryableGeneration(
+          504,
+          'The preview generator could not confirm the result in time.',
+          false
+        ),
+        requestId
+      );
+    if (!dispatched) await refund?.();
     return withRequestId(
-      NextResponse.json(
-        {
-          error:
-            'We could not generate a preview right now (the AI model may be busy or rate-limited). Please try again in a moment.',
-        },
-        { status: 502 }
+      retryableGeneration(
+        502,
+        'We could not generate a preview right now. Please try again in a moment.',
+        true
       ),
       requestId
     );
   } catch (err) {
+    const refunded = !dispatched && (await refund?.());
+    if (err instanceof SystemSettingsUnavailable) {
+      return withRequestId(
+        retryableGeneration(
+          503,
+          'The preview generator is temporarily unavailable.',
+          !refund || Boolean(refunded)
+        ),
+        requestId
+      );
+    }
     if (signal.aborted) {
       return withRequestId(
-        NextResponse.json(
-          { error: 'The preview generator took too long to respond. Please try again.' },
-          { status: 504 }
+        retryableGeneration(
+          504,
+          'The preview generator took too long to respond. Please try again.',
+          Boolean(refunded)
         ),
         requestId
       );
     }
     Sentry.captureException(err);
-    console.error('Error in /api/generate-demo:', err instanceof Error ? err.message : 'Unknown');
     return withRequestId(
-      NextResponse.json(
-        { error: 'An unexpected error occurred while generating your preview.' },
-        { status: 500 }
+      retryableGeneration(
+        500,
+        'An unexpected error occurred while generating your preview.',
+        Boolean(refunded)
       ),
       requestId
     );

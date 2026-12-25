@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
+import time
+from functools import partial
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,7 +16,12 @@ from starlette.types import Message
 from app.core.config import COOLDOWN_SECONDS, GEMINI_FREE_MODELS, get_env, has_real_key
 from app.core.security import acquire_demo_cooldown, verify_internal_secret
 from app.schemas.demo import ExtractSiteRequest, GenerateDemoRequest, ReferenceSummary
-from app.services.llm_providers import GeneratedDemo, call_gemini, call_openrouter
+from app.services.llm_providers import (
+    GeneratedDemo,
+    ProviderOutcomeUnknown,
+    call_gemini,
+    call_openrouter,
+)
 from app.services.prompt import build_user_prompt, normalize_hex
 from app.services.scraper import fetch_reference_summary
 from app.services.url_safety import normalize_url
@@ -20,6 +29,7 @@ from app.services.url_safety import normalize_url
 MAX_REQUEST_BYTES = 16 * 1024
 REQUEST_TIMEOUT_SECONDS = 50.0
 REFERENCE_TIMEOUT_SECONDS = 8.0
+logger = logging.getLogger("uvicorn.error")
 
 
 class BoundedDemoRoute(APIRoute):
@@ -56,6 +66,7 @@ class BoundedDemoRoute(APIRoute):
                 timeout = min(timeout, max(1.0, int(requested_timeout) / 1000))
 
             try:
+                request.state.generation_deadline = time.monotonic() + timeout
                 return await asyncio.wait_for(
                     handle(Request(request.scope, limited_receive)), timeout
                 )
@@ -78,7 +89,12 @@ async def extract_site(payload: ExtractSiteRequest):
             status_code=400,
             detail="Please enter a valid http(s) website URL (e.g., https://example.com).",
         )
-    summary, note = await fetch_reference_summary(normalized)
+    try:
+        summary, note = await asyncio.wait_for(
+            fetch_reference_summary(normalized), REFERENCE_TIMEOUT_SECONDS
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Reference request timed out.") from exc
     if not summary:
         return JSONResponse(status_code=422, content={"status": "unavailable", "note": note})
     return {"status": "used", "summary": summary.model_dump()}
@@ -86,6 +102,10 @@ async def extract_site(payload: ExtractSiteRequest):
 
 @router.post("/generate-demo", dependencies=[Depends(verify_internal_secret)])
 async def generate_demo(payload: GenerateDemoRequest, request: Request):
+    attempt_header = request.headers.get("x-generation-attempt")
+    if attempt_header is not None and attempt_header not in {"0", "1", "2"}:
+        raise HTTPException(status_code=400, detail="Invalid generation attempt.")
+    delegated_attempt = int(attempt_header) if attempt_header is not None else None
     business_name = payload.businessName.replace("\x00", "").strip()
     industry = payload.industry.replace("\x00", "").strip()
     if not business_name or not industry:
@@ -104,17 +124,22 @@ async def generate_demo(payload: GenerateDemoRequest, request: Request):
         raise HTTPException(
             status_code=503,
             detail="The live demo generator is not configured yet. Please add GEMINI_API_KEY (or OPENROUTER_API_KEY) on the server.",
+            headers={"X-Generation-Execution": "not-started"},
         )
 
     forwarded = request.headers.get("x-forwarded-for", "")
     client_ip = forwarded.split(",")[0].strip() or (
         request.client.host if request.client else "unknown"
     )
-    retry_after = await acquire_demo_cooldown(client_ip, COOLDOWN_SECONDS)
+    retry_after = (
+        await acquire_demo_cooldown(client_ip, COOLDOWN_SECONDS)
+        if delegated_attempt in (None, 0)
+        else None
+    )
     if retry_after is not None:
         return JSONResponse(
             status_code=429,
-            headers={"Retry-After": str(retry_after)},
+            headers={"Retry-After": str(retry_after), "X-Generation-Execution": "not-started"},
             content={
                 "error": f"Please wait {retry_after} second{'s' if retry_after != 1 else ''} before generating another preview.",
                 "retryAfter": retry_after,
@@ -148,18 +173,45 @@ async def generate_demo(payload: GenerateDemoRequest, request: Request):
 
     user_prompt = build_user_prompt(payload, primary, accent, reference_summary)
 
-    generated: Optional[GeneratedDemo] = None
+    attempts: list[tuple[str, Callable[[], Awaitable[Optional[GeneratedDemo]]]]] = []
     if has_gemini:
         gemini_key = get_env("GEMINI_API_KEY")
-        for model in GEMINI_FREE_MODELS:
-            generated = await call_gemini(gemini_key, model, user_prompt)
-            if generated:
-                break
+        attempts.extend((model, partial(call_gemini, gemini_key, model, user_prompt)) for model in GEMINI_FREE_MODELS)
+    if has_openrouter:
+        attempts.append(("openrouter/free", partial(call_openrouter, get_env("OPENROUTER_API_KEY"), user_prompt)))
 
-    if not generated and has_openrouter:
-        generated = await call_openrouter(get_env("OPENROUTER_API_KEY"), user_prompt)
+    next_attempt: Optional[int] = None
+    if delegated_attempt is not None:
+        if delegated_attempt >= len(attempts):
+            raise HTTPException(status_code=400, detail="Invalid generation attempt.")
+        if delegated_attempt + 1 < len(attempts):
+            next_attempt = delegated_attempt + 1
+        attempts = [attempts[delegated_attempt]]
 
-    if generated:
+    generated: Optional[GeneratedDemo] = None
+    for index, (model, call) in enumerate(attempts):
+        started = time.monotonic()
+        remaining = request.state.generation_deadline - started
+        if remaining <= 0:
+            break
+        budget = min(8.0 if delegated_attempt is not None else 18.0,
+                     remaining * 0.95 / (len(attempts) - index))
+        try:
+            generated = await asyncio.wait_for(call(), budget)
+        except (ProviderOutcomeUnknown, asyncio.TimeoutError):
+            logger.info(json.dumps({"type": "ai_attempt", "model": model, "ok": False,
+                                    "latencyMs": int((time.monotonic() - started) * 1000),
+                                    "failure": "unconfirmed"}))
+            return JSONResponse(status_code=504, content={"error": "Provider outcome is unconfirmed."})
+        logger.info(json.dumps({"type": "ai_attempt", "model": model,
+                                "ok": bool(generated and generated.html),
+                                "latencyMs": int((time.monotonic() - started) * 1000),
+                                "failure": generated.failure if generated else "empty_or_invalid",
+                                "usage": generated.usage if generated else None}))
+        if generated and generated.html:
+            break
+
+    if generated and generated.html:
         body: Dict[str, Any] = {"html": generated.html}
         if reference_status:
             body["referenceStatus"] = reference_status
@@ -170,6 +222,8 @@ async def generate_demo(payload: GenerateDemoRequest, request: Request):
 
     return JSONResponse(
         status_code=502,
+        headers={"X-Generation-Execution": "finished",
+                 **({"X-Generation-Next-Attempt": str(next_attempt)} if next_attempt is not None else {})},
         content={
             "error": "We could not generate a preview right now (the AI model may be busy or rate-limited). Please try again in a moment."
         },

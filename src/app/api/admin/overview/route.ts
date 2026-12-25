@@ -35,7 +35,9 @@ export async function GET(req: Request) {
   if (authorization.response) return authorization.response;
 
   const fresh = new URL(req.url).searchParams.get('fresh') === '1';
-  const settings = await getSystemSettings();
+  const settings = await getSystemSettings().catch(() => null);
+  if (!settings)
+    return NextResponse.json({ error: 'System settings unavailable.' }, { status: 503 });
 
   if (!fresh) {
     const cached = await cacheGet<OverviewPayload>(OVERVIEW_CACHE_KEY);

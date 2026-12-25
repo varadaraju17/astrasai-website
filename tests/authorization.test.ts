@@ -81,6 +81,26 @@ describe('account and admin authorization', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('reconciles bootstrap removal without treating legacy roles as explicit grants', async () => {
+    profileDatabase({ role: 'admin', adminGrant: 'bootstrap' });
+    expect((await ensureUserProfile(token)).role).toBe('admin');
+    vi.stubEnv('ADMIN_EMAILS', '');
+    expect((await ensureUserProfile(token)).role).toBe('user');
+    profileDatabase({ role: 'admin' });
+    expect((await ensureUserProfile(token)).role).toBe('user');
+    profileDatabase({ role: 'admin', adminGrant: 'explicit' });
+    expect((await ensureUserProfile(token)).role).toBe('admin');
+  });
+
+  it('blocks a demoted allowlisted administrator on an existing verified session', async () => {
+    profileDatabase({ role: 'user', adminGrant: 'revoked' });
+    admin.getAdminAuth.mockReturnValue({ verifySessionCookie: vi.fn().mockResolvedValue(token) });
+    const req = new Request('https://astrasai.in/api/admin/settings', {
+      headers: { Cookie: '__astras_session=existing' },
+    });
+    expect((await requireActiveUser(req, 'admin')).response?.status).toBe(403);
+  });
+
   it('rejects revoked tokens and treats malformed cookies as unauthenticated', async () => {
     const verifySessionCookie = vi.fn();
     const verifyIdToken = vi.fn().mockRejectedValue(new Error('revoked'));

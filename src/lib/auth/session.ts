@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
-import { cookies } from 'next/headers';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { TierKey, UserPlan, UserRole } from '@/types';
 import { resolveTier } from '@/data/quotas';
 import { accountDeletionRef } from '@/lib/account/deletion';
+import { isBootstrapAdmin, resolveAccountRole } from '@/lib/auth/adminRole';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 
 export const SESSION_COOKIE_NAME = '__astras_session';
@@ -36,16 +36,6 @@ export interface AuthenticatedUser {
   tier: TierKey;
 }
 
-function parseAdminEmails(): Set<string> {
-  const raw = process.env.ADMIN_EMAILS?.trim() || '';
-  return new Set(
-    raw
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean)
-  );
-}
-
 export async function ensureUserProfile(
   decoded: DecodedIdToken,
   extras?: ProfileExtrasInput
@@ -58,8 +48,7 @@ export async function ensureUserProfile(
     'Astras User'
   ).slice(0, 120);
   const photoURL = typeof decoded.picture === 'string' ? decoded.picture.slice(0, 500) : '';
-  const verifiedEmail = email !== '' && decoded.email_verified === true;
-  const isBootstrappedAdmin = verifiedEmail && parseAdminEmails().has(email);
+  const verifiedEmail = decoded.email_verified === true && email ? email : null;
 
   const db = getAdminDb();
   if (!db) {
@@ -85,7 +74,7 @@ export async function ensureUserProfile(
   const snap = await ref.get();
 
   if (!snap.exists) {
-    const role: UserRole = isBootstrappedAdmin ? 'admin' : 'user';
+    const role: UserRole = isBootstrapAdmin(verifiedEmail) ? 'admin' : 'user';
     const plan: UserPlan = 'free';
     const phone = (extras?.phone || '').slice(0, 30);
     const company = (extras?.company || '').slice(0, 120);
@@ -116,6 +105,7 @@ export async function ensureUserProfile(
       if (current.exists) return 'existing';
       transaction.create(ref, {
         ...profile,
+        ...(role === 'admin' ? { adminGrant: 'bootstrap' } : {}),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         lastSeenAt: FieldValue.serverTimestamp(),
@@ -145,20 +135,17 @@ export async function ensureUserProfile(
     disabled: boolean;
     deletionPending: boolean;
     role: UserRole;
+    adminGrant: 'bootstrap' | 'explicit' | 'revoked';
     plan: UserPlan;
     lastSeenAt: { toMillis?: () => number };
   }>;
 
   const disabled = data.disabled === true || data.deletionPending === true;
-  const role: UserRole =
-    verifiedEmail && (isBootstrappedAdmin || data.role === 'admin')
-      ? 'admin'
-      : data.role === 'client'
-        ? 'client'
-        : 'user';
+  const role = resolveAccountRole(data, verifiedEmail);
   const plan: UserPlan = data.plan === 'pro' ? 'pro' : 'free';
 
   const updates: Record<string, unknown> = {};
+  if (verifiedEmail && verifiedEmail !== data.email) updates.email = verifiedEmail;
   if (extras?.displayName && extras.displayName !== data.displayName) {
     updates.displayName = extras.displayName.slice(0, 120);
   }
@@ -170,7 +157,6 @@ export async function ensureUserProfile(
     updates.onboardingCompleted = true;
   }
   if (photoURL && photoURL !== data.photoURL) updates.photoURL = photoURL;
-  if (isBootstrappedAdmin && data.role !== 'admin') updates.role = 'admin';
 
   const hasProfileUpdate = Object.keys(updates).length > 0;
   const today = new Date();
@@ -186,7 +172,7 @@ export async function ensureUserProfile(
 
   return {
     uid: decoded.uid,
-    email: data.email || email,
+    email: verifiedEmail ?? (data.email || email),
     displayName: (updates.displayName as string) || data.displayName || baseName,
     photoURL: (updates.photoURL as string) || data.photoURL || photoURL,
     phone: (updates.phone as string) || data.phone || '',
@@ -247,20 +233,6 @@ export async function getOptionalAuthUser(req: Request): Promise<AuthenticatedUs
   }
 
   return null;
-}
-
-export async function getServerSessionUser(): Promise<AuthenticatedUser | null> {
-  const adminAuth = getAdminAuth();
-  if (!adminAuth) return null;
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!sessionCookie) return null;
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
-    return await ensureUserProfile(decoded);
-  } catch {
-    return null;
-  }
 }
 
 export function buildSignedContextHeaders(

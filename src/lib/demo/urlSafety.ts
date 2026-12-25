@@ -1,5 +1,6 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import type { LookupFunction } from 'node:net';
 
 const ALLOWED_PORTS = new Set(['', '80', '443']);
 const BLOCKED_HOSTNAMES = new Set([
@@ -27,7 +28,10 @@ export function normalizeReferenceUrl(rawInput: string | undefined): {
     if (!ALLOWED_PORTS.has(parsed.port)) {
       return { url: null, invalid: true };
     }
-    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+    if (
+      !parsed.hostname ||
+      (!parsed.hostname.includes('.') && net.isIP(parsed.hostname.slice(1, -1)) !== 6)
+    ) {
       return { url: null, invalid: true };
     }
     return { url: parsed, invalid: false };
@@ -47,8 +51,12 @@ export function isPrivateIpv4(ip: string): boolean {
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 0 && c === 0) return true;
+  if (a === 192 && b === 0 && c === 2) return true;
+  if (a === 192 && b === 88 && c === 99) return true;
   if (a === 192 && b === 168) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
   if (a >= 224) return true;
   return false;
 }
@@ -74,17 +82,15 @@ export function isPrivateIp(ip: string): boolean {
     if (dottedMatch) return isPrivateIpv4(dottedMatch[1]);
     const hexMapped = parseHexMappedIpv4(normalized);
     if (hexMapped) return isPrivateIpv4(hexMapped);
+    if (normalized.includes('%')) return true;
+    const canonical = new URL(`http://[${normalized}]`).hostname.slice(1, -1);
+    const [first, second] = canonical.split(':').map((part) => Number.parseInt(part, 16) || 0);
     return (
-      normalized.startsWith('fc') ||
-      normalized.startsWith('fd') ||
-      normalized.startsWith('fe8') ||
-      normalized.startsWith('fe9') ||
-      normalized.startsWith('fea') ||
-      normalized.startsWith('feb') ||
-      normalized.startsWith('ff') ||
-      normalized.startsWith('64:ff9b:') ||
-      normalized.startsWith('2001:db8:') ||
-      normalized.startsWith('::ffff:')
+      first < 0x2000 ||
+      first > 0x3fff ||
+      (first === 0x2001 && (second < 0x200 || second === 0xdb8)) ||
+      first === 0x2002 ||
+      (first === 0x3fff && second < 0x1000)
     );
   }
   return true;
@@ -106,7 +112,8 @@ export async function resolvePublicHost(
   const host = hostname
     .trim()
     .toLowerCase()
-    .replace(/^\[|\]$/g, '');
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
   if (isBlockedHostname(host)) return { ok: false };
 
   const ipKind = net.isIP(host);
@@ -131,4 +138,11 @@ export async function resolvePublicHost(
 export async function assertPublicHost(hostname: string): Promise<boolean> {
   const resolved = await resolvePublicHost(hostname);
   return resolved.ok;
+}
+
+export function pinnedAddressLookup(address: string, family: 4 | 6): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
 }

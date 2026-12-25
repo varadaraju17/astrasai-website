@@ -1,30 +1,25 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
+import { resolveAccountRole } from '@/lib/auth/adminRole';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
-import {
-  getSystemSettings,
-  invalidateSystemSettingsCache,
-  logAdminAction,
-} from '@/lib/system/settings';
+import { getSystemSettings, logAdminAction, settingsPatchSchema } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 
-const settingsSchema = z.object({
-  demoEnabled: z.boolean().optional(),
-  askEnabled: z.boolean().optional(),
-  maintenanceMessage: z.string().trim().max(240).optional(),
-  demoDailyLimit: z.number().int().min(1).max(100_000).optional(),
-  askDailyLimit: z.number().int().min(1).max(500_000).optional(),
-});
+const unavailable = () =>
+  NextResponse.json({ error: 'System settings unavailable.' }, { status: 503 });
 
 export async function GET(req: Request) {
   const authorization = await requireActiveUser(req, 'admin');
   if (authorization.response) return authorization.response;
-  const settings = await getSystemSettings();
-  return NextResponse.json({ settings }, { headers: { 'Cache-Control': 'no-store' } });
+  try {
+    const settings = await getSystemSettings();
+    return NextResponse.json({ settings }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return unavailable();
+  }
 }
 
 export async function PATCH(req: Request) {
@@ -36,35 +31,52 @@ export async function PATCH(req: Request) {
   const bodyResult = await readJsonWithLimit(req, 8 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
 
-  const parsed = settingsSchema.safeParse(bodyResult.data);
+  const parsed = settingsPatchSchema.safeParse(bodyResult.data);
   if (!parsed.success)
     return NextResponse.json({ error: 'Invalid settings payload.' }, { status: 400 });
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
-  const current = await getSystemSettings();
-  const next = {
-    demoEnabled: parsed.data.demoEnabled ?? current.demoEnabled,
-    askEnabled: parsed.data.askEnabled ?? current.askEnabled,
-    maintenanceMessage: parsed.data.maintenanceMessage ?? current.maintenanceMessage,
-    demoDailyLimit: parsed.data.demoDailyLimit ?? current.demoDailyLimit,
-    askDailyLimit: parsed.data.askDailyLimit ?? current.askDailyLimit,
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedBy: admin.email,
-  };
-
-  await db.collection('system_settings').doc('global').set(next, { merge: true });
-  invalidateSystemSettingsCache();
+  try {
+    const updated = await db.runTransaction(async (transaction) => {
+      const actor = (await transaction.get(db.collection('users').doc(admin.uid))).data();
+      if (
+        !actor ||
+        actor.disabled === true ||
+        actor.deletionPending === true ||
+        resolveAccountRole(actor, admin.email) !== 'admin'
+      )
+        return false;
+      if (Object.keys(parsed.data).length) {
+        transaction.set(
+          db.collection('system_settings').doc('global'),
+          {
+            ...parsed.data,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedBy: admin.email,
+          },
+          { merge: true }
+        );
+      }
+      return true;
+    });
+    if (!updated) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+  } catch {
+    return unavailable();
+  }
 
   await logAdminAction({
     actorUid: admin.uid,
     actorEmail: admin.email,
     action: 'settings_updated',
     target: 'system_settings/global',
-    details: `demo=${String(next.demoEnabled)}, ask=${String(next.askEnabled)}, demoCap=${next.demoDailyLimit}, askCap=${next.askDailyLimit}`,
+    details: Object.keys(parsed.data).join(', '),
   });
 
-  const updated = await getSystemSettings();
-  return NextResponse.json({ settings: updated });
+  try {
+    return NextResponse.json({ settings: await getSystemSettings() });
+  } catch {
+    return unavailable();
+  }
 }

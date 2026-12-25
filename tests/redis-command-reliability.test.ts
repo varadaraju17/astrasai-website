@@ -72,12 +72,16 @@ describe('Upstash command results', () => {
       'rl:ask-cd:user',
       'rl:ask-day:2026-12-24:user',
       'rl:global:ask:2026-12-24',
+      '',
       1,
       10,
+      'cooldown',
       1,
       2,
+      'daily',
       1,
       2,
+      'global',
     ]);
     fetchStub.mockResolvedValueOnce(Response.json([{ result: [2, 3600] }]));
     expect(await reserveAiQuota('ask', 'user', limits, signal)).toEqual({

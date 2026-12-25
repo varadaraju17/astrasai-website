@@ -1,9 +1,10 @@
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import type { ReferenceSummary } from '@/types';
 import { withinDeadline } from '@/lib/ai/deadline';
 import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
-import { resolvePublicHost } from '@/lib/demo/urlSafety';
+import { pinnedAddressLookup, resolvePublicHost } from '@/lib/demo/urlSafety';
 
 const MAX_REF_HTML_BYTES = 512 * 1024;
 const MAX_REF_REDIRECTS = 2;
@@ -119,18 +120,19 @@ function fetchPinnedHtml(
   return new Promise((resolve, reject) => {
     const isHttps = url.protocol === 'https:';
     const client = isHttps ? https : http;
+    const hostname = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
 
     const req = client.request(
       {
         protocol: url.protocol,
-        hostname: url.hostname,
+        hostname,
         port: url.port ? Number(url.port) : isHttps ? 443 : 80,
         path: `${url.pathname}${url.search}`,
         method: 'GET',
-        servername: isHttps ? url.hostname : undefined,
-        lookup: (_hostname, _opts, cb) => {
-          cb(null, pinnedIp, family);
-        },
+        servername: isHttps && !net.isIP(hostname) ? hostname : undefined,
+        lookup: pinnedAddressLookup(pinnedIp, family),
+        agent: false,
+        rejectUnauthorized: true,
         headers: {
           Host: url.host,
           'User-Agent': 'AstrasAI-PreviewBot/1.0 (+https://astrasai.in)',
@@ -149,26 +151,32 @@ function fetchPinnedHtml(
             : '';
 
         if (status >= 300 && status < 400) {
-          res.resume();
           resolve({ status, location, contentType, body: '' });
+          res.destroy();
           return;
         }
         if (
           status >= 400 ||
           (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml'))
         ) {
-          res.resume();
           resolve({ status, location, contentType, body: '' });
+          res.destroy();
           return;
         }
 
         const chunks: Buffer[] = [];
+        if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
+          reject(new Error('Unsupported reference response encoding'));
+          res.destroy();
+          return;
+        }
         let received = 0;
         res.on('data', (chunk: Buffer) => {
           received += chunk.byteLength;
           if (received <= MAX_REF_HTML_BYTES) {
             chunks.push(chunk);
           } else {
+            reject(new Error('Reference response exceeded its size limit'));
             res.destroy();
           }
         });
@@ -181,12 +189,7 @@ function fetchPinnedHtml(
           });
         });
         res.on('close', () => {
-          resolve({
-            status,
-            location,
-            contentType,
-            body: Buffer.concat(chunks).toString('utf8'),
-          });
+          if (!res.complete) reject(new Error('Reference response was interrupted'));
         });
         res.on('error', reject);
       }
@@ -202,9 +205,20 @@ function fetchPinnedHtml(
 
 export async function fetchReferenceSummary(
   startUrl: URL,
-  signal?: AbortSignal
+  upstreamSignal?: AbortSignal
 ): Promise<{ summary: ReferenceSummary | null; note?: string }> {
-  const cacheKey = buildCacheKey('ref', hashCacheKey(startUrl.toString()));
+  const signal = AbortSignal.any([
+    ...(upstreamSignal ? [upstreamSignal] : []),
+    AbortSignal.timeout(8_000),
+  ]);
+  if (
+    (startUrl.protocol !== 'https:' && startUrl.protocol !== 'http:') ||
+    startUrl.username ||
+    startUrl.password
+  ) {
+    return { summary: null, note: 'Reference URL must point to a public HTTP/HTTPS website.' };
+  }
+  const cacheKey = buildCacheKey('ref-v22', hashCacheKey(startUrl.toString()));
   const cached = await cacheGet<ReferenceSummary>(cacheKey, signal);
   if (cached) {
     return { summary: cached };
@@ -220,9 +234,9 @@ export async function fetchReferenceSummary(
       };
     }
 
-    signal?.throwIfAborted();
-    const resolution = resolvePublicHost(currentUrl.hostname);
-    const resolved = await (signal ? withinDeadline(resolution, signal) : resolution);
+    const resolved = await withinDeadline(resolvePublicHost(currentUrl.hostname), signal).catch(
+      () => ({ ok: false as const })
+    );
     if (!resolved.ok) {
       return {
         summary: null,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Lock, Sparkles } from 'lucide-react';
 import type { ReferenceMode, ThemeMode, ViewportMode } from '@/types';
@@ -53,6 +53,8 @@ export default function DemoPreviewBuilder() {
   const [isSaved, setIsSaved] = useState(false);
   const [error, setError] = useState('');
   const [cooldownLeft, setCooldownLeft] = useState(0);
+  const pendingGeneration = useRef<{ uid: string; body: string; key: string } | null>(null);
+  const generationInFlight = useRef(false);
 
   useEffect(() => {
     if (cooldownLeft <= 0) return;
@@ -128,6 +130,7 @@ export default function DemoPreviewBuilder() {
   };
 
   const generatePreview = async () => {
+    if (generationInFlight.current) return;
     setError('');
     if (!profile) {
       setError('Please sign in free first to generate custom AI website previews.');
@@ -142,25 +145,33 @@ export default function DemoPreviewBuilder() {
       return;
     }
 
+    const body = JSON.stringify({
+      businessName: businessName.trim(),
+      industry: industry.trim(),
+      description: description.trim(),
+      services: services.trim(),
+      contact: contact.trim(),
+      referenceUrl: referenceUrl.trim(),
+      referenceMode,
+      primaryColor,
+      accentColor,
+      theme,
+    });
+    if (pendingGeneration.current?.uid !== profile.uid || pendingGeneration.current.body !== body) {
+      pendingGeneration.current = { uid: profile.uid, body, key: crypto.randomUUID() };
+    }
+    generationInFlight.current = true;
     setIsLoading(true);
     setIsSaved(false);
     setReferenceNotice(null);
     try {
       const res = await fetch('/api/generate-demo', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          businessName: businessName.trim(),
-          industry: industry.trim(),
-          description: description.trim(),
-          services: services.trim(),
-          contact: contact.trim(),
-          referenceUrl: referenceUrl.trim(),
-          referenceMode,
-          primaryColor,
-          accentColor,
-          theme,
-        }),
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': pendingGeneration.current.key,
+        },
+        body,
       });
 
       const data = (await res.json().catch(() => null)) as {
@@ -172,11 +183,18 @@ export default function DemoPreviewBuilder() {
       } | null;
 
       if (res.status === 401) {
+        pendingGeneration.current = null;
         expireSession();
         setError('Your session expired. Sign in again to generate a preview.');
         return;
       }
       if (!res.ok) {
+        if (
+          res.headers.get('X-Generation-Retryable') === 'true' ||
+          [400, 403, 413, 422].includes(res.status)
+        ) {
+          pendingGeneration.current = null;
+        }
         if (res.status === 429 && data?.retryAfter) {
           setCooldownLeft(Math.max(1, Number(data.retryAfter)));
         }
@@ -189,6 +207,7 @@ export default function DemoPreviewBuilder() {
       }
 
       setRawPreviewHtml(data.html);
+      pendingGeneration.current = null;
       setPreviewVersion((v) => v + 1);
       setPreviewName(businessName.trim());
       if (data.referenceStatus && data.referenceNote) {
@@ -201,6 +220,7 @@ export default function DemoPreviewBuilder() {
         'Network error while generating your preview. Please check your connection and try again.'
       );
     } finally {
+      generationInFlight.current = false;
       setIsLoading(false);
     }
   };

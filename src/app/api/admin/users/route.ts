@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
+import { isBootstrapAdmin, resolveAccountRole } from '@/lib/auth/adminRole';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, readJsonWithLimit } from '@/lib/security/http';
 import { logAdminAction } from '@/lib/system/settings';
@@ -10,7 +11,12 @@ import { logAdminAction } from '@/lib/system/settings';
 export const runtime = 'nodejs';
 
 const updateUserSchema = z.object({
-  uid: z.string().trim().min(1).max(128),
+  uid: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .refine((uid) => !uid.includes('/')),
   role: z.enum(['user', 'client', 'admin']).optional(),
   plan: z.enum(['free', 'pro']).optional(),
   disabled: z.boolean().optional(),
@@ -24,6 +30,31 @@ export async function GET(req: Request) {
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
   const snap = await db.collection('users').limit(200).get();
+  const candidates = snap.docs.filter((doc) => {
+    const email = doc.get('email');
+    return (
+      doc.get('role') === 'admin' ||
+      isBootstrapAdmin(typeof email === 'string' ? email.trim().toLowerCase() : null)
+    );
+  });
+  const verifiedEmails = new Map<string, string>();
+  const auth = getAdminAuth();
+  try {
+    if (auth && candidates.length) {
+      for (let index = 0; index < candidates.length; index += 100) {
+        const results = await auth.getUsers(
+          candidates.slice(index, index + 100).map((doc) => ({ uid: doc.id }))
+        );
+        for (const user of results.users) {
+          if (user.email && user.emailVerified && !user.disabled) {
+            verifiedEmails.set(user.uid, user.email.trim().toLowerCase());
+          }
+        }
+      }
+    }
+  } catch {
+    return NextResponse.json({ error: 'Could not verify Admin assignments.' }, { status: 503 });
+  }
   const users = snap.docs
     .map((doc) => {
       const d = doc.data() as {
@@ -36,6 +67,7 @@ export async function GET(req: Request) {
         useCase?: string;
         industry?: string;
         role?: 'user' | 'client' | 'admin';
+        adminGrant?: string;
         plan?: 'free' | 'pro';
         disabled?: boolean;
         createdAt?: { toDate?: () => Date };
@@ -52,7 +84,7 @@ export async function GET(req: Request) {
         company: d.company || '',
         useCase: d.useCase || '',
         industry: d.industry || '',
-        role: d.role === 'admin' || d.role === 'client' ? d.role : 'user',
+        role: resolveAccountRole(d, verifiedEmails.get(doc.id) ?? null),
         plan: d.plan === 'pro' ? 'pro' : 'free',
         disabled: Boolean(d.disabled),
         createdAt: created.toISOString(),
@@ -94,13 +126,32 @@ export async function PATCH(req: Request) {
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
   const ref = db.collection('users').doc(uid);
-  const existing = await ref.get();
-  if (!existing.exists) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+  const auth = getAdminAuth();
+  if (role === 'admin') {
+    if (!auth) return NextResponse.json({ error: 'Authentication unavailable.' }, { status: 503 });
+    try {
+      const target = await auth.getUser(uid);
+      if (!target.emailVerified || !target.email || target.disabled) {
+        return NextResponse.json(
+          { error: 'Admin access requires a verified, active identity.' },
+          { status: 400 }
+        );
+      }
+    } catch (error) {
+      const notFound =
+        error instanceof Error && 'code' in error && error.code === 'auth/user-not-found';
+      return NextResponse.json(
+        { error: notFound ? 'User not found.' : 'Authentication unavailable.' },
+        { status: notFound ? 404 : 503 }
+      );
+    }
+  }
 
   const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
   const changes: string[] = [];
   if (role !== undefined) {
     updates.role = role;
+    updates.adminGrant = role === 'admin' ? 'explicit' : 'revoked';
     changes.push(`role=${role}`);
   }
   if (plan !== undefined) {
@@ -113,26 +164,48 @@ export async function PATCH(req: Request) {
   }
   if (changes.length === 0) return NextResponse.json({ ok: true });
 
-  await ref.update(updates);
+  const result = await db.runTransaction(async (transaction) => {
+    const actorRef = db.collection('users').doc(admin.uid);
+    const [actor, existing] = await transaction.getAll(actorRef, ref);
+    const actorData = actor.data();
+    if (
+      !actorData ||
+      actorData.disabled === true ||
+      actorData.deletionPending === true ||
+      resolveAccountRole(actorData, admin.email) !== 'admin'
+    )
+      return { status: 403 } as const;
+    if (!existing.exists || existing.get('deletionPending') === true)
+      return { status: 404 } as const;
+    transaction.update(ref, updates);
+    return {
+      status: 200,
+      targetEmail: (existing.get('email') as string | undefined) || uid,
+    } as const;
+  });
+  if (result.status !== 200) {
+    return NextResponse.json(
+      { error: result.status === 403 ? 'Forbidden.' : 'User not found.' },
+      { status: result.status }
+    );
+  }
 
-  if (disabled === true) {
-    const adminAuth = getAdminAuth();
-    if (adminAuth) {
-      await adminAuth.revokeRefreshTokens(uid).catch(() => {
+  if (disabled === true || (role !== undefined && role !== 'admin')) {
+    if (auth) {
+      await auth.revokeRefreshTokens(uid).catch(() => {
         Sentry.captureMessage(
-          'Firebase token revocation failed for a suspended account.',
+          'Firebase token revocation failed after an account access change.',
           'warning'
         );
       });
     }
   }
 
-  const targetEmail = (existing.data() as { email?: string }).email || uid;
   await logAdminAction({
     actorUid: admin.uid,
     actorEmail: admin.email,
     action: 'user_updated',
-    target: targetEmail,
+    target: result.targetEmail,
     details: changes.join(', '),
   });
 

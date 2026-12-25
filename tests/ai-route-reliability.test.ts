@@ -6,6 +6,7 @@ import { astrasResponder, astrasStreamResponder } from '@/lib/ai/responder';
 import { resetInMemoryCache } from '@/lib/cache/redisCache';
 import { resetInMemoryRateLimits } from '@/lib/security/rateLimit';
 import { askRequestSchema } from '@/lib/security/schemas';
+import { SystemSettingsUnavailable } from '@/lib/system/settings';
 import type { ChatMessage } from '@/types';
 
 const stubs = vi.hoisted(() => ({
@@ -13,6 +14,7 @@ const stubs = vi.hoisted(() => ({
   authenticated: vi.fn(),
   guestUsage: vi.fn(async () => {}),
   userUsage: vi.fn(async () => {}),
+  settings: vi.fn(),
 }));
 
 vi.mock('next/server', async (importOriginal) => ({
@@ -31,13 +33,9 @@ vi.mock('@/lib/auth/session', () => ({
   buildSignedContextHeaders: () => ({ 'X-Internal-Secret': 'fixture-shared-secret' }),
 }));
 
-vi.mock('@/lib/system/settings', () => ({
-  getSystemSettings: async () => ({
-    askEnabled: true,
-    demoEnabled: true,
-    askDailyLimit: 100,
-    demoDailyLimit: 100,
-  }),
+vi.mock('@/lib/system/settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/system/settings')>()),
+  getSystemSettings: stubs.settings,
 }));
 
 function request(
@@ -67,6 +65,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   stubs.after.length = 0;
   stubs.authenticated.mockResolvedValue(null);
+  stubs.settings.mockReset().mockResolvedValue({
+    askEnabled: true,
+    demoEnabled: true,
+    askDailyLimit: 100,
+    demoDailyLimit: 100,
+  });
   for (const name of [
     'GROQ_API_KEY',
     'GROQ_MODEL',
@@ -80,6 +84,17 @@ beforeEach(() => {
   }
   resetInMemoryCache();
   resetInMemoryRateLimits();
+});
+
+it('suppresses provider calls for disabled and unavailable AI settings', async () => {
+  const network = vi.fn();
+  vi.stubGlobal('fetch', network);
+  vi.stubEnv('GROQ_API_KEY', 'fixture-groq');
+  stubs.settings.mockResolvedValueOnce({ askEnabled: false, askDailyLimit: 100 });
+  expect((await ask(request('/api/ask', { query: 'How do I get started?' }))).status).toBe(503);
+  stubs.settings.mockRejectedValueOnce(new SystemSettingsUnavailable());
+  expect((await ask(request('/api/ask', { query: 'How do I get started?' }))).status).toBe(503);
+  expect(network).not.toHaveBeenCalled();
 });
 
 afterEach(() => {
@@ -246,7 +261,63 @@ describe('AI request reliability', () => {
     expect(response.status).toBe(504);
     expect(fetchStub).toHaveBeenCalledTimes(1);
     expect(fetchStub.mock.calls[0][1].headers).toMatchObject({
-      'X-Generation-Timeout-Ms': '28000',
+      'X-Generation-Timeout-Ms': '32000',
     });
+  });
+
+  it('refunds confirmed FastAPI cooldowns and checks the kill switch before delegation continues', async () => {
+    vi.stubEnv('FASTAPI_URL', 'https://fastapi.example');
+    stubs.authenticated.mockResolvedValue({ uid: 'quota-member', tier: 'free', role: 'user' });
+    const network = vi.fn(() =>
+      Promise.resolve(
+        Response.json(
+          { error: 'Cooldown' },
+          {
+            status: 429,
+            headers: {
+              'X-Generation-Execution': 'not-started',
+              'Retry-After': '30',
+            },
+          }
+        )
+      )
+    );
+    vi.stubGlobal('fetch', network);
+    const demoRequest = (key: string) =>
+      request('/api/generate-demo', { businessName: 'Acme', industry: 'Design' }, '192.0.2.1', {
+        'Idempotency-Key': key,
+      });
+    for (let index = 0; index < 4; index++) {
+      const response = await generateDemo(demoRequest(`refundable-${index}`));
+      expect(response.status).toBe(429);
+      expect(response.headers.get('X-Generation-Retryable')).toBe('true');
+    }
+    expect(network).toHaveBeenCalledTimes(4);
+    expect((await generateDemo(demoRequest('refundable-0'))).status).toBe(409);
+
+    const settings = {
+      askEnabled: true,
+      demoEnabled: true,
+      askDailyLimit: 100,
+      demoDailyLimit: 100,
+    };
+    stubs.settings
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce({ ...settings, demoEnabled: false });
+    network.mockClear().mockResolvedValueOnce(
+      Response.json(
+        { error: 'Provider returned no output' },
+        {
+          status: 502,
+          headers: {
+            'X-Generation-Execution': 'finished',
+            'X-Generation-Next-Attempt': '1',
+          },
+        }
+      )
+    );
+    expect((await generateDemo(demoRequest('paused-before-fallback'))).status).toBe(503);
+    expect(network).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,10 @@
 import type { TokenUsage } from '@/types';
+import {
+  COMPLETION_USAGE_FIELDS,
+  GEMINI_USAGE_FIELDS,
+  isPreDispatchFailure,
+  readProviderUsage,
+} from '@/lib/ai/telemetry';
 import { SYSTEM_PROMPT, extractHtmlDocument } from '@/lib/demo/prompt';
 
 export const GEMINI_FREE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
@@ -6,13 +12,16 @@ export const GEMINI_FREE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-li
 export interface ProviderResult {
   html: string | null;
   usage?: TokenUsage;
+  unconfirmed?: boolean;
+  failure?: string;
 }
 
 export async function callGemini(
   apiKey: string,
   model: string,
   userPrompt: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs = 18_000
 ): Promise<ProviderResult> {
   try {
     signal.throwIfAborted();
@@ -29,15 +38,19 @@ export async function callGemini(
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: { maxOutputTokens: 8192 },
         }),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
       }
     );
 
     if (!res.ok) {
       void res.body?.cancel().catch(() => {});
-      return { html: null };
+      return {
+        html: null,
+        unconfirmed: res.status === 408 || res.status === 504,
+        failure: `http_${res.status}`,
+      };
     }
-    const data = (await res.json().catch(() => null)) as {
+    const data = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       usageMetadata?: {
         promptTokenCount?: number;
@@ -51,26 +64,24 @@ export async function callGemini(
         ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
         .join('') ?? '';
 
-    const meta = data?.usageMetadata;
-    const usage: TokenUsage | undefined =
-      meta && typeof meta.totalTokenCount === 'number'
-        ? {
-            promptTokens: Number(meta.promptTokenCount || 0),
-            completionTokens: Number(meta.candidatesTokenCount || 0),
-            totalTokens: Number(meta.totalTokenCount || 0),
-          }
-        : undefined;
+    const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
 
     return { html: extractHtmlDocument(text), usage };
-  } catch {
-    return { html: null };
+  } catch (error) {
+    const safe = isPreDispatchFailure(error);
+    return {
+      html: null,
+      unconfirmed: !safe,
+      failure: safe ? 'pre_dispatch' : 'unconfirmed_response',
+    };
   }
 }
 
 export async function callOpenRouter(
   apiKey: string,
   userPrompt: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs = 18_000
 ): Promise<ProviderResult> {
   try {
     signal.throwIfAborted();
@@ -90,14 +101,18 @@ export async function callOpenRouter(
         ],
         max_tokens: 8192,
       }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     });
 
     if (!res.ok) {
       void res.body?.cancel().catch(() => {});
-      return { html: null };
+      return {
+        html: null,
+        unconfirmed: res.status === 408 || res.status === 504,
+        failure: `http_${res.status}`,
+      };
     }
-    const data = (await res.json().catch(() => null)) as {
+    const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: {
         prompt_tokens?: number;
@@ -106,18 +121,15 @@ export async function callOpenRouter(
       };
     } | null;
 
-    const meta = data?.usage;
-    const usage: TokenUsage | undefined =
-      meta && typeof meta.total_tokens === 'number'
-        ? {
-            promptTokens: Number(meta.prompt_tokens || 0),
-            completionTokens: Number(meta.completion_tokens || 0),
-            totalTokens: Number(meta.total_tokens || 0),
-          }
-        : undefined;
+    const usage = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS);
 
     return { html: extractHtmlDocument(data?.choices?.[0]?.message?.content ?? ''), usage };
-  } catch {
-    return { html: null };
+  } catch (error) {
+    const safe = isPreDispatchFailure(error);
+    return {
+      html: null,
+      unconfirmed: !safe,
+      failure: safe ? 'pre_dispatch' : 'unconfirmed_response',
+    };
   }
 }

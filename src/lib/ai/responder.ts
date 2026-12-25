@@ -1,8 +1,14 @@
-import type { ChatMessage } from '@/types';
+import type { ChatMessage, TokenUsage } from '@/types';
 import { trimHistory } from '@/lib/ai/chatHistory';
 import { buildSystemPrompt, type AssistantMode } from '@/lib/ai/knowledgeBase';
 import { fallbackAnswer, readSseData } from '@/lib/ai/streamUtils';
-import { logAiTelemetry } from '@/lib/ai/telemetry';
+import {
+  COMPLETION_USAGE_FIELDS,
+  GEMINI_USAGE_FIELDS,
+  isPreDispatchFailure,
+  logAiTelemetry,
+  readProviderUsage,
+} from '@/lib/ai/telemetry';
 
 export { trimHistory } from '@/lib/ai/chatHistory';
 
@@ -21,6 +27,7 @@ interface ChatReply {
   text: string;
   provider: ChatProvider['provider'] | 'fallback';
   ok: boolean;
+  usage?: TokenUsage;
 }
 
 type Completion = (result: ChatReply) => void;
@@ -36,6 +43,9 @@ interface ChatFrame {
     finishReason?: string;
   }>;
   error?: unknown;
+  usage?: unknown;
+  x_groq?: { usage?: unknown };
+  usageMetadata?: unknown;
 }
 
 function chatProviders(): ChatProvider[] {
@@ -112,7 +122,8 @@ function reportAttempt(
   attempt: ChatProvider,
   requestId: string,
   started: number,
-  failure?: string
+  failure?: string,
+  usage?: TokenUsage
 ): void {
   logAiTelemetry({
     requestId,
@@ -122,24 +133,34 @@ function reportAttempt(
     latencyMs: Date.now() - started,
     ok: !failure,
     fallbackReason: failure,
+    usage,
   });
+}
+
+function frameUsage(frame: ChatFrame, provider: ChatProvider['provider']): TokenUsage | undefined {
+  return provider === 'groq'
+    ? readProviderUsage(frame.usage ?? frame.x_groq?.usage, COMPLETION_USAGE_FIELDS)
+    : readProviderUsage(frame.usageMetadata, GEMINI_USAGE_FIELDS);
 }
 
 export async function astrasResponder(
   history: ChatMessage[],
   requestId: string,
   mode: AssistantMode,
-  deadline: AbortSignal
+  deadline: AbortSignal,
+  beforeAttempt?: () => Promise<void>
 ): Promise<ChatReply> {
   const trimmed = trimHistory(history);
   for (const attempt of chatProviders()) {
     if (deadline.aborted) break;
+    await beforeAttempt?.();
     const started = Date.now();
     try {
       const response = await fetchCompletion(trimmed, attempt, mode, false, deadline);
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
         reportAttempt(attempt, requestId, started, `http_${response.status}`);
+        if (response.status === 408 || response.status === 504) break;
         continue;
       }
       const data = (await response.json()) as ChatFrame;
@@ -147,10 +168,24 @@ export async function astrasResponder(
         attempt.provider === 'groq' ? data.choices?.[0]?.message?.content : geminiText(data)
       )?.trim();
       deadline.throwIfAborted();
-      reportAttempt(attempt, requestId, started, text ? undefined : 'empty');
-      if (text) return { text, provider: attempt.provider, ok: true };
-    } catch {
-      reportAttempt(attempt, requestId, started, 'completion_error');
+      const usage = frameUsage(data, attempt.provider);
+      const reason =
+        attempt.provider === 'groq'
+          ? data.choices?.[0]?.finish_reason
+          : data.candidates?.[0]?.finishReason;
+      const ok = Boolean(text && (!reason || reason === 'stop' || reason === 'STOP'));
+      reportAttempt(
+        attempt,
+        requestId,
+        started,
+        ok ? undefined : text ? 'incomplete' : 'empty',
+        usage
+      );
+      if (text) return { text, provider: attempt.provider, ok, usage };
+    } catch (error) {
+      const safe = isPreDispatchFailure(error);
+      reportAttempt(attempt, requestId, started, safe ? 'pre_dispatch' : 'completion_unconfirmed');
+      if (!safe) break;
     }
   }
   return { text: fallbackAnswer(trimmed.at(-1)?.content ?? ''), provider: 'fallback', ok: false };
@@ -161,18 +196,23 @@ async function* streamReplies(
   requestId: string,
   mode: AssistantMode,
   deadline: AbortSignal,
-  complete: Completion
+  complete: Completion,
+  beforeAttempt?: () => Promise<void>
 ): AsyncGenerator<string> {
   for (const attempt of chatProviders()) {
     if (deadline.aborted) break;
+    await beforeAttempt?.();
     const started = Date.now();
     let text = '';
     let confirmed = false;
+    let unknown = false;
+    let usage: TokenUsage | undefined;
     try {
       const response = await fetchCompletion(history, attempt, mode, true, deadline);
       if (!response.ok || !response.body) {
         void response.body?.cancel().catch(() => {});
         reportAttempt(attempt, requestId, started, `stream_http_${response.status}`);
+        if (response.status === 408 || response.status === 504) break;
         continue;
       }
       let finishReason: string | undefined;
@@ -184,6 +224,8 @@ async function* streamReplies(
         }
         const frame = JSON.parse(payload) as ChatFrame;
         if (frame.error) throw new Error('Provider stream error');
+        const counts = frameUsage(frame, attempt.provider);
+        if (counts) usage = { ...usage, ...counts };
         const delta =
           attempt.provider === 'groq' ? frame.choices?.[0]?.delta?.content : geminiText(frame);
         if (typeof delta === 'string' && (text || delta.trim())) {
@@ -199,18 +241,19 @@ async function* streamReplies(
       }
 
       if (confirmed && text) {
-        reportAttempt(attempt, requestId, started);
-        complete({ text, provider: attempt.provider, ok: true });
+        reportAttempt(attempt, requestId, started, undefined, usage);
+        complete({ text, provider: attempt.provider, ok: true, usage });
         return;
       }
-    } catch {
-      // Only try the next provider when no visible part of this reply has been sent.
+    } catch (error) {
+      unknown = !isPreDispatchFailure(error);
     }
-    reportAttempt(attempt, requestId, started, text ? 'stream_interrupted' : 'stream_empty');
+    reportAttempt(attempt, requestId, started, text ? 'stream_interrupted' : 'stream_empty', usage);
     if (text) {
-      complete({ text, provider: attempt.provider, ok: false });
+      complete({ text, provider: attempt.provider, ok: false, usage });
       throw new Error('AI response stream interrupted');
     }
+    if (unknown) break;
   }
   deadline.throwIfAborted();
   const text = fallbackAnswer(history.at(-1)?.content ?? '');
@@ -223,12 +266,20 @@ export function astrasStreamResponder(
   requestId: string,
   mode: AssistantMode,
   deadline: AbortSignal,
-  complete: Completion
+  complete: Completion,
+  beforeAttempt?: () => Promise<void>
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const cancelled = new AbortController();
   const signal = AbortSignal.any([deadline, cancelled.signal]);
-  const replies = streamReplies(trimHistory(history), requestId, mode, signal, complete);
+  const replies = streamReplies(
+    trimHistory(history),
+    requestId,
+    mode,
+    signal,
+    complete,
+    beforeAttempt
+  );
   return new ReadableStream({
     async pull(controller) {
       const { done, value } = await replies.next();

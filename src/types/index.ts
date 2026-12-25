@@ -7,9 +7,9 @@ export type UserPlan = 'free' | 'pro';
 export type TierKey = 'guest' | 'free' | 'pro' | 'admin';
 
 export interface TokenUsage {
-  promptTokens: number;
-  completionTokens: number;
-  totalTokens: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
 }
 
 export interface ReferenceSummary {

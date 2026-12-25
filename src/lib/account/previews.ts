@@ -1,11 +1,13 @@
 import { FieldValue, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 import { resolveTier, TIER_QUOTAS } from '@/data/quotas';
+import { resolveAccountRole } from '@/lib/auth/adminRole';
 
 export async function saveOwnedPreview(
   db: Firestore,
   uid: string,
   limit: number,
-  data: DocumentData
+  data: DocumentData,
+  verifiedAdminEmail: string | null = null
 ): Promise<{ status: 'saved'; id: string } | { status: 'limited' } | { status: 'suspended' }> {
   const profile = db.collection('users').doc(uid);
   const previews = db.collection('saved_previews');
@@ -17,8 +19,10 @@ export async function saveOwnedPreview(
       return { status: 'suspended' };
     }
 
-    const storedRole = user.get('role');
-    const role = storedRole === 'admin' || storedRole === 'client' ? storedRole : 'user';
+    const role = resolveAccountRole(
+      { role: user.get('role'), adminGrant: user.get('adminGrant') },
+      verifiedAdminEmail
+    );
     const plan = user.get('plan') === 'pro' ? 'pro' : 'free';
     const currentLimit = Math.min(limit, TIER_QUOTAS[resolveTier(role, plan)].savedPreviewsMax);
     const count = await transaction.get(previews.where('userId', '==', uid).count());

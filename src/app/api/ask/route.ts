@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
 import { after, NextResponse } from 'next/server';
-import type { ChatMessage } from '@/types';
+import type { ChatMessage, TokenUsage } from '@/types';
 import { TIER_QUOTAS } from '@/data/quotas';
 import { recordUserUsage } from '@/lib/account/usage';
 import { getOptionalAuthUser } from '@/lib/auth/session';
@@ -10,7 +10,7 @@ import { withinDeadline } from '@/lib/ai/deadline';
 import { astrasResponder, astrasStreamResponder } from '@/lib/ai/responder';
 import { buildCacheKey, cacheGet, cacheSet, hashCacheKey } from '@/lib/cache/redisCache';
 import { getAdminDb } from '@/lib/firebase/admin';
-import { getSystemSettings } from '@/lib/system/settings';
+import { getSystemSettings, SystemSettingsUnavailable } from '@/lib/system/settings';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -25,7 +25,6 @@ import { askRequestSchema } from '@/lib/security/schemas';
 
 export const maxDuration = 30;
 const REQUEST_TIMEOUT_MS = 27_000;
-const GLOBAL_DAILY_LIMIT = Math.max(1, Number(process.env.ASK_GLOBAL_DAILY_LIMIT || 1500));
 const GUEST_FAQ_CACHE_TTL_SECONDS = 6 * 3600;
 const GUEST_FAQ_MAX_QUERY_LEN = 200;
 
@@ -40,16 +39,23 @@ function getGuestFaqCacheKey(history: ChatMessage[]): string | null {
 async function recordUsage(
   userId: string | undefined,
   provider: string,
-  ok: boolean
+  ok: boolean,
+  usage?: TokenUsage
 ): Promise<void> {
   try {
     const db = getAdminDb();
     if (!db) return;
-    const data = { tool: 'ask-ai', provider, ok, createdAt: FieldValue.serverTimestamp() };
+    const data = {
+      tool: 'ask-ai',
+      provider,
+      ok,
+      ...usage,
+      createdAt: FieldValue.serverTimestamp(),
+    };
     if (userId) await recordUserUsage(db, userId, data);
     else await db.collection('usage_events').add({ userId: 'guest', ...data });
   } catch {
-    // Usage logging is best effort.
+    Sentry.captureMessage('Could not persist chat usage event.', 'warning');
   }
 }
 
@@ -111,7 +117,7 @@ export async function POST(req: Request) {
     }
 
     const sysSettings = await withinDeadline(getSystemSettings(), signal);
-    if (!sysSettings.askEnabled && user?.role !== 'admin') {
+    if (!sysSettings.askEnabled) {
       const msg =
         sysSettings.maintenanceMessage ||
         'Astra AI chat is temporarily paused for maintenance. Email services@astrasai.in anytime.';
@@ -132,7 +138,7 @@ export async function POST(req: Request) {
       {
         cooldown: tier.askCooldownSeconds,
         daily: tier.askPerDay,
-        global: cacheHit ? undefined : sysSettings.askDailyLimit || GLOBAL_DAILY_LIMIT,
+        global: cacheHit ? undefined : sysSettings.askDailyLimit,
       },
       signal
     );
@@ -178,10 +184,21 @@ export async function POST(req: Request) {
     }
 
     const cacheStatus = guestCacheKey ? 'MISS' : 'BYPASS';
-    const finish = async (result: { text: string; provider: string; ok: boolean }) => {
+    const beforeAttempt = async () => {
+      const current = await withinDeadline(getSystemSettings(), signal);
+      if (!current.askEnabled || current.askDailyLimit !== sysSettings.askDailyLimit) {
+        throw new SystemSettingsUnavailable();
+      }
+    };
+    const finish = async (result: {
+      text: string;
+      provider: string;
+      ok: boolean;
+      usage?: TokenUsage;
+    }) => {
       const text = result.text.trim();
       await Promise.all([
-        recordUsage(user?.uid, result.provider, result.ok),
+        recordUsage(user?.uid, result.provider, result.ok, result.usage),
         guestCacheKey && result.ok && text.length >= 20
           ? cacheSet(guestCacheKey, text, GUEST_FAQ_CACHE_TTL_SECONDS)
           : Promise.resolve(),
@@ -189,20 +206,39 @@ export async function POST(req: Request) {
     };
 
     if (wantsStream) {
-      let result = { text: '', provider: 'interrupted', ok: false };
-      const readable = astrasStreamResponder(history, requestId, mode, signal, (completion) => {
-        result = completion;
-      });
+      await beforeAttempt();
+      let result: { text: string; provider: string; ok: boolean; usage?: TokenUsage } = {
+        text: '',
+        provider: 'interrupted',
+        ok: false,
+      };
+      const readable = astrasStreamResponder(
+        history,
+        requestId,
+        mode,
+        signal,
+        (completion) => {
+          result = completion;
+        },
+        beforeAttempt
+      );
       after(() => finish(result));
       return send(streamResponse(readable, cacheStatus));
     }
 
-    const result = await withinDeadline(astrasResponder(history, requestId, mode, signal), signal);
+    const result = await withinDeadline(
+      astrasResponder(history, requestId, mode, signal, beforeAttempt),
+      signal
+    );
     after(() => finish(result));
     return send(
       NextResponse.json({ response: result.text }, { headers: { 'X-Cache': cacheStatus } })
     );
   } catch (error) {
+    if (error instanceof SystemSettingsUnavailable) {
+      const message = 'The AI assistant is temporarily unavailable.';
+      return send(NextResponse.json({ error: message, response: message }, { status: 503 }));
+    }
     if (signal.aborted) {
       return send(
         NextResponse.json(

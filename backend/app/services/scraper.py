@@ -4,7 +4,7 @@ import asyncio
 import re
 from collections import Counter
 from typing import List, Optional, Tuple
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import httpx
 from bs4 import BeautifulSoup
@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 from app.core.config import MAX_REF_HTML_BYTES, MAX_REF_REDIRECTS
 from app.schemas.demo import ReferenceSummary
 from app.services.cache import build_cache_key, cache_get_json, cache_set_json, hash_cache_key
-from app.services.url_safety import assert_public_host_sync
+from app.services.url_safety import is_allowed_reference_url, resolve_public_host_sync
 
 COLOR_FIND_RE = re.compile(r"#[0-9a-fA-F]{6}\b")
 REF_CACHE_TTL_SECONDS = 3600
@@ -71,7 +71,7 @@ def extract_reference_summary(raw_html: str, url: str) -> Optional[ReferenceSumm
 async def fetch_reference_summary(
     start_url: str,
 ) -> Tuple[Optional[ReferenceSummary], Optional[str]]:
-    cache_key = build_cache_key("ref", hash_cache_key(start_url))
+    cache_key = build_cache_key("ref-v22", hash_cache_key(start_url))
     cached = await cache_get_json(cache_key)
     if isinstance(cached, dict):
         try:
@@ -83,23 +83,38 @@ async def fetch_reference_summary(
     headers = {
         "User-Agent": "AstrasAI-PreviewBot/1.0 (+https://astrasai.in)",
         "Accept": "text/html,application/xhtml+xml",
+        "Accept-Encoding": "identity",
     }
 
-    async with httpx.AsyncClient(timeout=6.0, follow_redirects=False) as client:
+    # Pooling by the dial address could reuse a TLS session for a different hostname.
+    async with httpx.AsyncClient(
+        timeout=6.0, follow_redirects=False, trust_env=False,
+        limits=httpx.Limits(max_keepalive_connections=0),
+    ) as client:
         for hop in range(MAX_REF_REDIRECTS + 1):
-            parsed = urlparse(current_url)
-            if not parsed.hostname:
+            if not is_allowed_reference_url(current_url):
                 return None, "Invalid reference URL."
-
-            is_public = await asyncio.to_thread(assert_public_host_sync, parsed.hostname)
-            if not is_public:
+            try:
+                parsed = httpx.URL(current_url)
+                hostname = parsed.raw_host.decode("ascii").rstrip(".")
+            except (httpx.InvalidURL, ValueError):
+                return None, "Invalid reference URL."
+            pinned_ip = await asyncio.to_thread(resolve_public_host_sync, hostname)
+            if not pinned_ip:
                 return (
                     None,
                     "Reference URL must point to a public website (private or local addresses are blocked). Generated from your brief instead.",
                 )
 
             try:
-                async with client.stream("GET", current_url, headers=headers) as res:
+                host = f"[{hostname}]" if ":" in hostname else hostname
+                if parsed.port is not None:
+                    host = f"{host}:{parsed.port}"
+                async with client.stream(
+                    "GET", parsed.copy_with(host=pinned_ip),
+                    headers={**headers, "Host": host},
+                    extensions={"sni_hostname": hostname},
+                ) as res:
                     if 300 <= res.status_code < 400:
                         location = res.headers.get("location")
                         if not location or hop == MAX_REF_REDIRECTS:
@@ -107,19 +122,7 @@ async def fetch_reference_summary(
                                 None,
                                 "Reference website redirected too many times. Generated from your brief instead.",
                             )
-                        next_url = urljoin(current_url, location)
-                        next_parsed = urlparse(next_url)
-                        if (
-                            next_parsed.scheme not in ("http", "https")
-                            or next_parsed.username
-                            or next_parsed.password
-                            or next_parsed.port not in (None, 80, 443)
-                        ):
-                            return (
-                                None,
-                                "Reference website redirected to an unsupported URL. Generated from your brief instead.",
-                            )
-                        current_url = next_url
+                        current_url = urljoin(current_url, location)
                         continue
 
                     if res.status_code >= 400:
@@ -140,13 +143,15 @@ async def fetch_reference_summary(
 
                     chunks: List[bytes] = []
                     total = 0
-                    async for chunk in res.aiter_bytes():
-                        chunks.append(chunk)
+                    if res.headers.get("content-encoding", "identity").lower() != "identity":
+                        return None, "Reference website returned unsupported content encoding."
+                    async for chunk in res.aiter_raw(chunk_size=16 * 1024):
                         total += len(chunk)
-                        if total >= MAX_REF_HTML_BYTES:
-                            break
+                        if total > MAX_REF_HTML_BYTES:
+                            return None, "Reference website exceeded the permitted response size."
+                        chunks.append(chunk)
                     raw_html = b"".join(chunks).decode("utf-8", errors="ignore")
-            except httpx.HTTPError:
+            except (httpx.HTTPError, ValueError):
                 return (
                     None,
                     "Could not reach the reference website (timed out or blocked). Generated from your brief instead.",

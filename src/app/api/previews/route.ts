@@ -105,15 +105,21 @@ export async function POST(req: Request) {
   }
 
   const maxSaved = TIER_QUOTAS[user.tier].savedPreviewsMax;
-  const saved = await saveOwnedPreview(db, user.uid, maxSaved, {
-    businessName: parsed.data.businessName,
-    industry: parsed.data.industry,
-    theme: parsed.data.theme,
-    primaryColor: normalizeHex(parsed.data.primaryColor, '#2563eb'),
-    accentColor: normalizeHex(parsed.data.accentColor, '#06b6d4'),
-    html: safeHtml,
-    version: 1,
-  });
+  const saved = await saveOwnedPreview(
+    db,
+    user.uid,
+    maxSaved,
+    {
+      businessName: parsed.data.businessName,
+      industry: parsed.data.industry,
+      theme: parsed.data.theme,
+      primaryColor: normalizeHex(parsed.data.primaryColor, '#2563eb'),
+      accentColor: normalizeHex(parsed.data.accentColor, '#06b6d4'),
+      html: safeHtml,
+      version: 1,
+    },
+    user.role === 'admin' ? user.email : null
+  );
   if (saved.status === 'suspended') {
     return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
   }

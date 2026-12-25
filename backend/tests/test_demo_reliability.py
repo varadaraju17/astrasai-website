@@ -82,6 +82,30 @@ def test_demo_falls_back_in_order_and_returns_private_usage(
     ]
 
 
+def test_delegated_attempt_returns_control_before_next_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models: list[str] = []
+
+    async def respond(url: str, _headers: dict, _payload: dict) -> httpx.Response:
+        models.append(url.split("/")[-1])
+        return httpx.Response(429)
+
+    monkeypatch.setattr(llm_providers, "_post", respond)
+    first = client.post(
+        "/api/v1/generate-demo", headers={**HEADERS, "X-Generation-Attempt": "0"}, json=BRIEF
+    )
+    assert first.status_code == 502
+    assert first.headers["X-Generation-Next-Attempt"] == "1"
+    assert models == ["gemini-3.5-flash-lite:generateContent"]
+    second = client.post(
+        "/api/v1/generate-demo", headers={**HEADERS, "X-Generation-Attempt": "1"}, json=BRIEF
+    )
+    assert second.status_code == 502
+    assert second.headers["X-Generation-Next-Attempt"] == "2"
+    assert len(models) == 2
+
+
 def test_demo_caps_body_and_rejects_invalid_mode_before_cooldown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
