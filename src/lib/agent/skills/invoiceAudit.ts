@@ -57,18 +57,22 @@ function parseAmount(raw: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
-function detectCurrency(raw: string): string {
+function detectCurrency(raw: string, fallbackCurrency: string): string {
   if (raw.includes('₹') || /\binr\b/i.test(raw)) return 'INR';
   if (raw.includes('€') || /\beur\b/i.test(raw)) return 'EUR';
   if (raw.includes('£') || /\bgbp\b/i.test(raw)) return 'GBP';
-  return 'USD';
+  if (raw.includes('$') || /\busd\b/i.test(raw)) return 'USD';
+  return fallbackCurrency;
 }
 
 function findColumn(headers: string[], patterns: RegExp[]): number {
   return headers.findIndex((h) => patterns.some((re) => re.test(h)));
 }
 
-export function extractLineItemsFromCsv(csvText: string): {
+export function extractLineItemsFromCsv(
+  csvText: string,
+  defaultCurrency: 'INR' | 'USD' = 'INR'
+): {
   items: InvoiceLineItem[];
   error?: string;
 } {
@@ -106,7 +110,7 @@ export function extractLineItemsFromCsv(csvText: string): {
       currency:
         currIdx >= 0 && r[currIdx]?.trim()
           ? r[currIdx].trim().toUpperCase().slice(0, 3)
-          : detectCurrency(rawAmt),
+          : detectCurrency(rawAmt, defaultCurrency),
       invoiceNo: invIdx >= 0 ? (r[invIdx] ?? '').trim() : undefined,
     });
   }

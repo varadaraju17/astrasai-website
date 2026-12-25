@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     absolute: 'Astras AI | #1 AI Agency Bangalore — Websites, Apps & AI Agents',
   },
   description:
-    'Astras AI is the leading AI agency in Bangalore. We build intelligent websites, custom mobile apps, and autonomous AI agents to automate business workflows and grow revenue.',
+    'Astras AI builds intelligent websites, custom mobile apps, and autonomous AI agents in Bangalore to automate workflows and accelerate business growth.',
   keywords: [
     'Astras AI',
     'AstrasAI',

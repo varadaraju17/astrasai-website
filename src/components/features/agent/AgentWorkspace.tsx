@@ -1,20 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
-  CheckCircle2,
-  CornerDownLeft,
+  Check,
+  Copy,
   ExternalLink,
   Loader2,
-  Send,
+  Plus,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { AGENT_SKILLS } from '@/lib/agent/registry';
-import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
+import { StudioMark } from '@/components/ui/EnterpriseUI';
 import type { AgentRunResponse, ClaimEvidenceItem, DocSection } from '@/lib/agent/types';
 import type { AgentSkillId } from '@/types';
 
@@ -34,20 +36,56 @@ const SKILL_MARK: Record<
   rag_sandbox: 'rag',
 };
 
-const QUICK_ACTIONS: Array<{
-  label: string;
+const SUGGESTIONS: Array<{
+  title: string;
+  desc: string;
   command: string;
-  kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'voice' | 'rag' | 'builder';
+  kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'rag';
 }> = [
-  { label: 'SEO Audit', command: '/seo https://astrasai.in', kind: 'seo' },
-  { label: 'Page Snapshot', command: '/fetch https://astrasai.in', kind: 'brand' },
-  { label: 'Claim Evidence', command: '/verify India exports grew 12% in 2026 according to a report.', kind: 'evidence' },
-  { label: 'Format CSV', command: '/doc Name,Role\nAsha,Founder', kind: 'docs' },
-  { label: 'Invoice Audit', command: '/audit', kind: 'invoice' },
-  { label: 'Voice Studio', command: '/voice', kind: 'voice' },
-  { label: 'RAG Sandbox', command: '/rag', kind: 'rag' },
-  { label: 'Website Builder', command: '/build', kind: 'builder' },
+  {
+    title: 'Audit a website SEO',
+    desc: '10 technical checks & score',
+    command: '/seo https://astrasai.in',
+    kind: 'seo',
+  },
+  {
+    title: 'Inspect any webpage',
+    desc: 'Title, nav, headings & colors',
+    command: '/fetch https://astrasai.in',
+    kind: 'brand',
+  },
+  {
+    title: 'Verify a claim',
+    desc: 'Quotes & primary-source links',
+    command: '/verify India exports grew 12% in 2026 according to a report.',
+    kind: 'evidence',
+  },
+  {
+    title: 'Format CSV into table',
+    desc: 'Clean structured preview',
+    command: '/doc Name,Role,Location\nAsha,Founder,Bangalore\nRohan,Lead,Mumbai',
+    kind: 'docs',
+  },
+  {
+    title: 'Ask about AI strategy',
+    desc: 'Live Q&A with Astras Agent',
+    command: 'How can an AI agent automate lead capture and customer support for my business?',
+    kind: 'rag',
+  },
+  {
+    title: 'Audit vendor invoices',
+    desc: 'Open private CSV auditor',
+    command: '/audit',
+    kind: 'invoice',
+  },
 ];
+
+interface ChatEntry {
+  id: string;
+  userMessage: string;
+  response?: AgentRunResponse;
+  error?: string;
+}
 
 /** Safe inline bold & code formatter (no dangerouslySetInnerHTML). */
 function renderInline(text: string): React.ReactNode[] {
@@ -62,7 +100,10 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (p.startsWith('`') && p.endsWith('`') && p.length > 2) {
       return (
-        <code key={i} className="px-1.5 py-0.5 rounded bg-white/[0.08] font-mono text-[11px] text-cyan-200">
+        <code
+          key={i}
+          className="px-1.5 py-0.5 rounded bg-white/[0.08] font-mono text-[11px] text-cyan-200"
+        >
           {p.slice(1, -1)}
         </code>
       );
@@ -74,14 +115,14 @@ function renderInline(text: string): React.ReactNode[] {
 function FormattedMarkdown({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
   return (
-    <div className="space-y-2 text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+    <div className="space-y-2.5 text-sm text-[#E2E8F0] leading-relaxed">
       {lines.map((raw, i) => {
         const line = raw.trim();
         if (!line) return null;
         const h = line.match(/^#{1,3}\s+(.*)$/);
         if (h) {
           return (
-            <h4 key={i} className="text-sm font-bold text-[#F8FAFC] pt-1">
+            <h4 key={i} className="text-[15px] font-bold text-[#F8FAFC] pt-1">
               {renderInline(h[1])}
             </h4>
           );
@@ -89,8 +130,8 @@ function FormattedMarkdown({ text }: { text: string }) {
         const b = line.match(/^(?:[-*•]|\d+\.)\s+(.*)$/);
         if (b) {
           return (
-            <div key={i} className="flex items-start gap-2 pl-1">
-              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+            <div key={i} className="flex items-start gap-2.5 pl-1">
+              <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
               <p>{renderInline(b[1])}</p>
             </div>
           );
@@ -101,16 +142,205 @@ function FormattedMarkdown({ text }: { text: string }) {
   );
 }
 
+function AssistantPayload({ run }: { run: AgentRunResponse }) {
+  if (run.cardType === 'seo_scorecard') {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-4 p-4 rounded-2xl ent-well">
+          <div className="w-14 h-14 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 flex flex-col items-center justify-center shrink-0">
+            <span className="text-xl font-bold font-mono text-emerald-300 tabular-nums-strict">
+              {String(run.data.totalScore)}
+            </span>
+            <span className="text-[9px] font-mono text-[#94A3B8]">/ 100</span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[#F8FAFC]">
+              Grade {String(run.data.grade)} · {String(run.data.wordCount)} words
+            </p>
+            <p className="text-xs text-[#94A3B8] truncate">{String(run.data.url)}</p>
+          </div>
+        </div>
+        {(run.data.topFixes as string[]).length > 0 && (
+          <div className="space-y-1.5 text-sm text-[#CBD5E1]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-300">
+              Priority Improvements
+            </p>
+            {(run.data.topFixes as string[]).map((fix, i) => (
+              <div key={i} className="flex items-start gap-2">
+                <span className="mt-2 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                <p>{fix}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (run.cardType === 'url_summary') {
+    return (
+      <div className="space-y-3 text-sm text-[#CBD5E1]">
+        <div className="p-4 rounded-2xl ent-well space-y-1.5">
+          <p className="text-[11px] font-mono text-emerald-300 truncate">{String(run.data.url)}</p>
+          <p className="text-base font-bold text-[#F8FAFC]">
+            {String(run.data.title || run.data.url)}
+          </p>
+          <p className="text-xs leading-relaxed">
+            {String(run.data.metaDescription || 'No meta description detected.')}
+          </p>
+        </div>
+        {Array.isArray(run.data.colorHints) && run.data.colorHints.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {(run.data.colorHints as string[]).map((hex) => (
+              <span
+                key={hex}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#050812] font-mono text-[10px]"
+              >
+                <span
+                  className="w-3 h-3 rounded border border-white/20"
+                  style={{ backgroundColor: hex }}
+                />
+                {hex}
+              </span>
+            ))}
+          </div>
+        )}
+        {Array.isArray(run.data.headings) && run.data.headings.length > 0 && (
+          <p className="text-xs text-[#94A3B8]">
+            <strong className="text-[#E2E8F0]">Headings:</strong>{' '}
+            {(run.data.headings as string[]).slice(0, 6).join(' · ')}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (run.cardType === 'claim_evidence') {
+    return (
+      <div className="space-y-3">
+        {(run.data.claims as ClaimEvidenceItem[]).map((claim, idx) => (
+          <div key={idx} className="p-4 rounded-2xl ent-well space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.06em] border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">
+                {claim.category.replace('_', ' ')}
+              </span>
+              <span className="text-[10px] font-mono text-[#94A3B8]">Claim #{idx + 1}</span>
+            </div>
+            <blockquote className="border-l-2 border-cyan-400/50 pl-3 text-sm text-[#F8FAFC]">
+              &ldquo;{claim.quote}&rdquo;
+            </blockquote>
+            <div className="flex flex-wrap gap-1.5">
+              {claim.verificationLinks.map((lnk) => (
+                <a
+                  key={lnk.label}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#0B101C] text-[11px] font-medium text-cyan-200 hover:border-cyan-400/45 inline-flex items-center gap-1"
+                >
+                  {lnk.label}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="text-[11px] text-amber-200/90">{String(run.data.disclaimer)}</p>
+      </div>
+    );
+  }
+
+  if (run.cardType === 'doc_preview') {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm font-bold text-[#F8FAFC]">{String(run.data.title)}</p>
+        {(run.data.sections as DocSection[]).slice(0, 4).map((sec, i) => (
+          <div key={i} className="p-3.5 rounded-2xl ent-well space-y-2">
+            <p className="text-xs font-semibold text-cyan-300">{sec.heading}</p>
+            {sec.paragraphs.map((p, pi) => (
+              <p key={pi} className="text-xs text-[#CBD5E1]">
+                {p}
+              </p>
+            ))}
+            {sec.table && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.1] text-[#94A3B8]">
+                      {sec.table.headers.map((h, hi) => (
+                        <th key={hi} className="py-1.5 pr-3 font-semibold">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
+                    {sec.table.rows.slice(0, 8).map((r, ri) => (
+                      <tr key={ri}>
+                        {r.map((c, ci) => (
+                          <td key={ci} className="py-1.5 pr-3">
+                            {c}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (run.cardType === 'missing_fields') {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-[#CBD5E1] leading-relaxed">{String(run.data.message)}</p>
+        {run.meta.studioHref && (
+          <Link
+            href={run.meta.studioHref}
+            className="aurora-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+          >
+            Open Studio <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  return <FormattedMarkdown text={String(run.data.content)} />;
+}
+
 export default function AgentWorkspace() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [runs, setRuns] = useState<AgentRunResponse[]>([]);
+  const [entries, setEntries] = useState<ChatEntry[]>([]);
+  const [copiedId, setCopiedId] = useState('');
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const handleRun = async (overrideMessage?: string) => {
-    const message = (overrideMessage ?? input).trim();
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [entries, loading]);
+
+  const adjustHeight = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  };
+
+  const handleSend = async (override?: string) => {
+    const message = (override ?? input).trim();
     if (!message || loading) return;
-    setError('');
+    const id = `msg-${crypto.randomUUID()}`;
+    setEntries((prev) => [...prev, { id, userMessage: message }]);
+    if (!override) {
+      setInput('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    }
     setLoading(true);
     try {
       const res = await fetch('/api/agent/run', {
@@ -122,349 +352,267 @@ export default function AgentWorkspace() {
         | (AgentRunResponse & { error?: string })
         | null;
       if (!res.ok || !data?.cardType) {
-        setError(data?.error || 'Could not process that request right now.');
+        setEntries((prev) =>
+          prev.map((e) =>
+            e.id === id
+              ? { ...e, error: data?.error || 'Could not process that request right now.' }
+              : e
+          )
+        );
         return;
       }
-      setRuns((prev) => [data, ...prev].slice(0, 12));
-      if (!overrideMessage) setInput('');
+      setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, response: data } : e)));
     } catch {
-      setError('Connection error while reaching Astras Agent.');
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.id === id ? { ...e, error: 'Connection error while reaching Astras AI.' } : e
+        )
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Studio Sidebar */}
-      <aside className="lg:col-span-4 ent-panel rounded-[24px] p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
-          <div>
-            <h2 className="text-sm font-bold text-[#F8FAFC] flex items-center gap-2">
-              <StudioMark kind="agent" className="w-5 h-5" />
-              Studios
-            </h2>
-            <p className="text-[11px] text-[#94A3B8] mt-0.5">
-              Purpose-built workspaces on one core.
-            </p>
-          </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-white/[0.1] bg-white/[0.04] text-[#CBD5E1]">
-            {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').length}
-          </span>
-        </div>
+  const copyResponse = async (id: string, response: AgentRunResponse) => {
+    const text =
+      response.cardType === 'markdown'
+        ? String(response.data.content)
+        : JSON.stringify(response.data, null, 2);
+    await navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(''), 1600);
+  };
 
-        <div className="space-y-2">
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      {/* Left Sidebar (ChatGPT / Gemini style) */}
+      <aside className="lg:col-span-3 ent-panel rounded-[24px] p-4 flex flex-col gap-3 max-h-[760px]">
+        <button
+          type="button"
+          onClick={() => {
+            setEntries([]);
+            setInput('');
+          }}
+          className="aurora-btn w-full px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          New Chat
+        </button>
+
+        <div className="pt-2 border-t border-white/[0.07] space-y-1 flex-1 overflow-y-auto pr-0.5">
+          <p className="px-2 pb-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+            Studios
+          </p>
           {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').map((skill) => (
             <Link
               key={skill.id}
               href={skill.studioHref}
-              className="group flex items-start gap-3 p-3 rounded-xl border border-white/[0.07] bg-[#050812]/80 hover:border-cyan-400/40 hover:bg-[#0D1426] transition-all"
+              className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/[0.05] transition-colors"
             >
-              <div className="w-9 h-9 rounded-xl border border-white/[0.09] bg-[#090E1C] flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                <StudioMark kind={SKILL_MARK[skill.id]} className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#F8FAFC] group-hover:text-cyan-200 transition-colors truncate">
-                    {skill.name}
-                  </span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[#94A3B8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                </div>
-                <p className="text-[11px] text-[#94A3B8] mt-0.5 leading-snug line-clamp-2">
-                  {skill.shortDesc}
-                </p>
-              </div>
+              <StudioMark kind={SKILL_MARK[skill.id]} className="w-5 h-5 shrink-0" />
+              <span className="text-xs font-medium text-[#CBD5E1] group-hover:text-white truncate flex-1">
+                {skill.name}
+              </span>
+              <ArrowUpRight className="w-3 h-3 text-[#94A3B8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
             </Link>
           ))}
         </div>
 
-        <div className="p-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] text-[11px] text-emerald-200 flex items-start gap-2 leading-relaxed">
-          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>Every execution is validated and logged with a transparent trace.</span>
+        <div className="p-2.5 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.07] text-[10px] text-emerald-200 flex items-center gap-2">
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          <span>Validated &amp; trace-audited</span>
         </div>
       </aside>
 
-      {/* Command Console & Output Stream */}
-      <div className="lg:col-span-8 space-y-5">
-        <WindowChrome title="Command Console" subtitle="agent.astrasai.in" badge="Ready">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleRun();
-            }}
-            className="p-5 sm:p-6 space-y-4 bg-[#070B15]/80"
-          >
-            <div className="flex flex-wrap gap-2">
-              {QUICK_ACTIONS.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  onClick={() => setInput(action.command)}
-                  className="px-3 py-1.5 rounded-full border border-white/[0.1] bg-[#0B101C] text-xs font-medium text-[#CBD5E1] hover:border-cyan-400/45 hover:text-white inline-flex items-center gap-1.5 transition-all"
-                >
-                  <StudioMark kind={action.kind} className="w-3.5 h-3.5" />
-                  {action.label}
-                </button>
-              ))}
-            </div>
+      {/* Main Conversational Canvas (ChatGPT / Gemini Format) */}
+      <section className="lg:col-span-9 ent-panel rounded-[26px] flex flex-col h-[calc(100vh-170px)] min-h-[600px] max-h-[760px] overflow-hidden">
+        {/* Top Bar */}
+        <div className="ent-window-bar px-5 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <StudioMark kind="agent" className="w-5 h-5" />
+            <span className="text-sm font-semibold text-[#F8FAFC]">Astras AI</span>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[10px] font-medium text-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Online
+            </span>
+          </div>
+          {entries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setEntries([])}
+              className="text-[11px] text-[#94A3B8] hover:text-rose-300 inline-flex items-center gap-1 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Clear
+            </button>
+          )}
+        </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  placeholder="Ask anything or run a command (e.g. /seo https://your-site.com)"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  className="ent-input w-full pl-4 pr-14 py-3.5 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
-                />
-                <span
-                  aria-hidden="true"
-                  className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/[0.1] bg-white/[0.04] text-[10px] font-mono text-[#94A3B8] absolute right-3 top-1/2 -translate-y-1/2"
-                >
-                  <CornerDownLeft className="w-2.5 h-2.5" />
-                </span>
-              </div>
-              <button
-                type="submit"
-                disabled={loading || !input.trim()}
-                className="aurora-btn px-6 py-3.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 shrink-0"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Run
-              </button>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-          </form>
-        </WindowChrome>
-
-        {/* Activity Stream Cards */}
-        <div className="space-y-4">
-          {runs.length === 0 ? (
-            <div className="ent-panel rounded-[24px] p-10 sm:p-12 text-center space-y-4 relative overflow-hidden">
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 ent-grid-subtle opacity-45" />
-              <div className="relative z-10 flex flex-col items-center space-y-3">
-                <div className="w-16 h-16 rounded-2xl border border-white/[0.1] bg-[#050812] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_12px_40px_rgba(99,102,241,0.2)] flex items-center justify-center">
-                  <StudioMark kind="agent" className="w-9 h-9" />
+        {/* Scrollable Message Thread */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+          {entries.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-6">
+              <div className="space-y-3">
+                <div className="w-14 h-14 rounded-2xl border border-white/[0.12] bg-[#050812] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_40px_rgba(99,102,241,0.25)] flex items-center justify-center mx-auto">
+                  <StudioMark kind="agent" className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-[#F8FAFC] tracking-tight">
-                  Ready for your first command
-                </h3>
-                <p className="text-xs sm:text-sm text-[#94A3B8] max-w-md mx-auto leading-relaxed">
-                  Ask a direct question for an instant AI answer, or pick a quick action above to
-                  generate rich, structured cards.
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+                  How can I help <span className="aurora-text">today?</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-[#94A3B8] max-w-md mx-auto">
+                  Ask anything, audit a website, verify claims, format spreadsheets, or jump straight
+                  into a studio.
                 </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 w-full max-w-2xl text-left">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    onClick={() => void handleSend(s.command)}
+                    className="group p-3.5 rounded-2xl border border-white/[0.08] bg-[#050812]/80 hover:border-cyan-400/40 hover:bg-[#0D1426] transition-all space-y-1.5"
+                  >
+                    <StudioMark kind={s.kind} className="w-5 h-5" />
+                    <p className="text-xs font-semibold text-[#F8FAFC] group-hover:text-cyan-200 transition-colors">
+                      {s.title}
+                    </p>
+                    <p className="text-[11px] text-[#94A3B8]">{s.desc}</p>
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
-            runs.map((run) => (
-              <article key={run.requestId} className="ent-panel rounded-[22px] p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[#F8FAFC] font-semibold">{run.skillId}</span>
-                    <span className="text-[#94A3B8]">· {run.meta.provider}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] ${
-                        run.meta.policyStatus === 'passed'
-                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
-                          : 'bg-amber-500/15 text-amber-300 border border-amber-400/25'
-                      }`}
-                    >
-                      {run.meta.policyStatus}
-                    </span>
-                  </div>
-                  {run.meta.studioHref && run.meta.studioHref !== '/agent' && (
-                    <Link
-                      href={run.meta.studioHref}
-                      className="text-xs font-semibold text-cyan-300 hover:text-white inline-flex items-center gap-1 transition-colors"
-                    >
-                      Open Studio <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  )}
-                </div>
-
-                {run.cardType === 'seo_scorecard' && (
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-4 p-4 rounded-xl ent-well">
-                      <div className="w-14 h-14 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-xl font-bold font-mono text-emerald-300 tabular-nums-strict">
-                          {String(run.data.totalScore)}
-                        </span>
-                        <span className="text-[9px] font-mono text-[#94A3B8]">/ 100</span>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-[#F8FAFC]">
-                          Grade {String(run.data.grade)} · {String(run.data.wordCount)} words
-                        </p>
-                        <p className="text-xs text-[#94A3B8] truncate">{String(run.data.url)}</p>
-                      </div>
+            <div className="max-w-3xl mx-auto space-y-6">
+              {entries.map((entry) => (
+                <div key={entry.id} className="space-y-4">
+                  {/* User Message Bubble (right-aligned like ChatGPT/Gemini) */}
+                  <div className="flex justify-end">
+                    <div className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-[#1A2440] border border-white/[0.1] text-sm text-[#F8FAFC] whitespace-pre-wrap leading-relaxed">
+                      {entry.userMessage}
                     </div>
-                    {(run.data.topFixes as string[]).length > 0 && (
-                      <div className="space-y-1.5 text-xs text-[#CBD5E1]">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-300">
-                          Priority Improvements
-                        </p>
-                        {(run.data.topFixes as string[]).map((fix, i) => (
-                          <div key={i} className="flex items-start gap-2">
-                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                            <p>{fix}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
-                )}
 
-                {run.cardType === 'url_summary' && (
-                  <div className="space-y-3 text-xs text-[#CBD5E1]">
-                    <div className="p-4 rounded-xl ent-well space-y-1.5">
-                      <p className="text-[11px] font-mono text-emerald-300 truncate">
-                        {String(run.data.url)}
-                      </p>
-                      <p className="text-sm font-bold text-[#F8FAFC]">
-                        {String(run.data.title || run.data.url)}
-                      </p>
-                      <p className="leading-relaxed">
-                        {String(run.data.metaDescription || 'No meta description detected.')}
-                      </p>
+                  {/* Assistant Reply (left-aligned with clean avatar) */}
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-xl border border-white/[0.1] bg-[#050812] flex items-center justify-center shrink-0 mt-0.5">
+                      <StudioMark
+                        kind={entry.response ? SKILL_MARK[entry.response.skillId] : 'agent'}
+                        className="w-5 h-5"
+                      />
                     </div>
-                    {Array.isArray(run.data.colorHints) && run.data.colorHints.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {(run.data.colorHints as string[]).map((hex) => (
-                          <span
-                            key={hex}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#050812] font-mono text-[10px]"
-                          >
-                            <span className="w-3 h-3 rounded border border-white/20" style={{ backgroundColor: hex }} />
-                            {hex}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {Array.isArray(run.data.headings) && run.data.headings.length > 0 && (
-                      <p className="text-[#94A3B8]">
-                        <strong className="text-[#E2E8F0]">Headings:</strong>{' '}
-                        {(run.data.headings as string[]).slice(0, 6).join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {run.cardType === 'missing_fields' && (
-                  <div className="space-y-3">
-                    <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-                      {String(run.data.message)}
-                    </p>
-                    {run.meta.studioHref && (
-                      <Link
-                        href={run.meta.studioHref}
-                        className="aurora-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
-                      >
-                        Launch Workspace <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    )}
-                  </div>
-                )}
-
-                {run.cardType === 'claim_evidence' && (
-                  <div className="space-y-3">
-                    {(run.data.claims as ClaimEvidenceItem[]).map((claim, idx) => (
-                      <div key={idx} className="p-4 rounded-xl ent-well space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.06em] border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">
-                            {claim.category.replace('_', ' ')}
-                          </span>
-                          <span className="text-[10px] font-mono text-[#94A3B8]">Claim #{idx + 1}</span>
+                    <div className="flex-1 min-w-0 space-y-2.5">
+                      {entry.error ? (
+                        <div
+                          role="alert"
+                          className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>{entry.error}</span>
                         </div>
-                        <blockquote className="border-l-2 border-cyan-400/50 pl-3 text-xs sm:text-sm text-[#F8FAFC]">
-                          &ldquo;{claim.quote}&rdquo;
-                        </blockquote>
-                        <div className="flex flex-wrap gap-1.5">
-                          {claim.verificationLinks.map((lnk) => (
-                            <a
-                              key={lnk.label}
-                              href={lnk.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#0B101C] text-[11px] font-medium text-cyan-200 hover:border-cyan-400/45 inline-flex items-center gap-1"
+                      ) : entry.response ? (
+                        <>
+                          <AssistantPayload run={entry.response} />
+                          <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[#94A3B8]">
+                            <button
+                              type="button"
+                              onClick={() => void copyResponse(entry.id, entry.response!)}
+                              className="inline-flex items-center gap-1 hover:text-white transition-colors"
                             >
-                              {lnk.label}
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                    <p className="text-[11px] text-amber-200/90">{String(run.data.disclaimer)}</p>
-                  </div>
-                )}
-
-                {run.cardType === 'doc_preview' && (
-                  <div className="space-y-3">
-                    <p className="text-sm font-bold text-[#F8FAFC]">{String(run.data.title)}</p>
-                    {(run.data.sections as DocSection[]).slice(0, 4).map((sec, i) => (
-                      <div key={i} className="p-3.5 rounded-xl ent-well space-y-2">
-                        <p className="text-xs font-semibold text-cyan-300">{sec.heading}</p>
-                        {sec.paragraphs.map((p, pi) => (
-                          <p key={pi} className="text-xs text-[#CBD5E1]">{p}</p>
-                        ))}
-                        {sec.table && (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-[11px]">
-                              <thead>
-                                <tr className="border-b border-white/[0.1] text-[#94A3B8]">
-                                  {sec.table.headers.map((h, hi) => (
-                                    <th key={hi} className="py-1.5 pr-3 font-semibold">{h}</th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
-                                {sec.table.rows.slice(0, 8).map((r, ri) => (
-                                  <tr key={ri}>
-                                    {r.map((c, ci) => (
-                                      <td key={ci} className="py-1.5 pr-3">{c}</td>
-                                    ))}
-                                  </tr>
+                              {copiedId === entry.id ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              {copiedId === entry.id ? 'Copied' : 'Copy'}
+                            </button>
+                            {entry.response.meta.studioHref &&
+                              entry.response.meta.studioHref !== '/agent' && (
+                                <Link
+                                  href={entry.response.meta.studioHref}
+                                  className="text-cyan-300 hover:text-white inline-flex items-center gap-1 transition-colors"
+                                >
+                                  Open Studio <ArrowRight className="w-3 h-3" />
+                                </Link>
+                              )}
+                            <span className="font-mono text-[10px] opacity-80">
+                              {entry.response.meta.provider}
+                            </span>
+                            <details className="inline">
+                              <summary className="cursor-pointer hover:text-[#CBD5E1] list-none inline">
+                                Trace ({entry.response.trace.length})
+                              </summary>
+                              <ul className="mt-2 space-y-1 pl-3 border-l border-white/[0.1] font-mono text-[10px]">
+                                {entry.response.trace.map((t, i) => (
+                                  <li key={i}>
+                                    [{t.status}] {t.step} {t.detail ? `— ${t.detail}` : ''}
+                                  </li>
                                 ))}
-                              </tbody>
-                            </table>
+                              </ul>
+                            </details>
                           </div>
-                        )}
-                      </div>
-                    ))}
+                        </>
+                      ) : (
+                        <div className="flex items-center gap-2 text-xs text-[#94A3B8] py-1.5">
+                          <Loader2 className="w-4 h-4 animate-spin text-cyan-300" />
+                          <span>Thinking…</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-
-                {run.cardType === 'markdown' && (
-                  <FormattedMarkdown text={String(run.data.content)} />
-                )}
-
-                <details className="text-[11px] text-[#94A3B8] pt-1">
-                  <summary className="cursor-pointer hover:text-[#CBD5E1]">
-                    Execution trace ({run.trace.length} steps)
-                  </summary>
-                  <ul className="mt-2 space-y-1 pl-3 border-l border-white/[0.1]">
-                    {run.trace.map((t, i) => (
-                      <li key={i} className="font-mono">
-                        [{t.status}] {t.step} {t.detail ? `— ${t.detail}` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </article>
-            ))
+                </div>
+              ))}
+              <div ref={bottomRef} />
+            </div>
           )}
         </div>
-      </div>
+
+        {/* Bottom-Docked Floating Composer */}
+        <div className="px-4 sm:px-8 pb-4 pt-2 border-t border-white/[0.06] bg-[#060913]/90 shrink-0">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSend();
+            }}
+            className="max-w-3xl mx-auto"
+          >
+            <div className="flex items-end gap-2 p-2 pl-4 rounded-2xl border border-white/[0.12] bg-[#0B1120] focus-within:border-cyan-400/50 transition-colors shadow-[0_8px_30px_rgba(0,0,0,0.4)]">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                placeholder="Message Astras AI or type /seo, /fetch, /verify, /doc, /rag…"
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  adjustHeight();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleSend();
+                  }
+                }}
+                className="flex-1 bg-transparent py-2 text-sm text-[#F8FAFC] placeholder-[#94A3B8]/70 resize-none focus:outline-none max-h-[140px] leading-relaxed"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                aria-label="Send message"
+                className="aurora-btn w-9 h-9 rounded-xl flex items-center justify-center shrink-0 disabled:opacity-40"
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ArrowUp className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+            <p className="text-[10px] text-[#94A3B8]/80 text-center mt-2">
+              Enter to send · Shift+Enter for new line · Outputs may vary; verify important details.
+            </p>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }

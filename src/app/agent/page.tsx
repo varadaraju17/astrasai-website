@@ -20,21 +20,17 @@ export default function AgentPage() {
           { name: 'AI Agent Hub', href: '/agent' },
         ]}
       />
-      <div className="container-width max-w-6xl space-y-8">
-        <div className="max-w-2xl space-y-3.5">
+      <div className="container-width max-w-6xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-              <StudioMark kind="agent" className="w-6 h-6" />
+            <div className="w-9 h-9 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+              <StudioMark kind="agent" className="w-5 h-5" />
             </div>
-            <EnterpriseEyebrow label="Unified Command Hub" tone="indigo" />
+            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.03em] text-[#F8FAFC]">
+              Astras <span className="aurora-text">AI Agent</span>
+            </h1>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC]">
-            One Agent. <span className="aurora-text">Every Astras Tool.</span>
-          </h1>
-          <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
-            One intelligent command hub that routes every request to the right Astras AI studio
-            and returns structured, actionable results.
-          </p>
+          <EnterpriseEyebrow label="Unified Chat & Studios" tone="indigo" />
         </div>
         <AgentWorkspace />
       </div>

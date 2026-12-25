@@ -432,8 +432,8 @@ export default function VoiceStudioView() {
                 className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
               />
               <span>
-                I agree to send this audio clip to Groq (and Google Gemini if summarizing). Standard
-                provider terms apply — avoid sensitive personal recordings.
+                I agree to secure cloud AI processing to transcribe and summarize this audio clip.
+                Avoid sensitive personal recordings.
               </span>
             </label>
 

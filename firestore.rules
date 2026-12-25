@@ -48,6 +48,11 @@ rules_version = '2';
 //   - tool_runs
 //   - system_settings
 //   - admin_logs
+//   - rag_workspaces (fields: userId, name, docCount, chunkCount, createdAt, updatedAt)
+//   - rag_chunks (vector store chunks; indexed by workspaceId, optional aclTag, 768-dim embedding)
+//   - rag_widgets (embeddable RAG widget configs)
+//   - rag_leads (captured lead PII from RAG widgets)
+//   - rag_eval_cases (golden QA evaluation test cases)
 // ===============================================================
 
 service cloud.firestore {
@@ -101,6 +106,24 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /account_deletions/{deletionId} {
+      allow read, write: if false;
+    }
+
+    // Enterprise RAG collections (workspaces, vector chunks, widgets, lead PII, eval cases):
+    // server-only via authenticated Next.js API routes using Firebase Admin SDK.
+    match /rag_workspaces/{workspaceId} {
+      allow read, write: if false;
+    }
+    match /rag_chunks/{chunkId} {
+      allow read, write: if false;
+    }
+    match /rag_widgets/{widgetId} {
+      allow read, write: if false;
+    }
+    match /rag_leads/{leadId} {
+      allow read, write: if false;
+    }
+    match /rag_eval_cases/{caseId} {
       allow read, write: if false;
     }
 

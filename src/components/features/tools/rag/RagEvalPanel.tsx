@@ -1,0 +1,196 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, Play, Plus, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { runGoldenEvaluation, type GoldenEvalCase } from '@/lib/agent/rag/evalRunner';
+import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
+import type { RagChunk } from '@/lib/agent/skills/ragEngine';
+
+interface RagEvalPanelProps {
+  chunks: RagChunk[];
+}
+
+export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
+  const [cases, setCases] = useState<GoldenEvalCase[]>([
+    { id: 'c1', question: 'Summarize the key points', expectedTerms: [] },
+    { id: 'c2', question: 'What contact emails are listed?', expectedTerms: ['@'] },
+  ]);
+  const [qDraft, setQDraft] = useState('');
+  const [termsDraft, setTermsDraft] = useState('');
+  const [report, setReport] = useState<ReturnType<typeof runGoldenEvaluation> | null>(null);
+
+  const securityScan = useMemo(() => {
+    const combined = chunks.map((c) => c.text).join('\n');
+    const pii = redactPiiText(combined);
+    const injection = scanForPromptInjection(combined);
+    return { pii, injection };
+  }, [chunks]);
+
+  const addCase = () => {
+    if (!qDraft.trim()) return;
+    setCases((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        question: qDraft.trim(),
+        expectedTerms: termsDraft
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      },
+    ]);
+    setQDraft('');
+    setTermsDraft('');
+  };
+
+  return (
+    <div className="p-5 space-y-5 bg-[#070B15]/80 min-h-[540px]">
+      {/* Live Document Security Audit */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-300 inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            PII Pre-Scan
+          </p>
+          <p className="text-sm font-bold text-[#F8FAFC]">
+            {securityScan.pii.redactionCount === 0
+              ? 'Clean (0 secrets / PII)'
+              : `${securityScan.pii.redactionCount} sensitive pattern(s) auto-masked`}
+          </p>
+          {securityScan.pii.categories.length > 0 && (
+            <p className="text-[10px] font-mono text-amber-300">
+              {securityScan.pii.categories.join(', ')}
+            </p>
+          )}
+        </div>
+
+        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-300 inline-flex items-center gap-1.5">
+            {securityScan.injection.safe ? (
+              <ShieldCheck className="w-3.5 h-3.5" />
+            ) : (
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
+            )}
+            Prompt-Injection Firewall
+          </p>
+          <p className="text-sm font-bold text-[#F8FAFC]">
+            {securityScan.injection.safe
+              ? 'Passed (No overrides)'
+              : `${securityScan.injection.flags.length} flag(s) detected`}
+          </p>
+          {!securityScan.injection.safe && (
+            <p className="text-[10px] font-mono text-amber-300">
+              {securityScan.injection.flags.join(', ')}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Golden QA Cases */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Golden QA Regression Suite</h3>
+            <p className="text-[11px] text-[#94A3B8]">
+              Verify Hit Rate@5 and expected-term recall before deploying to clients.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={chunks.length === 0 || cases.length === 0}
+            onClick={() => setReport(runGoldenEvaluation(chunks, cases, 5))}
+            className="aurora-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45"
+          >
+            <Play className="w-3 h-3" />
+            Run Eval
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+          <input
+            type="text"
+            placeholder="Test question..."
+            value={qDraft}
+            onChange={(e) => setQDraft(e.target.value)}
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+          />
+          <input
+            type="text"
+            placeholder="Expected keywords (comma separated)"
+            value={termsDraft}
+            onChange={(e) => setTermsDraft(e.target.value)}
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+          />
+          <button
+            type="button"
+            onClick={addCase}
+            className="px-3 py-2 rounded-xl border border-white/[0.12] bg-[#0B1120] text-xs font-semibold text-cyan-200 inline-flex items-center justify-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          {cases.map((tc) => (
+            <div
+              key={tc.id}
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#050812] text-xs"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[#F8FAFC] truncate">{tc.question}</p>
+                {tc.expectedTerms.length > 0 && (
+                  <p className="text-[10px] font-mono text-[#94A3B8]">
+                    Expect: {tc.expectedTerms.join(', ')}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setCases((prev) => prev.filter((c) => c.id !== tc.id))}
+                className="p-1 text-[#94A3B8] hover:text-rose-300"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {report && (
+        <div className="space-y-3 pt-2 border-t border-white/[0.08]">
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: 'Hit Rate@5', value: `${report.hitRatePercent}%`, color: 'text-emerald-300' },
+              { label: 'Avg Recall', value: `${report.avgRecallPercent}%`, color: 'text-cyan-300' },
+              { label: 'Passed', value: `${report.hits}/${report.totalCases}`, color: 'text-[#F8FAFC]' },
+            ].map((stat) => (
+              <div key={stat.label} className="p-3 rounded-xl border border-white/[0.08] bg-[#0B1120]">
+                <p className="text-[10px] text-[#94A3B8]">{stat.label}</p>
+                <p className={`text-lg font-bold mt-0.5 ${stat.color}`}>{stat.value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            {report.outcomes.map((o) => (
+              <div
+                key={o.id}
+                className="px-3 py-2 rounded-xl border border-white/[0.08] bg-[#050812] flex items-center justify-between gap-2 text-xs"
+              >
+                <span className="truncate text-[#E2E8F0] flex items-center gap-1.5">
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 shrink-0 ${o.hit ? 'text-emerald-400' : 'text-amber-400'}`}
+                  />
+                  {o.question}
+                </span>
+                <span className="font-mono text-[10px] text-cyan-300 shrink-0">
+                  {o.topSourceLabel} · {o.recallScore}%
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

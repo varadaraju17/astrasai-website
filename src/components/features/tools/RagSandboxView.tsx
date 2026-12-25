@@ -1,23 +1,54 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  BookOpen,
+  Check,
+  Copy,
   FileText,
   Loader2,
   Send,
   ShieldCheck,
   Sparkles,
-  Upload,
+  ThumbsDown,
+  ThumbsUp,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
+import RagAnswerContent from '@/components/features/tools/RagAnswerContent';
+import RagCitationDrawer from '@/components/features/tools/rag/RagCitationDrawer';
+import RagDeployPanel from '@/components/features/tools/rag/RagDeployPanel';
+import RagEvalPanel from '@/components/features/tools/rag/RagEvalPanel';
+import RagFeedbackExportBar from '@/components/features/tools/rag/RagFeedbackExportBar';
+import RagSourceLibrary from '@/components/features/tools/rag/RagSourceLibrary';
+import {
+  verifyAnswerCitations,
+  type CitationVerificationResult,
+} from '@/lib/agent/rag/citationVerifier';
+import {
+  clearLocalLibrary,
+  loadLocalLibrary,
+  saveLocalLibrary,
+  type RagLibraryDoc,
+} from '@/lib/agent/rag/localStore';
+import { buildParentChildChunks } from '@/lib/agent/rag/parentChild';
+import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
+import { rewriteFollowUpQuery } from '@/lib/agent/rag/queryRewriter';
+import { fuseRankingsRrf } from '@/lib/agent/rag/rrf';
+import { buildDocumentSuggestions } from '@/lib/agent/rag/suggestions';
+import {
+  computeTableAnalytics,
+  formatTableStatsMarkdown,
+  isAnalyticalQuestion,
+} from '@/lib/agent/rag/tableStats';
+import { ensureChunkVectors, rankByVectorSimilarity } from '@/lib/agent/rag/vectorClient';
 import {
   chunkKnowledgeText,
-  retrieveTopChunks,
+  retrieveChunksForQuery,
+  sampleRepresentativeChunks,
+  type RagChunk,
   type RankedRagChunk,
 } from '@/lib/agent/skills/ragEngine';
-import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
 
 const SAMPLE_DOCS = `Pricing & Delivery
 Standard AI websites launch in 2 to 4 weeks. Starter builds begin at ₹15,000, Growth builds at ₹35,000, and custom enterprise web platforms are scoped individually. Payment terms are 50% advance and 50% upon final delivery.
@@ -28,87 +59,453 @@ Every launch includes 30 days of post-launch bug-fix support. Optional monthly c
 AI Agents & WhatsApp Automation
 Custom AI agents integrate with website chat widgets and WhatsApp Business API. Agents can answer FAQs from approved company documents, capture qualified leads, and hand off complex conversations to human staff.`;
 
+const GREETING_RE =
+  /^(?:h+i+|hello+|hey+|heya+|yo+|namaste|good\s+(?:morning|afternoon|evening)|how\s+are\s+you(?:\s+doing)?|what'?s\s+up|thanks?|thank\s+you|thx|bye|goodbye|ok(?:ay)?)(?:\s+(?:there|team|bot|ai|assistant))?[!.,?]*$/i;
+
+function getGreetingKind(input: string): 'greeting' | 'thanks' | 'bye' | null {
+  const n = input.trim().replace(/\s+/g, ' ');
+  if (!n || n.length > 40 || !GREETING_RE.test(n)) return null;
+  if (/^(?:thanks?|thank\s+you|thx|ok(?:ay)?)[!.,?]*$/i.test(n)) return 'thanks';
+  if (/^(?:bye|goodbye)[!.,?]*$/i.test(n)) return 'bye';
+  return 'greeting';
+}
+
 interface RagMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  mode?: 'grounded-ai' | 'extractive';
+  queryContext?: string;
+  badge?: string;
   sources?: RankedRagChunk[];
+  suggestions?: string[];
+  feedback?: 'up' | 'down';
+  lowConfidence?: boolean;
+  verification?: CitationVerificationResult;
 }
 
 export default function RagSandboxView() {
   const { profile } = useAuth();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [docsText, setDocsText] = useState('');
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const hydratedRef = useRef(false);
+
+  const [docs, setDocs] = useState<RagLibraryDoc[]>([]);
+  const [workspaces, setWorkspaces] = useState<string[]>(['Default']);
+  const [activeWorkspace, setActiveWorkspace] = useState<string>('Default');
+  const [activeTab, setActiveTab] = useState<'chat' | 'eval' | 'deploy'>('chat');
+  const [pasteText, setPasteText] = useState('');
   const [question, setQuestion] = useState('');
   const [useAi, setUseAi] = useState(false);
+  const [useVectors, setUseVectors] = useState(false);
+  const [indexedVectorCount, setIndexedVectorCount] = useState(0);
+  const [indexingVectors, setIndexingVectors] = useState(false);
+  const [importingUrl, setImportingUrl] = useState(false);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [messages, setMessages] = useState<RagMessage[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const vectorsMapRef = useRef<Map<number, number[]>>(new Map());
 
-  const chunks = useMemo(() => chunkKnowledgeText(docsText), [docsText]);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImageUrl, setPendingImageUrl] = useState('');
+  const [imageConsent, setImageConsent] = useState(false);
 
-  const handleUpload = async (file: File | undefined) => {
-    if (!file) return;
-    setError('');
-    if (file.size > 200 * 1024) {
-      setError('Please upload a text, Markdown, or CSV document up to 200 KB.');
-      return;
+  const [drawerState, setDrawerState] = useState<{
+    open: boolean;
+    query: string;
+    sources: RankedRagChunk[];
+    sourceId: number | null;
+  }>({ open: false, query: '', sources: [], sourceId: null });
+
+  // Hydrate saved local IndexedDB library once on mount
+  useEffect(() => {
+    let cancelled = false;
+    void loadLocalLibrary().then((saved) => {
+      if (cancelled) return;
+      hydratedRef.current = true;
+      if (saved.length > 0) {
+        setDocs(saved);
+        const wsSet = new Set(['Default']);
+        for (const d of saved) wsSet.add(d.workspace || 'Default');
+        setWorkspaces(Array.from(wsSet));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    void saveLocalLibrary(docs);
+  }, [docs]);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, loading]);
+
+  const workspaceDocs = useMemo(
+    () => docs.filter((d) => (d.workspace || 'Default') === activeWorkspace),
+    [docs, activeWorkspace]
+  );
+  const enabledDocs = useMemo(() => workspaceDocs.filter((d) => d.enabled), [workspaceDocs]);
+
+  // Combine chunks across all enabled docs with globally unique Source #N IDs
+  const chunks = useMemo<RagChunk[]>(() => {
+    const out: RagChunk[] = [];
+    for (const doc of enabledDocs) {
+      const local = chunkKnowledgeText(doc.text);
+      for (const ch of local) {
+        if (out.length >= 160) return out;
+        const id = out.length + 1;
+        out.push({
+          id,
+          label: `Source #${id}`,
+          heading: ch.heading ? `${doc.name} · ${ch.heading}` : doc.name,
+          text: ch.text,
+        });
+      }
     }
-    const text = await file.text();
-    setDocsText(text);
-    setMessages([]);
+    return out;
+  }, [enabledDocs]);
+
+  const hierarchicalChunks = useMemo(() => buildParentChildChunks(chunks), [chunks]);
+  const askedQueries = useMemo(
+    () => messages.filter((m) => m.role === 'user').map((m) => m.content),
+    [messages]
+  );
+  const starterQuestions = useMemo(
+    () => buildDocumentSuggestions(enabledDocs, askedQueries, 6),
+    [enabledDocs, askedQueries]
+  );
+
+  const addDocument = (name: string, format: string, text: string) => {
+    setDocs((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        name: name.slice(0, 80),
+        format,
+        text,
+        enabled: true,
+        addedAt: Date.now(),
+        workspace: activeWorkspace,
+      },
+    ]);
   };
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = question.trim();
+  const handleImportUrl = async (url: string): Promise<boolean> => {
+    setError('');
+    setImportingUrl(true);
+    try {
+      const res = await fetch('/api/tools/rag-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        name?: string;
+        text?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.text) {
+        setError(data?.error || 'Could not import content from that URL.');
+        return false;
+      }
+      addDocument(data.name || url, 'url', data.text);
+      return true;
+    } catch {
+      setError('Network error while importing that website URL.');
+      return false;
+    } finally {
+      setImportingUrl(false);
+    }
+  };
+
+  const handleBuildVectorIndex = async (): Promise<Map<number, number[]>> => {
+    if (!profile) {
+      setError('Sign in to build semantic vectors. Hybrid BM25 + Table Analytics work without sign-in.');
+      return vectorsMapRef.current;
+    }
+    if (!consent) {
+      setError('Please confirm AI processing consent before generating semantic vectors.');
+      return vectorsMapRef.current;
+    }
+    setIndexingVectors(true);
+    try {
+      const { vectorsById, error: vecError } = await ensureChunkVectors(chunks);
+      vectorsMapRef.current = vectorsById;
+      setIndexedVectorCount(vectorsById.size);
+      if (vecError) setError(vecError);
+      return vectorsById;
+    } finally {
+      setIndexingVectors(false);
+    }
+  };
+
+  const handleImportFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setError('');
+    const files = Array.from(fileList);
+
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      const isLocal = /\.(txt|md|csv)$/i.test(lower);
+      const isOffice = /\.(xlsx|docx|pdf)$/i.test(lower);
+      const isImage = /\.(png|jpe?g|webp)$/i.test(lower) || file.type.startsWith('image/');
+
+      if (isLocal) {
+        if (file.size > 500 * 1024) {
+          setError(`${file.name} exceeds 500 KB for local text import.`);
+          continue;
+        }
+        const text = await file.text();
+        const ext = lower.split('.').pop() || 'txt';
+        addDocument(file.name, ext, text);
+        continue;
+      }
+
+      if (file.size > 3_500_000) {
+        setError(`${file.name} exceeds the 3.5 MB limit.`);
+        continue;
+      }
+
+      if (isImage) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          setPendingImage(file);
+          setPendingImageUrl(typeof reader.result === 'string' ? reader.result : '');
+          setImageConsent(false);
+        };
+        reader.readAsDataURL(file);
+        continue;
+      }
+
+      if (!isOffice) {
+        setError(`Unsupported file: ${file.name}. Use PDF, Excel, Word, CSV, TXT, MD, or Image.`);
+        continue;
+      }
+
+      setImporting(true);
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('mode', 'text');
+        const res = await fetch('/api/tools/parse-file', { method: 'POST', body: fd });
+        const data = (await res.json().catch(() => null)) as {
+          text?: string;
+          format?: string;
+          filename?: string;
+          error?: string;
+        } | null;
+        if (!res.ok || !data?.text) {
+          setError(data?.error || `Could not read ${file.name}.`);
+          continue;
+        }
+        addDocument(data.filename || file.name, data.format || 'doc', data.text);
+      } catch {
+        setError(`Network error while reading ${file.name}.`);
+      } finally {
+        setImporting(false);
+      }
+    }
+  };
+
+  const handleExtractImage = async () => {
+    if (!pendingImage) return;
+    setError('');
+    if (!profile) {
+      setError('Sign in to extract text from images. PDF, Excel, Word, CSV, TXT, and MD work right away.');
+      return;
+    }
+    if (!imageConsent) {
+      setError('Please confirm AI processing consent before extracting image text.');
+      return;
+    }
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', pendingImage);
+      fd.append('mode', 'text');
+      fd.append('consent', 'true');
+      const res = await fetch('/api/tools/parse-file', { method: 'POST', body: fd });
+      const data = (await res.json().catch(() => null)) as {
+        text?: string;
+        filename?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.text) {
+        setError(data?.error || 'Could not extract readable text from that image.');
+        return;
+      }
+      addDocument(data.filename || pendingImage.name, 'image', data.text);
+      setPendingImage(null);
+      setPendingImageUrl('');
+      setImageConsent(false);
+    } catch {
+      setError('Network error while reading that image.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const openCitation = (query: string, sources: RankedRagChunk[], sourceId: number | null) => {
+    setDrawerState({ open: true, query, sources, sourceId: sourceId ?? sources[0]?.id ?? null });
+  };
+
+  const submitQuestion = async (rawQuery: string) => {
+    const q = rawQuery.trim();
     if (!q || loading) return;
     setError('');
 
-    if (chunks.length === 0) {
-      setError('Add FAQs or product documentation on the left first.');
+    const greeting = getGreetingKind(q);
+    if (greeting) {
+      const reply =
+        greeting === 'thanks'
+          ? 'You are welcome! Ask anything else from your library whenever you are ready.'
+          : greeting === 'bye'
+            ? 'Happy to help anytime. Your library stays saved locally in this browser.'
+            : enabledDocs.length > 0
+              ? `Hi! I have ${enabledDocs.length} active document${enabledDocs.length === 1 ? '' : 's'} (${chunks.length} chunks) ready. Ask a question or pick one below:`
+              : 'Hi! Load the sample docs or add PDF, Excel, Word, CSV, TXT, MD, or image files on the left to begin.';
+      setMessages((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), role: 'user', content: q },
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: reply,
+          badge: 'Assistant',
+          suggestions: enabledDocs.length > 0 ? starterQuestions : undefined,
+        },
+      ]);
+      setQuestion('');
       return;
     }
 
-    const topChunks = retrieveTopChunks(chunks, q, 4);
-    const userMsg: RagMessage = { id: `u-${Date.now()}`, role: 'user', content: q };
-    setMessages((prev) => [...prev, userMsg]);
+    if (chunks.length === 0) {
+      setError('Enable or add at least one document in your Knowledge Library first.');
+      return;
+    }
+
+    const userHistory = messages.filter((m) => m.role === 'user').map((m) => m.content);
+    const { rewritten, didRewrite } = rewriteFollowUpQuery(q, userHistory);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: q }]);
     setQuestion('');
 
-    if (topChunks.length === 0) {
+    // Exact deterministic analytics for structured tables (0% hallucination on counts/sums)
+    if (isAnalyticalQuestion(q)) {
+      const tableDoc = enabledDocs.find((d) => computeTableAnalytics(d.text) !== null);
+      const report = tableDoc ? computeTableAnalytics(tableDoc.text) : null;
+      if (tableDoc && report) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: formatTableStatsMarkdown(report, tableDoc.name, q),
+            queryContext: q,
+            badge: 'Exact Table Analytics',
+            sources: sampleRepresentativeChunks(chunks, 3),
+          },
+        ]);
+        return;
+      }
+    }
+
+    const retrieval = retrieveChunksForQuery(chunks, rewritten, 8);
+    let rrfUsed = false;
+    let fusedCandidates: RankedRagChunk[] = retrieval.chunks.slice(0, 5);
+
+    if (useVectors && profile && consent) {
+      const vectorsById =
+        vectorsMapRef.current.size >= chunks.length
+          ? vectorsMapRef.current
+          : await handleBuildVectorIndex();
+      if (vectorsById.size > 0) {
+        const vecRank = await rankByVectorSimilarity(rewritten, chunks, vectorsById, 8);
+        if (vecRank.items.length > 0) {
+          const fused = fuseRankingsRrf(
+            [
+              { name: 'bm25', items: retrieval.chunks.map((c) => ({ id: c.id, score: c.score })) },
+              { name: 'vector', items: vecRank.items },
+            ],
+            60,
+            5
+          );
+          const chunkById = new Map(chunks.map((c) => [c.id, c]));
+          const bm25ById = new Map(retrieval.chunks.map((c) => [c.id, c]));
+          fusedCandidates = fused
+            .map((item) => {
+              const base = chunkById.get(item.id);
+              if (!base) return null;
+              const prevTerms = bm25ById.get(item.id)?.matchedTerms ?? [];
+              return {
+                ...base,
+                score: item.normalizedScore,
+                matchedTerms: Array.from(new Set([...prevTerms, ...item.sources])),
+              };
+            })
+            .filter((x): x is RankedRagChunk => x !== null);
+          rrfUsed = true;
+        }
+      }
+    }
+
+    const candidates: RankedRagChunk[] =
+      fusedCandidates.length > 0
+        ? fusedCandidates
+        : useAi
+          ? sampleRepresentativeChunks(chunks, 5)
+          : [];
+
+    if (candidates.length === 0) {
       setMessages((prev) => [
         ...prev,
         {
-          id: `a-${Date.now()}`,
+          id: crypto.randomUUID(),
           role: 'assistant',
           content:
-            'No matching passages were found in your uploaded knowledge base. Try adding more detail or rephrasing your question.',
-          mode: 'extractive',
-          sources: [],
+            'No exact passage matched that phrase in instant retrieval mode. Enable **Synthesize grounded answers with AI** on the left for natural-language questions, or try one of these:',
+          queryContext: q,
+          badge: 'No Direct Match',
+          lowConfidence: true,
+          suggestions: starterQuestions,
         },
       ]);
       return;
     }
 
     if (!useAi) {
-      const top = topChunks[0];
+      const top = candidates[0];
+      const badge = rrfUsed
+        ? 'Smart Hybrid Search'
+        : retrieval.mode === 'overview'
+          ? 'Whole-Doc Overview'
+          : retrieval.mode === 'hybrid'
+            ? 'Hybrid Match'
+            : retrieval.mode === 'fuzzy'
+              ? 'Fuzzy Match'
+              : retrieval.mode === 'entity'
+                ? 'Smart Field Match'
+                : 'Passage Match';
       setMessages((prev) => [
         ...prev,
         {
-          id: `a-${Date.now()}`,
+          id: crypto.randomUUID(),
           role: 'assistant',
-          content: `Most relevant passage [${top.label}]:\n\n${top.text}`,
-          mode: 'extractive',
-          sources: topChunks,
+          content: `**${top.heading || badge}** [${top.label}]\n\n${top.text}`,
+          queryContext: q,
+          badge: didRewrite ? `${badge} · Contextual` : badge,
+          sources: candidates,
         },
       ]);
       return;
     }
 
     if (!profile) {
-      setError('Sign in to generate AI-synthesized answers. Instant passage retrieval works without sign-in.');
+      setError('Sign in to generate live AI answers. Instant retrieval & table analytics work without sign-in.');
       return;
     }
     if (!consent) {
@@ -117,42 +514,133 @@ export default function RagSandboxView() {
     }
 
     setLoading(true);
+    const assistantId = crypto.randomUUID();
+    const aiBadge = rrfUsed
+      ? 'Smart AI · Verified Context'
+      : retrieval.mode === 'overview'
+        ? 'AI Overview'
+        : 'AI Grounded Answer';
+
+    // Expand child hits to parent context, redact sensitive PII, and sanitize injection chars
+    const parentById = new Map(hierarchicalChunks.map((h) => [h.id, h.parentText]));
+    const llmChunks = candidates.map(({ id, label, text }) => {
+      const expanded = (parentById.get(id) || text).slice(0, 1180);
+      const scanned = scanForPromptInjection(expanded).sanitizedText;
+      const safeText = redactPiiText(scanned).redactedText;
+      return { id, label, text: safeText };
+    });
+
     try {
       const res = await fetch('/api/tools/rag-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: q,
-          chunks: topChunks.map(({ id, label, text }) => ({ id, label, text })),
+          question: redactPiiText(q).redactedText,
+          chunks: llmChunks,
           consent: true,
+          stream: true,
         }),
       });
-      const data = (await res.json().catch(() => null)) as {
-        answer?: string;
-        error?: string;
-      } | null;
+
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('text/event-stream') && res.body) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            queryContext: q,
+            badge: aiBadge,
+            sources: candidates,
+          },
+        ]);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        const streamedParts: string[] = [];
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() ?? '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            try {
+              const evt = JSON.parse(trimmed.slice(5).trim()) as { delta?: string };
+              if (evt.delta) {
+                streamedParts.push(evt.delta);
+                const nextContent = streamedParts.join('');
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === assistantId ? { ...m, content: nextContent } : m))
+                );
+              }
+            } catch {
+              // Skip incomplete SSE chunk
+            }
+          }
+        }
+        const finalText = streamedParts.join('');
+        if (finalText.trim().length === 0) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    content: `[${candidates[0].label}]\n\n${candidates[0].text}`,
+                    badge: 'Passage Fallback',
+                    lowConfidence: true,
+                  }
+                : m
+            )
+          );
+        } else {
+          const verification = verifyAnswerCitations(
+            finalText,
+            candidates.map((c) => ({ id: c.id, text: c.text }))
+          );
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, verification, lowConfidence: verification.status === 'warning' }
+                : m
+            )
+          );
+        }
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as { answer?: string; error?: string } | null;
       if (!res.ok || !data?.answer) {
         setError(data?.error || 'Could not generate an AI answer. Showing top source passage instead.');
         setMessages((prev) => [
           ...prev,
           {
-            id: `a-${Date.now()}`,
+            id: assistantId,
             role: 'assistant',
-            content: `[${topChunks[0].label}]\n\n${topChunks[0].text}`,
-            mode: 'extractive',
-            sources: topChunks,
+            content: `[${candidates[0].label}]\n\n${candidates[0].text}`,
+            queryContext: q,
+            badge: 'Passage Fallback',
+            sources: candidates,
+            lowConfidence: true,
           },
         ]);
         return;
       }
+
       setMessages((prev) => [
         ...prev,
         {
-          id: `a-${Date.now()}`,
+          id: assistantId,
           role: 'assistant',
           content: data.answer || '',
-          mode: 'grounded-ai',
-          sources: topChunks,
+          queryContext: q,
+          badge: aiBadge,
+          sources: candidates,
         },
       ]);
     } catch {
@@ -162,194 +650,360 @@ export default function RagSandboxView() {
     }
   };
 
+  const sourceBadge =
+    chunks.length === 0 ? 'Empty' : `${chunks.length} Source${chunks.length === 1 ? '' : 's'}`;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Left: Knowledge Base */}
-      <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300 mb-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Browser-Indexed
-            </span>
-            <h2 className="text-xl font-bold text-[#F8FAFC]">Knowledge Base</h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
-              Indexed locally in memory. Nothing is saved to our database.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setDocsText(SAMPLE_DOCS);
-              setMessages([]);
-            }}
-            className="text-[11px] font-semibold px-3 py-1.5 rounded-lg ent-btn-secondary shrink-0"
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <RagSourceLibrary
+          workspaces={workspaces}
+          activeWorkspace={activeWorkspace}
+          onSelectWorkspace={(ws) => {
+            setActiveWorkspace(ws);
+            setMessages([]);
+            vectorsMapRef.current = new Map();
+            setIndexedVectorCount(0);
+          }}
+          onCreateWorkspace={(name) => {
+            setWorkspaces((prev) => (prev.includes(name) ? prev : [...prev, name]));
+            setActiveWorkspace(name);
+            setMessages([]);
+            vectorsMapRef.current = new Map();
+            setIndexedVectorCount(0);
+          }}
+          docs={workspaceDocs}
+          totalChunks={chunks.length}
+          importing={importing}
+          importingUrl={importingUrl}
+          onImportFiles={(files) => void handleImportFiles(files)}
+          onImportUrl={handleImportUrl}
+          onToggleDoc={(id) =>
+            setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d)))
+          }
+          onRemoveDoc={(id) => setDocs((prev) => prev.filter((d) => d.id !== id))}
+          onClearAll={() => {
+            const remaining = docs.filter((d) => (d.workspace || 'Default') !== activeWorkspace);
+            setDocs(remaining);
+            setMessages([]);
+            vectorsMapRef.current = new Map();
+            setIndexedVectorCount(0);
+            if (remaining.length === 0) void clearLocalLibrary();
+          }}
+          onLoadSample={() => {
+            addDocument('Sample Company FAQs', 'md', SAMPLE_DOCS);
+            setError('');
+          }}
+          pendingImage={pendingImage}
+          pendingImageUrl={pendingImageUrl}
+          imageConsent={imageConsent}
+          onImageConsentChange={setImageConsent}
+          onExtractImage={() => void handleExtractImage()}
+          onClearImage={() => {
+            setPendingImage(null);
+            setPendingImageUrl('');
+            setImageConsent(false);
+          }}
+          pasteText={pasteText}
+          onPasteTextChange={setPasteText}
+          onAddPastedText={() => {
+            if (!pasteText.trim()) return;
+            addDocument(`Pasted Note ${workspaceDocs.length + 1}`, 'txt', pasteText.trim());
+            setPasteText('');
+          }}
+          useAi={useAi}
+          onUseAiChange={setUseAi}
+          useVectors={useVectors}
+          onUseVectorsChange={setUseVectors}
+          indexedVectorCount={indexedVectorCount}
+          indexingVectors={indexingVectors}
+          onBuildVectorIndex={() => void handleBuildVectorIndex()}
+          consent={consent}
+          onConsentChange={setConsent}
+        />
+
+        <div className="lg:col-span-7">
+          <WindowChrome
+            title="Enterprise RAG Console"
+            subtitle={useAi ? 'Smart AI + Verified Citations' : 'Instant Search + Table Analytics'}
+            badge={sourceBadge}
           >
-            Load Sample
-          </button>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".txt,.md,.csv,text/plain,text/markdown"
-          className="sr-only"
-          onChange={(e) => void handleUpload(e.target.files?.[0])}
-        />
-
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full px-4 py-2.5 rounded-xl border border-dashed border-white/[0.16] bg-[#050812] hover:border-cyan-400/50 text-xs font-medium text-[#CBD5E1] inline-flex items-center justify-center gap-2 transition-colors"
-        >
-          <Upload className="w-3.5 h-3.5 text-cyan-300" />
-          Import .txt, .md, or .csv (up to 200 KB)
-        </button>
-
-        <textarea
-          rows={9}
-          placeholder="Paste company FAQs, product manuals, policies, or onboarding notes..."
-          value={docsText}
-          onChange={(e) => setDocsText(e.target.value)}
-          className="ent-input w-full px-3.5 py-3 rounded-xl text-xs font-mono text-[#F8FAFC] placeholder-[#94A3B8]/60 leading-relaxed"
-        />
-
-        <div className="flex items-center justify-between text-xs pt-1 border-t border-white/[0.07]">
-          <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-            <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
-            {chunks.length} indexed chunk{chunks.length === 1 ? '' : 's'}
-          </span>
-          <span className="text-[11px] font-mono text-[#94A3B8]">
-            {docsText.length.toLocaleString()} chars
-          </span>
-        </div>
-
-        <label className="flex items-center gap-2.5 text-xs text-[#CBD5E1] cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            checked={useAi}
-            onChange={(e) => setUseAi(e.target.checked)}
-            className="rounded border-white/20 bg-[#05070E] text-blue-500"
-          />
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
-            Synthesize grounded answers with AI
-          </span>
-        </label>
-
-        {useAi && (
-          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-white/[0.08] bg-[#050812] text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
-            />
-            <span>
-              I agree to send only the top retrieved excerpts and my question to Groq or Google
-              Gemini. Avoid confidential secrets.
-            </span>
-          </label>
-        )}
-      </section>
-
-      {/* Right: Grounded Chat Sandbox */}
-      <div className="lg:col-span-7">
-        <WindowChrome
-          title="Grounded RAG Sandbox"
-          subtitle={useAi ? 'AI Synthesis + Citations' : 'Instant Passage Retrieval'}
-          badge={chunks.length > 0 ? `${chunks.length} Sources` : 'Empty'}
-        >
-          <div className="flex flex-col min-h-[500px] bg-[#070B15]/80">
-            <div className="flex-1 p-5 space-y-4 max-h-[420px] overflow-y-auto">
-              {messages.length === 0 ? (
-                <div className="h-full py-12 flex flex-col items-center justify-center text-center space-y-3">
-                  <div className="w-14 h-14 rounded-2xl border border-white/[0.1] bg-[#050812] flex items-center justify-center">
-                    <StudioMark kind="rag" className="w-8 h-8" />
-                  </div>
-                  <h3 className="text-base font-bold text-[#F8FAFC]">Test your knowledge agent</h3>
-                  <p className="text-xs text-[#94A3B8] max-w-sm leading-relaxed">
-                    Load the sample docs or paste your own FAQs on the left, then ask questions like
-                    &ldquo;What are the payment terms?&rdquo;
-                  </p>
-                </div>
-              ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
-                        m.role === 'user'
-                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
-                          : 'ent-well text-[#E2E8F0]'
-                      }`}
-                    >
-                      {m.content}
-                    </div>
-                    {m.role === 'assistant' && m.sources && m.sources.length > 0 && (
-                      <details className="max-w-[90%] text-[11px] text-[#94A3B8]">
-                        <summary className="cursor-pointer hover:text-cyan-200 inline-flex items-center gap-1.5">
-                          <FileText className="w-3 h-3 text-cyan-300" />
-                          View {m.sources.length} retrieved source chunk
-                          {m.sources.length === 1 ? '' : 's'}
-                        </summary>
-                        <div className="mt-2 space-y-2">
-                          {m.sources.map((src) => (
-                            <div
-                              key={src.id}
-                              className="p-2.5 rounded-xl border border-white/[0.08] bg-[#050812] space-y-1"
-                            >
-                              <div className="flex items-center justify-between font-mono text-[10px]">
-                                <span className="text-cyan-300 font-semibold">{src.label}</span>
-                                <span className="text-emerald-300">{src.score}% match</span>
-                              </div>
-                              <p className="text-[11px] text-[#CBD5E1] leading-snug">{src.text}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                ))
-              )}
+            {/* Enterprise Console Tabs */}
+            <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-white/[0.07] bg-[#050812]/95">
+              {(
+                [
+                  { id: 'chat', label: 'Chat' },
+                  { id: 'eval', label: 'Eval & Trust' },
+                  { id: 'deploy', label: 'Deploy & Leads' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-cyan-500/15 text-cyan-200 border border-cyan-400/35'
+                      : 'text-[#94A3B8] hover:text-white border border-transparent'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            <form
-              onSubmit={(e) => void handleAsk(e)}
-              className="p-4 border-t border-white/[0.08] space-y-2.5 bg-[#050812]/70"
-            >
-              {error && (
-                <div
-                  role="alert"
-                  className="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-              <div className="flex gap-2.5">
-                <input
-                  type="text"
-                  placeholder="Ask a question grounded in your documents..."
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !question.trim()}
-                  className="aurora-btn px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
-                >
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Ask
-                </button>
+            {activeTab === 'eval' ? (
+              <RagEvalPanel chunks={chunks} />
+            ) : activeTab === 'deploy' ? (
+              <RagDeployPanel
+                workspaceName={activeWorkspace}
+                docCount={enabledDocs.length}
+                chunks={chunks}
+                consent={consent}
+              />
+            ) : (
+            <div className="flex flex-col min-h-[560px] bg-[#070B15]/80">
+              <RagFeedbackExportBar
+                messages={messages}
+                sourceNames={enabledDocs.map((d) => d.name)}
+                onError={setError}
+              />
+
+              <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
+                {messages.length === 0 ? (
+                  <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
+                    <div className="w-14 h-14 rounded-2xl border border-white/[0.1] bg-[#050812] flex items-center justify-center">
+                      <StudioMark kind="rag" className="w-8 h-8" />
+                    </div>
+                    <h3 className="text-base font-bold text-[#F8FAFC]">Test your knowledge agent</h3>
+                    <p className="text-xs text-[#94A3B8] max-w-sm leading-relaxed">
+                      Add one or more PDF, Excel, Word, CSV, text, or image files on the left. Ask
+                      questions, run exact table counts, or click any citation pill to inspect
+                      highlighted quotes.
+                    </p>
+                    {enabledDocs.length > 0 && (
+                      <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
+                        {starterQuestions.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => void submitQuestion(s)}
+                            className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 hover:border-cyan-400/50 transition-colors"
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  messages.map((m) =>
+                    m.role === 'user' ? (
+                      <div key={m.id} className="flex justify-end">
+                        <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-950/30">
+                          {m.content}
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={m.id} className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-xl border border-white/[0.1] bg-[#050812] flex items-center justify-center shrink-0 mt-0.5">
+                          <StudioMark kind="rag" className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="rounded-2xl rounded-tl-sm border border-white/[0.09] bg-[#0B1120] p-4 space-y-3 shadow-lg shadow-black/20">
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-300">
+                                <Sparkles className="w-3 h-3" />
+                                {m.badge || 'Grounded Answer'}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  aria-label="Helpful answer"
+                                  onClick={() =>
+                                    setMessages((prev) =>
+                                      prev.map((x) => (x.id === m.id ? { ...x, feedback: 'up' } : x))
+                                    )
+                                  }
+                                  className={`p-1 rounded-md transition-colors ${
+                                    m.feedback === 'up'
+                                      ? 'text-emerald-400 bg-emerald-500/15'
+                                      : 'text-[#94A3B8] hover:text-white'
+                                  }`}
+                                >
+                                  <ThumbsUp className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Needs improvement"
+                                  onClick={() =>
+                                    setMessages((prev) =>
+                                      prev.map((x) => (x.id === m.id ? { ...x, feedback: 'down' } : x))
+                                    )
+                                  }
+                                  className={`p-1 rounded-md transition-colors ${
+                                    m.feedback === 'down'
+                                      ? 'text-amber-300 bg-amber-500/15'
+                                      : 'text-[#94A3B8] hover:text-white'
+                                  }`}
+                                >
+                                  <ThumbsDown className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(m.content);
+                                    setCopiedId(m.id);
+                                    window.setTimeout(
+                                      () => setCopiedId((prev) => (prev === m.id ? null : prev)),
+                                      1500
+                                    );
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-white pl-1"
+                                >
+                                  {copiedId === m.id ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+
+                            {m.content ? (
+                              <RagAnswerContent
+                                content={m.content}
+                                onCitationClick={(srcId) =>
+                                  openCitation(m.queryContext || '', m.sources || [], srcId)
+                                }
+                              />
+                            ) : (
+                              <p className="text-xs text-[#94A3B8] inline-flex items-center gap-2">
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />
+                                Streaming grounded response…
+                              </p>
+                            )}
+
+                            {m.suggestions && m.suggestions.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {m.suggestions.map((s) => (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => void submitQuestion(s)}
+                                    className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 transition-colors"
+                                  >
+                                    {s}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {m.verification && (
+                            <div
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
+                                m.verification.status === 'verified'
+                                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                                  : m.verification.status === 'partial'
+                                    ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
+                                    : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                              }`}
+                            >
+                              <ShieldCheck className="w-3 h-3" />
+                              {m.verification.status === 'verified'
+                                ? `Verified (${m.verification.faithfulnessScore}%)`
+                                : m.verification.status === 'partial'
+                                  ? `Partial Check (${m.verification.faithfulnessScore}%)`
+                                  : `Review Needed (${m.verification.faithfulnessScore}%)`}
+                            </div>
+                          )}
+
+                          {m.sources && m.sources.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openCitation(m.queryContext || '', m.sources || [], null)}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                            >
+                              <FileText className="w-3 h-3 text-cyan-300" />
+                              Inspect {m.sources.length} highlighted source
+                              {m.sources.length === 1 ? '' : 's'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  )
+                )}
+                <div ref={threadEndRef} />
               </div>
-            </form>
-          </div>
-        </WindowChrome>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitQuestion(question);
+                }}
+                className="p-4 border-t border-white/[0.08] space-y-2.5 bg-[#050812]/70"
+              >
+                {error && (
+                  <div
+                    role="alert"
+                    className="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {messages.length > 0 && starterQuestions.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8] shrink-0 mr-1">
+                      Suggested:
+                    </span>
+                    {starterQuestions.slice(0, 4).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => void submitQuestion(s)}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/[0.12] bg-[#0B1120] hover:border-cyan-400/45 text-[#CBD5E1] hover:text-cyan-200 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Ask across all active documents (or request counts/totals)..."
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading || !question.trim()}
+                    className="aurora-btn px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+                  >
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    Ask
+                  </button>
+                </div>
+              </form>
+            </div>
+            )}
+          </WindowChrome>
+        </div>
       </div>
-    </div>
+
+      <RagCitationDrawer
+        open={drawerState.open}
+        query={drawerState.query}
+        sources={drawerState.sources}
+        selectedSourceId={drawerState.sourceId}
+        onSelectSource={(id) => setDrawerState((prev) => ({ ...prev, sourceId: id }))}
+        onClose={() => setDrawerState((prev) => ({ ...prev, open: false }))}
+      />
+    </>
   );
 }

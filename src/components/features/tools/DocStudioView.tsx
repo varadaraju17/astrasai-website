@@ -418,8 +418,8 @@ export default function DocStudioView() {
             className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
           />
           <span>
-            I agree to send this input to Google Gemini for structured extraction. Standard provider
-            terms apply — avoid uploading confidential IDs or passwords.
+            I agree to secure cloud AI processing to structure this document. Avoid uploading
+            confidential IDs or passwords.
           </span>
         </label>
 

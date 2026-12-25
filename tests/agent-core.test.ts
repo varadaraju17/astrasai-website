@@ -4,7 +4,13 @@ import { routeDeterministically } from '@/lib/agent/router';
 import { validateCardPayload } from '@/lib/agent/schemas';
 import { buildClaimEvidenceKit } from '@/lib/agent/skills/claimEvidence';
 import { documentToCsv, documentToMarkdown, parseTextToDocument } from '@/lib/agent/skills/docStudio';
-import { chunkKnowledgeText, retrieveTopChunks } from '@/lib/agent/skills/ragEngine';
+import {
+  analyzeStructuredSnippet,
+  chunkKnowledgeText,
+  retrieveChunksForQuery,
+  retrieveTopChunks,
+  sampleRepresentativeChunks,
+} from '@/lib/agent/skills/ragEngine';
 import { auditInvoiceLineItems, extractLineItemsFromCsv } from '@/lib/agent/skills/invoiceAudit';
 import { analyzeTechnicalSeo } from '@/lib/agent/skills/seoChecks';
 import { getCandidatesForTask, TASK_MODEL_TIER } from '@/lib/ai/tieredModels';
@@ -132,5 +138,55 @@ describe('docStudio & claimEvidence', () => {
     const hits = retrieveTopChunks(chunks, 'What is the advance payment?', 2);
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits[0].text).toContain('50% advance');
+  });
+
+  it('handles overview intents, entity hints, stemming, synonyms, fuzzy typos, and CSV chunking', () => {
+    const invoice = `From: DEMO Sliced Invoices\nadmin@slicedinvoices.com\n\nOrder INV-3337\nTotal Due: $93.50\nPayment is due within 30 days.`;
+    const chunks = chunkKnowledgeText(invoice, 70);
+
+    // Hybrid/entity matching for email without literal word "email"
+    const emailHit = retrieveChunksForQuery(chunks, 'give issuer email', 2);
+    expect(['entity', 'hybrid']).toContain(emailHit.mode);
+    expect(emailHit.chunks.some((c) => c.text.includes('admin@slicedinvoices.com'))).toBe(true);
+
+    // Overview intent samples evenly across document
+    const summaryHit = retrieveChunksForQuery(chunks, 'Summarize the key points', 2);
+    expect(summaryHit.mode).toBe('overview');
+    expect(summaryHit.chunks.length).toBe(2);
+
+    // Stemming: "payments" -> "payment"
+    const stemHit = retrieveChunksForQuery(chunks, 'what are the payments?', 2);
+    expect(stemHit.chunks[0].text.toLowerCase()).toContain('payment');
+
+    // Typo tolerance: "payemnt" -> "payment"
+    const fuzzyHit = retrieveChunksForQuery(chunks, 'payemnt', 2);
+    expect(fuzzyHit.chunks.length).toBeGreaterThanOrEqual(1);
+    expect(fuzzyHit.chunks[0].text.toLowerCase()).toContain('payment');
+
+    // Synonym expansion: "seller" -> "from"
+    const synHit = retrieveChunksForQuery(chunks, 'who is the seller?', 2);
+    expect(synHit.chunks.length).toBeGreaterThanOrEqual(1);
+
+    // Semicolon CSV repeats header on every chunk without cutting rows mid-line
+    const csvRows = [
+      'timestamp;status;location;code',
+      ...Array.from({ length: 12 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')};bright_sync_success;Cafe ${i};200`),
+    ].join('\n');
+    const tableInfo = analyzeStructuredSnippet(csvRows);
+    expect(tableInfo?.delimiter).toBe(';');
+    expect(tableInfo?.rowCount).toBe(12);
+    const csvChunks = chunkKnowledgeText(csvRows, 180);
+    expect(csvChunks.length).toBeGreaterThanOrEqual(2);
+    expect(csvChunks.every((c) => c.text.startsWith('timestamp;status;location;code\n'))).toBe(true);
+
+    // Stratified sampling covers intro, middle, and final chunk
+    const tenChunks = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      label: `Source #${i + 1}`,
+      text: `Section ${i + 1}`,
+    }));
+    const sampled = sampleRepresentativeChunks(tenChunks, 4);
+    expect(sampled[0].id).toBe(1);
+    expect(sampled[sampled.length - 1].id).toBe(10);
   });
 });

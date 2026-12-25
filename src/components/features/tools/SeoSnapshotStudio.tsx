@@ -356,8 +356,8 @@ export default function SeoSnapshotStudio() {
               className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
             />
             <span>
-              I agree to send this brand prompt to external AI providers (Google Gemini, Groq,
-              OpenRouter). Standard provider terms apply — avoid entering confidential data.
+              I agree to secure cloud AI processing for this brand visibility check. Avoid entering
+              confidential data.
             </span>
           </label>
 

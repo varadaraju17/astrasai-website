@@ -55,6 +55,9 @@ const demoPreviewCsp = [
   "child-src 'self' blob:",
 ].join('; ');
 
+// Route-scoped CSP for embeddable /widget/[id] so client sites can frame the chat widget
+const widgetCsp = defaultCsp.replace("frame-ancestors 'self'", 'frame-ancestors *');
+
 const nextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
   experimental: {
@@ -93,7 +96,23 @@ const nextConfig = {
       },
       {
         source: '/agent',
-        headers: [{ key: 'Content-Security-Policy', value: demoPreviewCsp }],
+        headers: [
+          { key: 'Content-Security-Policy', value: demoPreviewCsp },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+        ],
+      },
+      {
+        source: '/tools/voice-studio',
+        headers: [
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+        ],
+      },
+      {
+        source: '/widget/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: widgetCsp },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
       },
       {
         source: '/sw.js',
