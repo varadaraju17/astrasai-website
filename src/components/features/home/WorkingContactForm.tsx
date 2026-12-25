@@ -53,7 +53,7 @@ export function WorkingContactForm() {
   };
 
   const inputClass =
-    'w-full px-4 py-3 text-sm rounded-xl bg-[#05070E] border border-white/[0.10] text-[#F5F7FB] placeholder-[#94A3B8]/70 focus:outline-none focus:border-[#3B82F6] transition-colors';
+    'w-full px-4 py-3 text-sm rounded-xl bg-white border border-slate-900/[0.1] text-[#0F172A] placeholder-[#64748B]/70 focus:outline-none focus:border-[#3B82F6] transition-colors';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -111,12 +111,12 @@ export function WorkingContactForm() {
           className={`${inputClass} appearance-none pr-10 cursor-pointer`}
         >
           {CONTACT_SERVICES.map((s) => (
-            <option key={s} value={s} className="bg-[#0B101C] text-[#F5F7FB]">
+            <option key={s} value={s} className="bg-[#F3F5FA] text-[#0F172A]">
               {s}
             </option>
           ))}
         </select>
-        <ChevronDown className="w-4 h-4 text-[#94A3B8] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+        <ChevronDown className="w-4 h-4 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
       </div>
       <textarea
         required
@@ -145,13 +145,13 @@ export function WorkingContactForm() {
       </button>
 
       {status === 'success' && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2 font-medium">
+        <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 text-xs flex items-center gap-2 font-medium">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           Inquiry sent! Our team will reach out shortly.
         </div>
       )}
       {status === 'error' && (
-        <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs">
+        <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 text-xs">
           {errorMsg || 'Unable to send right now.'} Reach us directly at{' '}
           <a href={`mailto:${BRAND.email}`} className="underline font-semibold">
             {BRAND.email}

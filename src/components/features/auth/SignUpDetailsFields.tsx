@@ -55,8 +55,8 @@ export default function SignUpDetailsFields({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       <div className="space-y-1.5">
-        <label htmlFor="auth-name" className="block text-xs font-medium text-[#CBD5E1]">
-          Full Name <span className="text-[#60A5FA]">*</span>
+        <label htmlFor="auth-name" className="block text-xs font-medium text-[#334155]">
+          Full Name <span className="text-[#2563EB]">*</span>
         </label>
         <input
           id="auth-name"
@@ -71,11 +71,11 @@ export default function SignUpDetailsFields({
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="auth-phone" className="block text-xs font-medium text-[#CBD5E1]">
-          Phone / WhatsApp <span className="text-[#94A3B8]">(optional)</span>
+        <label htmlFor="auth-phone" className="block text-xs font-medium text-[#334155]">
+          Phone / WhatsApp <span className="text-[#475569]">(optional)</span>
         </label>
         <div className="relative">
-          <Phone className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Phone className="w-3.5 h-3.5 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="auth-phone"
             type="tel"
@@ -90,11 +90,11 @@ export default function SignUpDetailsFields({
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="auth-company" className="block text-xs font-medium text-[#CBD5E1]">
-          Company / Brand <span className="text-[#94A3B8]">(optional)</span>
+        <label htmlFor="auth-company" className="block text-xs font-medium text-[#334155]">
+          Company / Brand <span className="text-[#475569]">(optional)</span>
         </label>
         <div className="relative">
-          <Building2 className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Building2 className="w-3.5 h-3.5 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="auth-company"
             type="text"
@@ -109,8 +109,8 @@ export default function SignUpDetailsFields({
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="auth-industry" className="block text-xs font-medium text-[#CBD5E1]">
-          Industry <span className="text-[#94A3B8]">(optional)</span>
+        <label htmlFor="auth-industry" className="block text-xs font-medium text-[#334155]">
+          Industry <span className="text-[#475569]">(optional)</span>
         </label>
         <input
           id="auth-industry"
@@ -124,7 +124,7 @@ export default function SignUpDetailsFields({
       </div>
 
       <div className="space-y-1.5 sm:col-span-2">
-        <label htmlFor="auth-usecase" className="block text-xs font-medium text-[#CBD5E1]">
+        <label htmlFor="auth-usecase" className="block text-xs font-medium text-[#334155]">
           What best describes you?
         </label>
         <select
@@ -134,7 +134,7 @@ export default function SignUpDetailsFields({
           className={AUTH_INPUT_CLASS}
         >
           {AUTH_USE_CASES.map((opt) => (
-            <option key={opt} value={opt} className="bg-[#0B101C]">
+            <option key={opt} value={opt} className="bg-[#F3F5FA]">
               {opt}
             </option>
           ))}

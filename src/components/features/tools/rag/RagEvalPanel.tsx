@@ -44,42 +44,42 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
   };
 
   return (
-    <div className="p-5 space-y-5 bg-[#070B15]/80 min-h-[540px]">
+    <div className="p-5 space-y-5 bg-[#F8FAFC]/80 min-h-[540px]">
       {/* Live Document Security Audit */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-300 inline-flex items-center gap-1.5">
+        <div className="p-3.5 rounded-xl border border-slate-900/[0.08] bg-[#F3F5FA] space-y-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700 inline-flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />
             PII Pre-Scan
           </p>
-          <p className="text-sm font-bold text-[#F8FAFC]">
+          <p className="text-sm font-bold text-[#0F172A]">
             {securityScan.pii.redactionCount === 0
               ? 'Clean (0 secrets / PII)'
               : `${securityScan.pii.redactionCount} sensitive pattern(s) auto-masked`}
           </p>
           {securityScan.pii.categories.length > 0 && (
-            <p className="text-[10px] font-mono text-amber-300">
+            <p className="text-[10px] font-mono text-amber-700">
               {securityScan.pii.categories.join(', ')}
             </p>
           )}
         </div>
 
-        <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#0B1120] space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-300 inline-flex items-center gap-1.5">
+        <div className="p-3.5 rounded-xl border border-slate-900/[0.08] bg-[#F3F5FA] space-y-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-700 inline-flex items-center gap-1.5">
             {securityScan.injection.safe ? (
               <ShieldCheck className="w-3.5 h-3.5" />
             ) : (
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-700" />
             )}
             Prompt-Injection Firewall
           </p>
-          <p className="text-sm font-bold text-[#F8FAFC]">
+          <p className="text-sm font-bold text-[#0F172A]">
             {securityScan.injection.safe
               ? 'Passed (No overrides)'
               : `${securityScan.injection.flags.length} flag(s) detected`}
           </p>
           {!securityScan.injection.safe && (
-            <p className="text-[10px] font-mono text-amber-300">
+            <p className="text-[10px] font-mono text-amber-700">
               {securityScan.injection.flags.join(', ')}
             </p>
           )}
@@ -90,8 +90,8 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-[#F8FAFC]">Golden QA Regression Suite</h3>
-            <p className="text-[11px] text-[#94A3B8]">
+            <h3 className="text-sm font-bold text-[#0F172A]">Golden QA Regression Suite</h3>
+            <p className="text-[11px] text-[#475569]">
               Verify Hit Rate@5 and expected-term recall before deploying to clients.
             </p>
           </div>
@@ -112,19 +112,19 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
             placeholder="Test question..."
             value={qDraft}
             onChange={(e) => setQDraft(e.target.value)}
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
           <input
             type="text"
             placeholder="Expected keywords (comma separated)"
             value={termsDraft}
             onChange={(e) => setTermsDraft(e.target.value)}
-            className="ent-input px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+            className="ent-input px-3 py-2 rounded-xl text-xs text-[#0F172A]"
           />
           <button
             type="button"
             onClick={addCase}
-            className="px-3 py-2 rounded-xl border border-white/[0.12] bg-[#0B1120] text-xs font-semibold text-cyan-200 inline-flex items-center justify-center gap-1"
+            className="px-3 py-2 rounded-xl border border-slate-900/[0.1] bg-[#F3F5FA] text-xs font-semibold text-cyan-700 inline-flex items-center justify-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
             Add
@@ -135,12 +135,12 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
           {cases.map((tc) => (
             <div
               key={tc.id}
-              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#050812] text-xs"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-900/[0.08] bg-[#F8FAFC] text-xs"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[#F8FAFC] truncate">{tc.question}</p>
+                <p className="text-[#0F172A] truncate">{tc.question}</p>
                 {tc.expectedTerms.length > 0 && (
-                  <p className="text-[10px] font-mono text-[#94A3B8]">
+                  <p className="text-[10px] font-mono text-[#475569]">
                     Expect: {tc.expectedTerms.join(', ')}
                   </p>
                 )}
@@ -148,7 +148,7 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
               <button
                 type="button"
                 onClick={() => setCases((prev) => prev.filter((c) => c.id !== tc.id))}
-                className="p-1 text-[#94A3B8] hover:text-rose-300"
+                className="p-1 text-[#475569] hover:text-rose-700"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -158,15 +158,15 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
       </div>
 
       {report && (
-        <div className="space-y-3 pt-2 border-t border-white/[0.08]">
+        <div className="space-y-3 pt-2 border-t border-slate-900/[0.08]">
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: 'Hit Rate@5', value: `${report.hitRatePercent}%`, color: 'text-emerald-300' },
-              { label: 'Avg Recall', value: `${report.avgRecallPercent}%`, color: 'text-cyan-300' },
-              { label: 'Passed', value: `${report.hits}/${report.totalCases}`, color: 'text-[#F8FAFC]' },
+              { label: 'Hit Rate@5', value: `${report.hitRatePercent}%`, color: 'text-emerald-700' },
+              { label: 'Avg Recall', value: `${report.avgRecallPercent}%`, color: 'text-cyan-700' },
+              { label: 'Passed', value: `${report.hits}/${report.totalCases}`, color: 'text-[#0F172A]' },
             ].map((stat) => (
-              <div key={stat.label} className="p-3 rounded-xl border border-white/[0.08] bg-[#0B1120]">
-                <p className="text-[10px] text-[#94A3B8]">{stat.label}</p>
+              <div key={stat.label} className="p-3 rounded-xl border border-slate-900/[0.08] bg-[#F3F5FA]">
+                <p className="text-[10px] text-[#475569]">{stat.label}</p>
                 <p className={`text-lg font-bold mt-0.5 ${stat.color}`}>{stat.value}</p>
               </div>
             ))}
@@ -175,15 +175,15 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
             {report.outcomes.map((o) => (
               <div
                 key={o.id}
-                className="px-3 py-2 rounded-xl border border-white/[0.08] bg-[#050812] flex items-center justify-between gap-2 text-xs"
+                className="px-3 py-2 rounded-xl border border-slate-900/[0.08] bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
               >
-                <span className="truncate text-[#E2E8F0] flex items-center gap-1.5">
+                <span className="truncate text-[#334155] flex items-center gap-1.5">
                   <CheckCircle2
-                    className={`w-3.5 h-3.5 shrink-0 ${o.hit ? 'text-emerald-400' : 'text-amber-400'}`}
+                    className={`w-3.5 h-3.5 shrink-0 ${o.hit ? 'text-emerald-700' : 'text-amber-700'}`}
                   />
                   {o.question}
                 </span>
-                <span className="font-mono text-[10px] text-cyan-300 shrink-0">
+                <span className="font-mono text-[10px] text-cyan-700 shrink-0">
                   {o.topSourceLabel} · {o.recallScore}%
                 </span>
               </div>

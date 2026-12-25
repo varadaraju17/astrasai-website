@@ -151,7 +151,7 @@ export default function DashboardClient() {
 
   if (loading || !profile) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-[#94A3B8] text-sm gap-2">
+      <div className="min-h-[60vh] flex items-center justify-center text-[#475569] text-sm gap-2">
         <Loader2 className="w-4 h-4 animate-spin" />
         Loading your workspace...
       </div>
@@ -178,7 +178,7 @@ export default function DashboardClient() {
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="rounded-[26px] p-[1px] bg-gradient-to-r from-cyan-400/35 via-indigo-400/35 to-pink-400/35 shadow-[0_24px_70px_rgba(99,102,241,0.14)]">
-        <div className="rounded-[25px] bg-gradient-to-br from-[#0B101C] via-[#0E1328] to-[#0B0F1F] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
+        <div className="rounded-[25px] bg-gradient-to-br from-[#F3F5FA] via-[#F3F5FA] to-[#F3F5FA] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full"
@@ -188,24 +188,24 @@ export default function DashboardClient() {
             }}
           />
           <div className="relative flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl border border-[#60A5FA]/35 bg-[#3B82F6]/15 flex items-center justify-center text-xl font-bold text-[#93C5FD] shrink-0">
+            <div className="w-14 h-14 rounded-2xl border border-[#60A5FA]/35 bg-[#3B82F6]/15 flex items-center justify-center text-xl font-bold text-[#4F46E5] shrink-0">
               {profile.displayName.charAt(0).toUpperCase()}
             </div>
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4F46E5]">
                   <Shield className="w-3 h-3" />
                   {quotas?.tierLabel || 'Member'}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#475569]">
                   <Clock className="w-3 h-3" />
                   Quotas reset in {resetIn}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight truncate">
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight truncate">
                 Welcome, {profile.displayName}
               </h1>
-              <p className="text-xs text-[#94A3B8] truncate">
+              <p className="text-xs text-[#475569] truncate">
                 {profile.email}
                 {profile.company ? ` · ${profile.company}` : ''}
                 {profile.useCase ? ` · ${profile.useCase}` : ''}
@@ -217,7 +217,7 @@ export default function DashboardClient() {
             {profile.role === 'admin' && (
               <Link
                 href="/admin"
-                className="px-4 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-sm font-semibold inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-sm font-semibold inline-flex items-center gap-1.5"
               >
                 <ShieldCheck className="w-4 h-4" />
                 Admin Console
@@ -234,7 +234,7 @@ export default function DashboardClient() {
               type="button"
               disabled={signingOut}
               onClick={() => void handleSignOut()}
-              className="px-3.5 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-1.5"
+              className="px-3.5 py-2.5 rounded-xl border border-slate-900/[0.1] hover:border-[#60A5FA]/50 text-[#334155] hover:text-[#0F172A] text-sm font-medium inline-flex items-center gap-1.5"
             >
               <LogOut className="w-4 h-4" />
               Sign Out
@@ -246,7 +246,7 @@ export default function DashboardClient() {
       {/* Onboarding Prompt for Google users missing details */}
       {!profile.onboardingCompleted && activeTab !== 'profile' && (
         <div className="rounded-2xl border border-[#60A5FA]/30 bg-[#3B82F6]/10 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-[#BFDBFE]">
+          <p className="text-xs sm:text-sm text-[#1D4ED8]">
             Finish setting up your profile (company, phone, and role) to personalize your workspace.
           </p>
           <button
@@ -268,7 +268,7 @@ export default function DashboardClient() {
       <div
         role="tablist"
         aria-label="Dashboard sections"
-        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-white/[0.08] bg-[#0B101C]"
+        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA]"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -283,7 +283,7 @@ export default function DashboardClient() {
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
                 active
                   ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)]'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.04]'
+                  : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-900/[0.03]'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -311,18 +311,18 @@ export default function DashboardClient() {
 
       {/* Activity Tab */}
       {activeTab === 'activity' && (
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 sm:p-7 space-y-4">
-          <h2 className="text-xl font-bold text-[#F5F7FB]">Recent Activity</h2>
+        <div className="rounded-[26px] border border-slate-900/[0.08] bg-[#F3F5FA] p-6 sm:p-7 space-y-4">
+          <h2 className="text-xl font-bold text-[#0F172A]">Recent Activity</h2>
           {loadingActivity ? (
-            <p role="status" className="text-sm text-[#94A3B8] py-8 text-center">
+            <p role="status" className="text-sm text-[#475569] py-8 text-center">
               Loading recent activity...
             </p>
           ) : activityError ? (
             <WorkspaceError message={activityError} onRetry={retry} />
           ) : events.length === 0 ? (
-            <p className="text-sm text-[#94A3B8] py-8 text-center">No activity logged yet.</p>
+            <p className="text-sm text-[#475569] py-8 text-center">No activity logged yet.</p>
           ) : (
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-slate-900/[0.08]">
               {events.map((ev) => (
                 <div
                   key={ev.id}
@@ -332,10 +332,10 @@ export default function DashboardClient() {
                     <span
                       className={`w-2 h-2 rounded-full ${ev.ok ? 'bg-emerald-400' : 'bg-rose-400'}`}
                     />
-                    <span className="font-semibold text-[#F5F7FB]">{ev.tool}</span>
-                    <span className="text-[#94A3B8] font-mono">{ev.provider}</span>
+                    <span className="font-semibold text-[#0F172A]">{ev.tool}</span>
+                    <span className="text-[#475569] font-mono">{ev.provider}</span>
                   </div>
-                  <span className="text-[#94A3B8]">
+                  <span className="text-[#475569]">
                     {new Date(ev.createdAt).toLocaleString('en-IN')}
                   </span>
                 </div>

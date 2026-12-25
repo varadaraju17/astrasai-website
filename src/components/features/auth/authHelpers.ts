@@ -7,7 +7,7 @@ export const AUTH_USE_CASES = [
 ];
 
 export const AUTH_INPUT_CLASS =
-  'w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#60A5FA]/30 transition-colors';
+  'w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder:text-[#475569]/60 focus:outline-none focus:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#60A5FA]/30 transition-colors';
 
 export function getSafeRedirectPath(raw: string | null): string {
   if (!raw) return '/dashboard';

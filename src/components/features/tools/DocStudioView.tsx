@@ -30,12 +30,12 @@ const EXPORT_FORMATS: Array<{
   icon: typeof FileText;
   accent: string;
 }> = [
-  { id: 'pdf', label: 'PDF', ext: '.pdf', icon: FileText, accent: 'text-rose-300' },
-  { id: 'xlsx', label: 'Excel', ext: '.xlsx', icon: FileSpreadsheet, accent: 'text-emerald-300' },
-  { id: 'docx', label: 'Word', ext: '.docx', icon: FileText, accent: 'text-blue-300' },
-  { id: 'pptx', label: 'PowerPoint', ext: '.pptx', icon: Presentation, accent: 'text-amber-300' },
-  { id: 'csv', label: 'CSV', ext: '.csv', icon: FileSpreadsheet, accent: 'text-cyan-300' },
-  { id: 'md', label: 'Markdown', ext: '.md', icon: FileText, accent: 'text-indigo-300' },
+  { id: 'pdf', label: 'PDF', ext: '.pdf', icon: FileText, accent: 'text-rose-700' },
+  { id: 'xlsx', label: 'Excel', ext: '.xlsx', icon: FileSpreadsheet, accent: 'text-emerald-700' },
+  { id: 'docx', label: 'Word', ext: '.docx', icon: FileText, accent: 'text-blue-700' },
+  { id: 'pptx', label: 'PowerPoint', ext: '.pptx', icon: Presentation, accent: 'text-amber-700' },
+  { id: 'csv', label: 'CSV', ext: '.csv', icon: FileSpreadsheet, accent: 'text-cyan-700' },
+  { id: 'md', label: 'Markdown', ext: '.md', icon: FileText, accent: 'text-indigo-700' },
 ];
 
 function formatBytes(bytes: number): string {
@@ -232,12 +232,12 @@ export default function DocStudioView() {
       {/* Left Panel: Composer & Source Upload */}
       <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-5">
         <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-700">
             <ShieldCheck className="w-3.5 h-3.5" />
             Private Workspace
           </span>
-          <h2 className="text-xl font-bold text-[#F5F7FB]">Source Input</h2>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <h2 className="text-xl font-bold text-[#0F172A]">Source Input</h2>
+          <p className="text-xs text-[#475569] leading-relaxed">
             Upload an image or paste structured data, then export clean PDF, Excel, Word, and
             PowerPoint files.
           </p>
@@ -245,7 +245,7 @@ export default function DocStudioView() {
 
         {/* Document Title */}
         <div className="space-y-1.5">
-          <label htmlFor="doc-title" className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+          <label htmlFor="doc-title" className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
             Document Title
           </label>
           <input
@@ -255,22 +255,22 @@ export default function DocStudioView() {
             placeholder="Quarterly Summary"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="ent-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60"
+            className="ent-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[#0F172A] placeholder-[#64748B]/60"
           />
         </div>
 
         {/* Input Mode Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#05070E] border border-white/[0.08]">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white border border-slate-900/[0.08]">
           <button
             type="button"
             onClick={() => setActiveTab('image')}
             className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
               activeTab === 'image'
-                ? 'bg-[#121A30] text-[#F5F7FB] border border-white/[0.12]'
-                : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                ? 'bg-[#F3F5FA] text-[#0F172A] border border-slate-900/[0.1]'
+                : 'text-[#475569] hover:text-[#334155]'
             }`}
           >
-            <ImagePlus className="w-3.5 h-3.5 text-cyan-300" />
+            <ImagePlus className="w-3.5 h-3.5 text-cyan-700" />
             <span>Image</span>
             {hasImage && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
@@ -279,11 +279,11 @@ export default function DocStudioView() {
             onClick={() => setActiveTab('text')}
             className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
               activeTab === 'text'
-                ? 'bg-[#121A30] text-[#F5F7FB] border border-white/[0.12]'
-                : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                ? 'bg-[#F3F5FA] text-[#0F172A] border border-slate-900/[0.1]'
+                : 'text-[#475569] hover:text-[#334155]'
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-indigo-300" />
+            <FileText className="w-3.5 h-3.5 text-indigo-700" />
             <span>Text / CSV</span>
             {hasText && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
@@ -301,20 +301,20 @@ export default function DocStudioView() {
         {activeTab === 'image' ? (
           <div className="space-y-3">
             {imageDataUrl ? (
-              <div className="rounded-2xl border border-white/[0.12] bg-[#05070E] overflow-hidden">
-                <div className="relative bg-[#070B14] flex items-center justify-center p-4 min-h-[210px] max-h-[290px]">
+              <div className="rounded-2xl border border-slate-900/[0.1] bg-white overflow-hidden">
+                <div className="relative bg-[#F8FAFC] flex items-center justify-center p-4 min-h-[210px] max-h-[290px]">
                   <img
                     src={imageDataUrl}
                     alt={imageMeta?.name || 'Attached document preview'}
-                    className="max-h-[250px] w-auto object-contain rounded-lg border border-white/[0.08]"
+                    className="max-h-[250px] w-auto object-contain rounded-lg border border-slate-900/[0.08]"
                   />
                 </div>
-                <div className="px-4 py-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
+                <div className="px-4 py-3 border-t border-slate-900/[0.08] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#F5F7FB] truncate">
+                    <p className="text-xs font-semibold text-[#0F172A] truncate">
                       {imageMeta?.name || 'Attached image'}
                     </p>
-                    <p className="text-[11px] text-[#94A3B8] font-mono">
+                    <p className="text-[11px] text-[#475569] font-mono">
                       {imageMeta ? formatBytes(imageMeta.size) : ''}
                       {imageMeta?.width && imageMeta?.height
                         ? ` · ${imageMeta.width}×${imageMeta.height}`
@@ -325,7 +325,7 @@ export default function DocStudioView() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-[#0B101C] text-[11px] font-medium text-[#CBD5E1] hover:text-white hover:border-cyan-400/40 inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-900/[0.1] bg-[#F3F5FA] text-[11px] font-medium text-[#334155] hover:text-[#0F172A] hover:border-cyan-400/40 inline-flex items-center gap-1"
                     >
                       <RefreshCw className="w-3 h-3" />
                       Replace
@@ -334,7 +334,7 @@ export default function DocStudioView() {
                       type="button"
                       aria-label="Remove image"
                       onClick={clearImage}
-                      className="p-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                      className="p-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -365,16 +365,16 @@ export default function DocStudioView() {
                 className={`rounded-2xl border border-dashed p-8 text-center cursor-pointer transition-all ${
                   isDragging
                     ? 'border-cyan-400 bg-cyan-500/10'
-                    : 'border-white/[0.16] bg-[#05070E] hover:border-cyan-400/50 hover:bg-[#080D19]'
+                    : 'border-slate-900/[0.14] bg-white hover:border-cyan-400/50 hover:bg-[#F8FAFC]'
                 }`}
               >
                 <div className="w-11 h-11 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 flex items-center justify-center mx-auto mb-3">
-                  <Upload className="w-5 h-5 text-cyan-300" />
+                  <Upload className="w-5 h-5 text-cyan-700" />
                 </div>
-                <p className="text-sm font-semibold text-[#F5F7FB]">
+                <p className="text-sm font-semibold text-[#0F172A]">
                   Drop an image or click to browse
                 </p>
-                <p className="text-xs text-[#94A3B8] mt-1">
+                <p className="text-xs text-[#475569] mt-1">
                   Invoices, receipts, whiteboards, or screenshots · PNG, JPG, WebP (up to 3 MB)
                 </p>
               </div>
@@ -386,7 +386,7 @@ export default function DocStudioView() {
               placeholder="Optional note or instruction (e.g., Extract line items into a table)"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-xs text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-xs text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6]"
             />
           </div>
         ) : (
@@ -396,12 +396,12 @@ export default function DocStudioView() {
               placeholder="Paste meeting notes, Markdown headings, or CSV/TSV rows..."
               value={text}
               onChange={(e) => setText(e.target.value)}
-              className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-xs font-mono text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6] leading-relaxed"
+              className="w-full px-3.5 py-3 rounded-xl bg-white border border-slate-900/[0.1] text-xs font-mono text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6] leading-relaxed"
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="text-[11px] font-medium text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1.5"
+              className="text-[11px] font-medium text-cyan-700 hover:text-cyan-700 inline-flex items-center gap-1.5"
             >
               <Upload className="w-3 h-3" />
               Import .csv, .tsv, .txt, or .md file
@@ -410,12 +410,12 @@ export default function DocStudioView() {
         )}
 
         {/* Privacy Consent */}
-        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-white/[0.08] bg-[#05070E] text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
+        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-900/[0.08] bg-white text-[11px] text-[#334155] cursor-pointer leading-relaxed">
           <input
             type="checkbox"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
-            className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+            className="mt-0.5 rounded border-slate-900/[0.14] bg-[#F3F5FA] text-blue-500"
           />
           <span>
             I agree to secure cloud AI processing to structure this document. Avoid uploading
@@ -426,7 +426,7 @@ export default function DocStudioView() {
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 text-xs flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -448,14 +448,14 @@ export default function DocStudioView() {
             type="button"
             onClick={handleLocalParse}
             disabled={!hasText}
-            className="px-4 py-3 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-semibold text-[#E2E8F0] hover:border-cyan-400/50 hover:text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+            className="px-4 py-3 rounded-xl border border-slate-900/[0.1] bg-white text-xs font-semibold text-[#334155] hover:border-cyan-400/50 hover:text-[#0F172A] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
           >
-            <FileText className="w-3.5 h-3.5 text-cyan-300" />
+            <FileText className="w-3.5 h-3.5 text-cyan-700" />
             <span>Quick Format</span>
           </button>
         </div>
 
-        <p className="text-[11px] text-[#94A3B8] text-center">
+        <p className="text-[11px] text-[#475569] text-center">
           Files are processed temporarily and never stored in our database.
         </p>
       </section>
@@ -465,11 +465,11 @@ export default function DocStudioView() {
         {!doc ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 space-y-5">
             <div className="w-14 h-14 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 flex items-center justify-center">
-              <FileText className="w-7 h-7 text-indigo-300" />
+              <FileText className="w-7 h-7 text-indigo-700" />
             </div>
             <div className="space-y-1.5 max-w-sm">
-              <h3 className="text-lg font-bold text-[#F5F7FB]">Structured Document Preview</h3>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
+              <h3 className="text-lg font-bold text-[#0F172A]">Structured Document Preview</h3>
+              <p className="text-xs text-[#475569] leading-relaxed">
                 Your organized headings, bullets, and tables will appear here ready for one-click
                 export across six professional formats.
               </p>
@@ -480,7 +480,7 @@ export default function DocStudioView() {
                 return (
                   <span
                     key={f.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.08] bg-[#05070E] text-[11px] font-medium text-[#CBD5E1]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-900/[0.08] bg-white text-[11px] font-medium text-[#334155]"
                   >
                     <Icon className={`w-3.5 h-3.5 ${f.accent}`} />
                     {f.label}
@@ -492,13 +492,13 @@ export default function DocStudioView() {
         ) : (
           <>
             {/* Artifact Header */}
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-white/[0.08]">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-900/[0.08]">
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 {imageDataUrl && (
                   <img
                     src={imageDataUrl}
                     alt="Source preview"
-                    className="w-12 h-12 rounded-xl object-cover border border-white/[0.12] bg-[#05070E] shrink-0"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-900/[0.1] bg-white shrink-0"
                   />
                 )}
                 <div className="min-w-0 flex-1">
@@ -507,11 +507,11 @@ export default function DocStudioView() {
                     value={doc.title}
                     onChange={(e) => setDoc({ ...doc, title: e.target.value })}
                     aria-label="Edit document title"
-                    className="w-full bg-transparent text-xl font-bold text-[#F5F7FB] focus:outline-none focus:ring-1 focus:ring-blue-500/50 rounded-md px-1 -ml-1"
+                    className="w-full bg-transparent text-xl font-bold text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-blue-500/50 rounded-md px-1 -ml-1"
                   />
-                  {doc.subtitle && <p className="text-xs text-[#94A3B8] mt-0.5">{doc.subtitle}</p>}
+                  {doc.subtitle && <p className="text-xs text-[#475569] mt-0.5">{doc.subtitle}</p>}
                   {stats && (
-                    <p className="text-[11px] text-[#94A3B8] mt-1 font-mono">
+                    <p className="text-[11px] text-[#475569] mt-1 font-mono">
                       {stats.sections} section{stats.sections === 1 ? '' : 's'}
                       {stats.bullets > 0 ? ` · ${stats.bullets} highlights` : ''}
                       {stats.tables > 0 ? ` · ${stats.tables} table${stats.tables === 1 ? '' : 's'}` : ''}
@@ -522,10 +522,10 @@ export default function DocStudioView() {
               <button
                 type="button"
                 onClick={() => void handleCopyMarkdown()}
-                className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 shrink-0"
+                className="px-3 py-1.5 rounded-xl border border-slate-900/[0.1] bg-white text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5 shrink-0"
               >
                 {copiedMd ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -538,16 +538,16 @@ export default function DocStudioView() {
               {doc.sections.map((sec, idx) => (
                 <article
                   key={`${sec.heading}-${idx}`}
-                  className="p-4 sm:p-5 rounded-2xl bg-[#05070E] border border-white/[0.08] space-y-2.5"
+                  className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-900/[0.08] space-y-2.5"
                 >
-                  <h4 className="text-sm font-semibold text-cyan-300">{sec.heading}</h4>
+                  <h4 className="text-sm font-semibold text-cyan-700">{sec.heading}</h4>
                   {sec.paragraphs.map((p, i) => (
-                    <p key={i} className="text-sm text-[#CBD5E1] leading-relaxed">
+                    <p key={i} className="text-sm text-[#334155] leading-relaxed">
                       {p}
                     </p>
                   ))}
                   {sec.bullets.length > 0 && (
-                    <ul className="list-disc pl-5 text-sm text-[#CBD5E1] space-y-1">
+                    <ul className="list-disc pl-5 text-sm text-[#334155] space-y-1">
                       {sec.bullets.map((b, i) => (
                         <li key={i}>{b}</li>
                       ))}
@@ -557,7 +557,7 @@ export default function DocStudioView() {
                     <div className="overflow-x-auto pt-1">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
-                          <tr className="border-b border-white/[0.12] text-[#94A3B8]">
+                          <tr className="border-b border-slate-900/[0.1] text-[#475569]">
                             {sec.table.headers.map((h, i) => (
                               <th key={i} className="py-2 pr-3 font-semibold whitespace-nowrap">
                                 {h}
@@ -565,7 +565,7 @@ export default function DocStudioView() {
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
+                        <tbody className="divide-y divide-slate-900/[0.08] text-[#334155]">
                           {sec.table.rows.slice(0, 30).map((r, ri) => (
                             <tr key={ri}>
                               {r.map((c, ci) => (
@@ -584,8 +584,8 @@ export default function DocStudioView() {
             </div>
 
             {/* Export Bar */}
-            <div className="pt-4 border-t border-white/[0.08] space-y-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
+            <div className="pt-4 border-t border-slate-900/[0.08] space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
                 Export Document
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -598,17 +598,17 @@ export default function DocStudioView() {
                       type="button"
                       disabled={Boolean(exporting)}
                       onClick={() => void handleExport(f.id)}
-                      className="px-3.5 py-2.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-semibold text-[#E2E8F0] hover:border-cyan-400/50 hover:bg-[#121A30] inline-flex items-center justify-between gap-2 transition-colors disabled:opacity-45"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-900/[0.1] bg-white text-xs font-semibold text-[#334155] hover:border-cyan-400/50 hover:bg-[#F3F5FA] inline-flex items-center justify-between gap-2 transition-colors disabled:opacity-45"
                     >
                       <span className="inline-flex items-center gap-2">
                         {isBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
                         ) : (
                           <Icon className={`w-3.5 h-3.5 ${f.accent}`} />
                         )}
                         {f.label}
                       </span>
-                      <Download className="w-3 h-3 text-[#94A3B8]" />
+                      <Download className="w-3 h-3 text-[#475569]" />
                     </button>
                   );
                 })}

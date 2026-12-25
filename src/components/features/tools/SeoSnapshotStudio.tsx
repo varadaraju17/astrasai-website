@@ -22,7 +22,7 @@ function renderBoldSegments(text: string): React.ReactNode[] {
   return segments.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="text-[#F5F7FB] font-semibold">
+        <strong key={idx} className="text-[#0F172A] font-semibold">
           {part.slice(2, -2)}
         </strong>
       );
@@ -38,7 +38,7 @@ function FormattedExcerpt({ text }: { text: string }) {
     .filter(Boolean);
 
   return (
-    <div className="space-y-2 text-xs text-[#CBD5E1] leading-relaxed">
+    <div className="space-y-2 text-xs text-[#334155] leading-relaxed">
       {lines.map((line, i) => {
         const bulletMatch = line.match(/^(?:[*•-]|\d+\.)\s+(.*)$/);
         if (bulletMatch) {
@@ -78,8 +78,8 @@ function ScoreRing({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-xl font-bold text-[#F5F7FB] leading-none">{score}</span>
-        <span className="text-[10px] font-mono text-[#94A3B8]">/ 100</span>
+        <span className="text-xl font-bold text-[#0F172A] leading-none">{score}</span>
+        <span className="text-[10px] font-mono text-[#475569]">/ 100</span>
       </div>
     </div>
   );
@@ -193,12 +193,12 @@ export default function SeoSnapshotStudio() {
       {/* Technical SEO Snapshot */}
       <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-6">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300 mb-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 mb-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" />
             Instant Technical Audit
           </span>
-          <h2 className="text-2xl font-bold text-[#F5F7FB]">Technical SEO Snapshot</h2>
-          <p className="text-sm text-[#94A3B8] mt-1">
+          <h2 className="text-2xl font-bold text-[#0F172A]">Technical SEO Snapshot</h2>
+          <p className="text-sm text-[#475569] mt-1">
             Inspects title tags, meta descriptions, heading hierarchy, canonicals, Open Graph,
             structured data, image alt coverage, and content depth.
           </p>
@@ -206,14 +206,14 @@ export default function SeoSnapshotStudio() {
 
         <form onSubmit={(e) => void runSeoCheck(e)} className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Globe className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Globe className="w-4 h-4 text-[#475569] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="url"
               required
               placeholder="https://example.com"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+              className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6]"
             />
           </div>
           <button
@@ -229,7 +229,7 @@ export default function SeoSnapshotStudio() {
         {seoError && (
           <div
             role="alert"
-            className="p-3.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+            className="p-3.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 text-xs flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{seoError}</span>
@@ -238,24 +238,24 @@ export default function SeoSnapshotStudio() {
 
         {seoReport && (
           <div className="space-y-5 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl border border-white/[0.08] bg-[#05070E]">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl border border-slate-900/[0.08] bg-white">
               <div className="flex items-center gap-4">
                 <ScoreRing score={seoReport.totalScore} />
                 <div className="space-y-1">
-                  <p className="text-base font-bold text-[#F5F7FB]">
+                  <p className="text-base font-bold text-[#0F172A]">
                     Grade {seoReport.grade} · {seoReport.wordCount.toLocaleString()} words
                   </p>
-                  <p className="text-xs text-[#94A3B8] truncate max-w-md">{seoReport.url}</p>
+                  <p className="text-xs text-[#475569] truncate max-w-md">{seoReport.url}</p>
                   <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
-                    <span className="text-emerald-300">{passCount} Passed</span>
-                    {warnCount > 0 && <span className="text-amber-300">{warnCount} Warnings</span>}
-                    {failCount > 0 && <span className="text-rose-300">{failCount} Critical</span>}
+                    <span className="text-emerald-700">{passCount} Passed</span>
+                    {warnCount > 0 && <span className="text-amber-700">{warnCount} Warnings</span>}
+                    {failCount > 0 && <span className="text-rose-700">{failCount} Critical</span>}
                   </div>
                 </div>
               </div>
               <Link
                 href="/contact"
-                className="px-4 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20 inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-semibold text-cyan-700 hover:bg-cyan-500/20 inline-flex items-center gap-1.5"
               >
                 Get an optimization plan <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -273,27 +273,27 @@ export default function SeoSnapshotStudio() {
                 return (
                   <div
                     key={check.id}
-                    className="p-4 rounded-xl border border-white/[0.08] bg-[#05070E] space-y-2"
+                    className="p-4 rounded-xl border border-slate-900/[0.08] bg-white space-y-2"
                   >
                     <div className="flex items-start gap-2.5">
                       {check.status === 'pass' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                       ) : check.status === 'warn' ? (
-                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                       ) : (
-                        <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <XCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-[#F5F7FB]">{check.label}</p>
-                          <span className="text-[10px] font-mono text-[#94A3B8]">
+                          <p className="text-xs font-semibold text-[#0F172A]">{check.label}</p>
+                          <span className="text-[10px] font-mono text-[#475569]">
                             {check.score}/{check.maxScore}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#94A3B8] mt-0.5 break-words">{check.detail}</p>
+                        <p className="text-[11px] text-[#475569] mt-0.5 break-words">{check.detail}</p>
                       </div>
                     </div>
-                    <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div className="h-1 rounded-full bg-slate-900/[0.05] overflow-hidden">
                       <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -307,12 +307,12 @@ export default function SeoSnapshotStudio() {
       {/* AI Brand Mention Snapshot */}
       <section id="brand-snapshot" className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5 scroll-mt-28">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-300 mb-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700 mb-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             AI Visibility Intelligence
           </span>
-          <h2 className="text-2xl font-bold text-[#F5F7FB]">AI Brand Mention Snapshot</h2>
-          <p className="text-sm text-[#94A3B8] mt-1">
+          <h2 className="text-2xl font-bold text-[#0F172A]">AI Brand Mention Snapshot</h2>
+          <p className="text-sm text-[#475569] mt-1">
             See how leading AI assistants respond to buyer-intent prompts in your market. Results
             reflect live single-turn samples and may vary across runs.
           </p>
@@ -327,7 +327,7 @@ export default function SeoSnapshotStudio() {
               placeholder="Brand Name (e.g., Astras AI)"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+              className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6]"
             />
             <input
               type="text"
@@ -336,7 +336,7 @@ export default function SeoSnapshotStudio() {
               placeholder="Category (e.g., AI web agency)"
               value={industry}
               onChange={(e) => setIndustry(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+              className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6]"
             />
             <input
               type="text"
@@ -344,16 +344,16 @@ export default function SeoSnapshotStudio() {
               placeholder="Region (e.g., India)"
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+              className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder-[#64748B]/60 focus:outline-none focus:border-[#3B82F6]"
             />
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-white/[0.08] bg-[#05070E] text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-900/[0.08] bg-white text-[11px] text-[#334155] cursor-pointer leading-relaxed">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+              className="mt-0.5 rounded border-slate-900/[0.14] bg-[#F3F5FA] text-blue-500"
             />
             <span>
               I agree to secure cloud AI processing for this brand visibility check. Avoid entering
@@ -364,7 +364,7 @@ export default function SeoSnapshotStudio() {
           <button
             type="submit"
             disabled={loadingBrand}
-            className="px-5 py-2.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/25 text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-700 hover:bg-indigo-500/25 text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             {loadingBrand ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -378,7 +378,7 @@ export default function SeoSnapshotStudio() {
         {brandError && (
           <div
             role="alert"
-            className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 text-xs flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{brandError}</span>
@@ -387,10 +387,10 @@ export default function SeoSnapshotStudio() {
 
         {brandResult && (
           <div className="space-y-4 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl border border-white/[0.08] bg-[#05070E]">
-              <p className="text-sm text-[#E2E8F0]">
-                <strong className="text-[#F5F7FB]">{brandResult.brandName}</strong> appeared in{' '}
-                <strong className="text-cyan-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl border border-slate-900/[0.08] bg-white">
+              <p className="text-sm text-[#334155]">
+                <strong className="text-[#0F172A]">{brandResult.brandName}</strong> appeared in{' '}
+                <strong className="text-cyan-700">
                   {brandResult.mentionCount} of {brandResult.sampleCount}
                 </strong>{' '}
                 sampled AI responses.
@@ -404,20 +404,20 @@ export default function SeoSnapshotStudio() {
               {brandResult.samples.map((s) => (
                 <div
                   key={s.provider}
-                  className="p-5 rounded-2xl border border-white/[0.08] bg-[#05070E] space-y-3"
+                  className="p-5 rounded-2xl border border-slate-900/[0.08] bg-white space-y-3"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-900/[0.08]">
                     <div>
-                      <span className="text-sm font-semibold text-[#F5F7FB] block">
+                      <span className="text-sm font-semibold text-[#0F172A] block">
                         {s.provider.replace(/\s+Free$/i, '')}
                       </span>
-                      <span className="text-[10px] font-mono text-[#94A3B8]">{s.modelNote}</span>
+                      <span className="text-[10px] font-mono text-[#475569]">{s.modelNote}</span>
                     </div>
                     <span
                       className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
                         s.mentioned
-                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-white/[0.06] text-[#94A3B8] border border-white/[0.08]'
+                          ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
+                          : 'bg-slate-900/[0.05] text-[#475569] border border-slate-900/[0.08]'
                       }`}
                     >
                       {s.mentioned ? 'Mentioned' : 'Not listed'}
@@ -428,7 +428,7 @@ export default function SeoSnapshotStudio() {
               ))}
             </div>
             {brandResult.disclaimer && (
-              <p className="text-[11px] text-[#94A3B8]">{brandResult.disclaimer}</p>
+              <p className="text-[11px] text-[#475569]">{brandResult.disclaimer}</p>
             )}
           </div>
         )}

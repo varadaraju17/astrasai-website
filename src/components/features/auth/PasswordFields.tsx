@@ -32,14 +32,14 @@ export default function PasswordFields({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div className={`space-y-1.5 ${mode === 'signin' ? 'sm:col-span-2' : ''}`}>
           <div className="flex items-center justify-between">
-            <label htmlFor="auth-password" className="block text-xs font-medium text-[#CBD5E1]">
-              Password <span className="text-[#60A5FA]">*</span>
+            <label htmlFor="auth-password" className="block text-xs font-medium text-[#334155]">
+              Password <span className="text-[#2563EB]">*</span>
             </label>
             {mode === 'signin' && (
               <button
                 type="button"
                 onClick={onForgotPassword}
-                className="text-[11px] font-medium text-[#60A5FA] hover:text-[#93C5FD] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 rounded px-1"
+                className="text-[11px] font-medium text-[#2563EB] hover:text-[#4F46E5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 rounded px-1"
               >
                 Forgot password?
               </button>
@@ -61,7 +61,7 @@ export default function PasswordFields({
               type="button"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               onClick={onToggleShow}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-white p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#475569] hover:text-[#0F172A] p-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -70,8 +70,8 @@ export default function PasswordFields({
 
         {mode === 'signup' && (
           <div className="space-y-1.5">
-            <label htmlFor="auth-confirm" className="block text-xs font-medium text-[#CBD5E1]">
-              Confirm Password <span className="text-[#60A5FA]">*</span>
+            <label htmlFor="auth-confirm" className="block text-xs font-medium text-[#334155]">
+              Confirm Password <span className="text-[#2563EB]">*</span>
             </label>
             <input
               id="auth-confirm"
@@ -95,13 +95,13 @@ export default function PasswordFields({
               <span
                 key={step}
                 className={`h-1 flex-1 rounded-full transition-colors ${
-                  strength.score >= step ? strength.color : 'bg-white/[0.08]'
+                  strength.score >= step ? strength.color : 'bg-slate-900/[0.05]'
                 }`}
               />
             ))}
           </div>
-          <p className="text-[11px] text-[#94A3B8]">
-            Password strength: <span className="text-[#E2E8F0] font-medium">{strength.label}</span>
+          <p className="text-[11px] text-[#475569]">
+            Password strength: <span className="text-[#334155] font-medium">{strength.label}</span>
           </p>
         </div>
       )}

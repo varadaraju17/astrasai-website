@@ -97,7 +97,7 @@ export const blogPosts: Record<string, BlogPost> = {
     contentHtml: `
       <h2>Autonomous Execution vs Simple Chatbots</h2>
       <p>An <strong>AI agent</strong> is software powered by Large Language Models (LLMs) that combines reasoning, memory, and tool access to complete multi-step business workflows autonomously—unlike rigid rule-based chat widgets.</p>
-      <div class="p-6 rounded-xl border border-white/[0.08] bg-[#0B101C] my-8">
+      <div class="p-6 rounded-xl border border-slate-900/[0.08] bg-[#F3F5FA] my-8">
         <h4>How an Agent Operates (The ReAct Loop):</h4>
         <ul>
           <li><strong>1. Observation:</strong> Evaluates incoming inputs (emails, forms, WhatsApp messages, tickets).</li>
@@ -213,17 +213,17 @@ export const blogPosts: Record<string, BlogPost> = {
       <h2>The 4-Week Sprint Formula</h2>
       <p>Shipping an MVP fast means validating one sharp value proposition—not cramming 50 features into v1. Our <a href="/services/startup-mvp">Startup MVP Acceleration</a> service starts at <strong>₹50,000 (~$541 USD)</strong> and follows four focused weeks:</p>
       <div class="space-y-4 my-8">
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Week 1: Scoping &amp; Architecture</strong>
-          <span class="text-[#CBD5E1] text-sm">Lock down core user flows, API boundaries, and database schemas to avoid mid-sprint scope creep.</span>
+        <div class="p-4 rounded-xl bg-slate-900/[0.03] border border-slate-900/[0.1]">
+          <strong class="text-[#2563EB] block mb-1">Week 1: Scoping &amp; Architecture</strong>
+          <span class="text-[#334155] text-sm">Lock down core user flows, API boundaries, and database schemas to avoid mid-sprint scope creep.</span>
         </div>
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Weeks 2 &amp; 3: Core Product &amp; AI Wiring</strong>
-          <span class="text-[#CBD5E1] text-sm">Build auth, primary dashboards, LLM/agent workflows, and payment or CRM integrations.</span>
+        <div class="p-4 rounded-xl bg-slate-900/[0.03] border border-slate-900/[0.1]">
+          <strong class="text-[#2563EB] block mb-1">Weeks 2 &amp; 3: Core Product &amp; AI Wiring</strong>
+          <span class="text-[#334155] text-sm">Build auth, primary dashboards, LLM/agent workflows, and payment or CRM integrations.</span>
         </div>
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Week 4: QA, Analytics &amp; Launch</strong>
-          <span class="text-[#CBD5E1] text-sm">End-to-end testing, responsive polish, SEO metadata, and global edge deployment ready for early users.</span>
+        <div class="p-4 rounded-xl bg-slate-900/[0.03] border border-slate-900/[0.1]">
+          <strong class="text-[#2563EB] block mb-1">Week 4: QA, Analytics &amp; Launch</strong>
+          <span class="text-[#334155] text-sm">End-to-end testing, responsive polish, SEO metadata, and global edge deployment ready for early users.</span>
         </div>
       </div>
     `,

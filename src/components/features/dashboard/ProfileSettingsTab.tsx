@@ -13,7 +13,7 @@ const USE_CASES = [
 ];
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#60A5FA]/30';
+  'w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-900/[0.1] text-sm text-[#0F172A] placeholder:text-[#475569]/60 focus:outline-none focus:border-[#60A5FA] focus-visible:ring-2 focus-visible:ring-[#60A5FA]/30';
 
 interface ProfileSettingsTabProps {
   profile: SessionUserProfile;
@@ -106,20 +106,20 @@ export default function ProfileSettingsTab({
     <div className="space-y-6">
       <form
         onSubmit={(e) => void handleSave(e)}
-        className="rounded-[24px] border border-white/[0.08] bg-[#0B101C] p-6 sm:p-7 space-y-5"
+        className="rounded-[24px] border border-slate-900/[0.08] bg-[#F3F5FA] p-6 sm:p-7 space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#F5F7FB]">Profile Details</h2>
-            <p className="text-xs text-[#94A3B8]">Keep your workspace profile up to date.</p>
+            <h2 className="text-lg font-bold text-[#0F172A]">Profile Details</h2>
+            <p className="text-xs text-[#475569]">Keep your workspace profile up to date.</p>
           </div>
           {statusMsg && (
             <span
               role={statusMsg.ok ? 'status' : 'alert'}
               className={`text-xs font-medium inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${
                 statusMsg.ok
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                  ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-700 border border-rose-500/30'
               }`}
             >
               {statusMsg.ok && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -130,7 +130,7 @@ export default function ProfileSettingsTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="prof-name" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-name" className="block text-xs font-medium text-[#334155]">
               Full Name
             </label>
             <input
@@ -143,7 +143,7 @@ export default function ProfileSettingsTab({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="prof-email" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-email" className="block text-xs font-medium text-[#334155]">
               Email (read-only)
             </label>
             <input
@@ -154,7 +154,7 @@ export default function ProfileSettingsTab({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="prof-phone" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-phone" className="block text-xs font-medium text-[#334155]">
               Phone / WhatsApp
             </label>
             <input
@@ -166,7 +166,7 @@ export default function ProfileSettingsTab({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="prof-company" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-company" className="block text-xs font-medium text-[#334155]">
               Company / Brand
             </label>
             <input
@@ -178,7 +178,7 @@ export default function ProfileSettingsTab({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="prof-industry" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-industry" className="block text-xs font-medium text-[#334155]">
               Industry
             </label>
             <input
@@ -190,7 +190,7 @@ export default function ProfileSettingsTab({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="prof-usecase" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="prof-usecase" className="block text-xs font-medium text-[#334155]">
               Primary Role
             </label>
             <select
@@ -200,7 +200,7 @@ export default function ProfileSettingsTab({
               className={INPUT_CLASS}
             >
               {USE_CASES.map((opt) => (
-                <option key={opt} value={opt} className="bg-[#0B101C]">
+                <option key={opt} value={opt} className="bg-[#F3F5FA]">
                   {opt}
                 </option>
               ))}
@@ -231,7 +231,7 @@ export default function ProfileSettingsTab({
                 });
               }
             }}
-            className="px-4 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl border border-slate-900/[0.1] hover:border-[#60A5FA]/50 text-[#334155] hover:text-[#0F172A] text-sm font-medium inline-flex items-center gap-2"
           >
             <KeyRound className="w-4 h-4" />
             {resetSent ? 'Reset Email Sent' : 'Send Password Reset Email'}
@@ -242,8 +242,8 @@ export default function ProfileSettingsTab({
       <div className="rounded-[24px] border border-rose-500/25 bg-rose-500/[0.04] p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-rose-200">Danger Zone — Delete Account</h3>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
+            <h3 className="text-sm font-bold text-rose-700">Danger Zone — Delete Account</h3>
+            <p className="text-xs text-[#475569] mt-0.5">
               Permanently removes your profile and all saved website previews.
             </p>
           </div>
@@ -251,7 +251,7 @@ export default function ProfileSettingsTab({
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              className="px-4 py-2 rounded-xl border border-rose-500/35 text-xs font-semibold text-rose-300 hover:bg-rose-500/15 inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl border border-rose-500/35 text-xs font-semibold text-rose-700 hover:bg-rose-500/15 inline-flex items-center gap-1.5"
             >
               <UserX className="w-3.5 h-3.5" />
               Delete Account
@@ -259,7 +259,7 @@ export default function ProfileSettingsTab({
           )}
         </div>
         {deleteError && (
-          <p role="alert" className="text-sm text-rose-200">
+          <p role="alert" className="text-sm text-rose-700">
             {deleteError}
           </p>
         )}
@@ -271,7 +271,7 @@ export default function ProfileSettingsTab({
               onChange={(e) => setDeleteText(e.target.value)}
               aria-label="Type DELETE to confirm account deletion"
               placeholder='Type "DELETE" to confirm'
-              className="px-3.5 py-2 rounded-xl bg-[#05070E] border border-rose-500/35 text-xs text-white focus:outline-none"
+              className="px-3.5 py-2 rounded-xl bg-white border border-rose-500/35 text-xs text-[#0F172A] focus:outline-none"
             />
             <button
               type="button"
@@ -289,7 +289,7 @@ export default function ProfileSettingsTab({
                 setDeleteText('');
                 setDeleteError('');
               }}
-              className="px-3 py-2 text-xs text-[#94A3B8] hover:text-white"
+              className="px-3 py-2 text-xs text-[#475569] hover:text-[#0F172A]"
             >
               Cancel
             </button>

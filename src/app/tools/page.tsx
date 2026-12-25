@@ -29,7 +29,7 @@ const TOOLS: Array<{
     href: '/agent',
     desc: 'One intelligent command center routing requests to the right workspace with structured cards and execution traces.',
     kind: 'agent',
-    accent: 'text-indigo-300',
+    accent: 'text-indigo-700',
     preview: ['Smart intent routing', 'Structured cards', 'Execution trace'],
   },
   {
@@ -39,7 +39,7 @@ const TOOLS: Array<{
     href: '/demo-preview',
     desc: 'Generate responsive single-page HTML5 websites with logo upload, brand reference import, and instant export.',
     kind: 'builder',
-    accent: 'text-cyan-300',
+    accent: 'text-cyan-700',
     preview: ['Logo upload', 'Brand import', 'HTML5 export'],
   },
   {
@@ -49,7 +49,7 @@ const TOOLS: Array<{
     href: '/tools/doc-studio',
     desc: 'Transform notes, CSVs, or uploaded images into watermark-free PDF, Excel, Word, PowerPoint, and Markdown files.',
     kind: 'docs',
-    accent: 'text-pink-300',
+    accent: 'text-pink-700',
     preview: ['Image preview', 'PDF & XLSX', 'DOCX & PPTX'],
   },
   {
@@ -59,7 +59,7 @@ const TOOLS: Array<{
     href: '/tools/image-studio',
     desc: 'Generate studio-quality ad visuals, product photography, and Story backdrops — then send straight to Poster Designer.',
     kind: 'brand',
-    accent: 'text-indigo-300',
+    accent: 'text-indigo-700',
     preview: ['Auto-enhance', '4 ratios', 'Poster handoff'],
   },
   {
@@ -69,7 +69,7 @@ const TOOLS: Array<{
     href: '/tools/marketing-studio',
     desc: 'Design Instagram posters, feed ads, Stories, and banners — plus build campaigns, funnels, ad copy, and 30-day calendars.',
     kind: 'brand',
-    accent: 'text-cyan-300',
+    accent: 'text-cyan-700',
     preview: ['Poster designer', '30-day calendar', 'PDF & XLSX'],
   },
   {
@@ -79,7 +79,7 @@ const TOOLS: Array<{
     href: '/tools/seo-snapshot',
     desc: 'Run a 10-check technical SEO audit with score diagnostics and inspect how leading AI assistants mention your brand.',
     kind: 'seo',
-    accent: 'text-emerald-300',
+    accent: 'text-emerald-700',
     preview: ['Score ring', '10 checks', 'AI visibility'],
   },
   {
@@ -89,7 +89,7 @@ const TOOLS: Array<{
     href: '/tools/voice-studio',
     desc: 'Record or upload audio for clean transcripts and action items, or convert scripts into neural MP3 narration.',
     kind: 'voice',
-    accent: 'text-violet-300',
+    accent: 'text-violet-700',
     preview: ['Mic record', 'Summaries', 'Neural MP3'],
   },
   {
@@ -99,7 +99,7 @@ const TOOLS: Array<{
     href: '/tools/invoice-auditor',
     desc: 'Detect duplicate charges, price spikes, and recurring subscriptions privately inside your browser.',
     kind: 'invoice',
-    accent: 'text-emerald-300',
+    accent: 'text-emerald-700',
     preview: ['On-device only', 'Spike alerts', 'Inquiry draft'],
   },
   {
@@ -109,7 +109,7 @@ const TOOLS: Array<{
     href: '/tools/claim-evidence',
     desc: 'Isolate verbatim checkable statements, framing signals, and direct primary-source verification links.',
     kind: 'evidence',
-    accent: 'text-amber-300',
+    accent: 'text-amber-700',
     preview: ['Exact quotes', 'Risk framing', 'Source links'],
   },
   {
@@ -119,7 +119,7 @@ const TOOLS: Array<{
     href: '/tools/url-inspector',
     desc: 'Extract title, meta description, heading outline, navigation links, and brand hex colors from any public URL.',
     kind: 'brand',
-    accent: 'text-cyan-300',
+    accent: 'text-cyan-700',
     preview: ['SERP preview', 'Color palette', 'Nav outline'],
   },
   {
@@ -129,7 +129,7 @@ const TOOLS: Array<{
     href: '/tools/rag-sandbox',
     desc: 'Upload FAQs or product docs in your browser to test a grounded AI support agent with exact source citations.',
     kind: 'rag',
-    accent: 'text-blue-300',
+    accent: 'text-blue-700',
     preview: ['Private index', 'Source chunks', 'Citations'],
   },
 ];
@@ -147,10 +147,10 @@ export default function ToolsPage() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-4">
             <EnterpriseEyebrow label="Astras Product Suite" tone="indigo" />
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC] leading-[1.06]">
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#0F172A] leading-[1.06]">
               Purpose-built AI workspaces for <span className="aurora-text">modern teams</span>
             </h1>
-            <p className="text-base text-[#94A3B8] leading-relaxed">
+            <p className="text-base text-[#475569] leading-relaxed">
               Launch any studio directly or orchestrate them together inside the unified Agent Hub.
             </p>
           </div>
@@ -179,21 +179,21 @@ export default function ToolsPage() {
               >
                 <div
                   className={`relative w-full p-6 flex flex-col justify-between gap-5 ${
-                    isLive ? 'rounded-[22.5px] bg-[#080C18]' : ''
+                    isLive ? 'rounded-[22.5px] bg-[#F8FAFC]' : ''
                   }`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="w-12 h-12 rounded-2xl border border-white/[0.1] bg-[#050812] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <div className="w-12 h-12 rounded-2xl border border-slate-900/[0.1] bg-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center group-hover:scale-105 transition-transform">
                         <StudioMark kind={tool.kind} className="w-7 h-7" />
                       </div>
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.08em] ${
                           isLive
-                            ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30'
+                            ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-400/30'
                             : tool.status === 'Ready'
-                              ? 'bg-blue-500/15 text-blue-200 border border-blue-400/25'
-                              : 'bg-white/[0.05] text-[#94A3B8] border border-white/[0.09]'
+                              ? 'bg-blue-500/15 text-blue-700 border border-blue-400/25'
+                              : 'bg-slate-900/[0.03] text-[#475569] border border-slate-900/[0.08]'
                         }`}
                       >
                         {isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
@@ -202,20 +202,20 @@ export default function ToolsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#94A3B8]">
+                      <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#475569]">
                         {tool.category}
                       </p>
-                      <h2 className="text-lg font-bold text-[#F8FAFC] group-hover:text-white tracking-tight">
+                      <h2 className="text-lg font-bold text-[#0F172A] group-hover:text-[#0F172A] tracking-tight">
                         {tool.name}
                       </h2>
-                      <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">{tool.desc}</p>
+                      <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{tool.desc}</p>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {tool.preview.map((chip) => (
                         <span
                           key={chip}
-                          className="px-2 py-0.5 rounded-md border border-white/[0.07] bg-[#04060C]/80 text-[10px] font-medium text-[#CBD5E1]"
+                          className="px-2 py-0.5 rounded-md border border-slate-900/[0.08] bg-white/80 text-[10px] font-medium text-[#334155]"
                         >
                           {chip}
                         </span>
@@ -223,7 +223,7 @@ export default function ToolsPage() {
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-white/[0.07] flex items-center justify-between">
+                  <div className="pt-4 border-t border-slate-900/[0.08] flex items-center justify-between">
                     <span className={`text-xs font-semibold ${tool.accent}`}>
                       {isLive ? 'Open Workspace' : tool.status === 'Ready' ? 'Open Studio' : 'Learn More'}
                     </span>

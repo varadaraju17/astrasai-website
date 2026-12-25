@@ -280,14 +280,14 @@ export default function DemoPreviewBuilder() {
       )}
       {!authLoading && !profile && !sessionError ? (
         <div className="rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-pink-400/45 shadow-[0_14px_40px_rgba(99,102,241,0.14)]">
-          <div className="rounded-[15px] bg-[#0B101C]/95 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-[15px] bg-[#F3F5FA]/95 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <Lock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+              <Lock className="w-4 h-4 text-cyan-700 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-[#F8FAFC]">
+                <p className="text-sm font-semibold text-[#0F172A]">
                   Sign in to generate custom AI website previews
                 </p>
-                <p className="text-xs text-[#CBD5E1]">
+                <p className="text-xs text-[#334155]">
                   Create an account to generate concepts, save versions, and access all Astras AI
                   workspaces.
                 </p>
@@ -304,16 +304,16 @@ export default function DemoPreviewBuilder() {
           </div>
         </div>
       ) : profile && quotas ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[#CBD5E1]">
-            <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
+        <div className="rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#334155]">
+            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
             <span>
-              <strong className="text-[#F5F7FB]">{quotas.tierLabel}</strong> —{' '}
+              <strong className="text-[#0F172A]">{quotas.tierLabel}</strong> —{' '}
               {Math.max(0, quotas.previewsLimit - quotas.previewsUsed)} / {quotas.previewsLimit}{' '}
               previews left today · {quotas.savedPreviewsCount} / {quotas.savedPreviewsLimit} saved
             </span>
           </div>
-          <Link href="/dashboard" className="text-[#60A5FA] hover:text-[#93C5FD] font-semibold">
+          <Link href="/dashboard" className="text-[#2563EB] hover:text-[#4F46E5] font-semibold">
             View Saved Projects →
           </Link>
         </div>

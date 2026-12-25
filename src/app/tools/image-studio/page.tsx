@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function ImageStudioPage() {
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -39,7 +39,7 @@ export default function ImageStudioPage() {
               Image Studio
             </span>
           </h1>
-          <p className="text-base text-[#94A3B8] leading-relaxed">
+          <p className="text-base text-[#475569] leading-relaxed">
             Type any visual idea to create clean ad photography, Story frames, and campaign
             backdrops — then send straight into the Poster &amp; Ad Designer.
           </p>

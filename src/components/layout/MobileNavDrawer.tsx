@@ -16,24 +16,24 @@ export default function MobileNavDrawer({ onClose }: { onClose: () => void }) {
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
-      className="md:hidden bg-[#05070E] border-b border-white/[0.08] max-h-[75vh] overflow-y-auto shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+      className="lg:hidden bg-white border-b border-slate-900/[0.08] max-h-[75vh] overflow-y-auto shadow-[0_24px_60px_rgba(15,23,42,0.08)]"
     >
       <div className="container-width py-5 flex flex-col space-y-2">
         <button
           type="button"
           onClick={() => setServicesOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between text-sm font-medium text-[#E2E8F0] p-2.5 rounded-xl hover:bg-white/[0.04]"
+          className="w-full flex items-center justify-between text-sm font-medium text-[#334155] p-2.5 rounded-xl hover:bg-slate-900/[0.03]"
         >
           <span>Services</span>
           <ChevronDown
             className={`w-4 h-4 transition-transform ${
-              servicesOpen ? 'rotate-180 text-[#60A5FA]' : 'text-[#94A3B8]'
+              servicesOpen ? 'rotate-180 text-[#2563EB]' : 'text-[#475569]'
             }`}
           />
         </button>
 
         {servicesOpen && (
-          <div className="pl-4 border-l border-white/[0.1] ml-3 space-y-1 flex flex-col">
+          <div className="pl-4 border-l border-slate-900/[0.1] ml-3 space-y-1 flex flex-col">
             {NAV_SERVICES.map((item) => (
               <Link
                 key={item.name}
@@ -42,7 +42,7 @@ export default function MobileNavDrawer({ onClose }: { onClose: () => void }) {
                   onClose();
                   setServicesOpen(false);
                 }}
-                className="text-xs text-[#94A3B8] hover:text-[#60A5FA] py-2 px-2 rounded-lg"
+                className="text-xs text-[#475569] hover:text-[#2563EB] py-2 px-2 rounded-lg"
               >
                 {item.name}
               </Link>
@@ -53,7 +53,7 @@ export default function MobileNavDrawer({ onClose }: { onClose: () => void }) {
                 onClose();
                 setServicesOpen(false);
               }}
-              className="text-xs font-semibold text-[#60A5FA] py-2 px-2"
+              className="text-xs font-semibold text-[#2563EB] py-2 px-2"
             >
               View All Services →
             </Link>
@@ -65,10 +65,10 @@ export default function MobileNavDrawer({ onClose }: { onClose: () => void }) {
             key={link.name}
             href={link.href}
             onClick={onClose}
-            className="flex items-center justify-between text-sm font-medium text-[#E2E8F0] hover:text-[#60A5FA] p-2.5 rounded-xl hover:bg-white/[0.04]"
+            className="flex items-center justify-between text-sm font-medium text-[#334155] hover:text-[#2563EB] p-2.5 rounded-xl hover:bg-slate-900/[0.03]"
           >
             {link.name}
-            <ChevronRight size={15} className="text-[#94A3B8]" />
+            <ChevronRight size={15} className="text-[#475569]" />
           </Link>
         ))}
 

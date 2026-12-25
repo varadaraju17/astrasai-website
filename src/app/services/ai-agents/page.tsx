@@ -78,7 +78,7 @@ export default function AIAgentsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(serviceSchema) }}
       />
-      <div className="min-h-screen text-[#F5F7FB] relative overflow-hidden">
+      <div className="min-h-screen text-[#0F172A] relative overflow-hidden">
         {/* Ambient sapphire glow */}
         <div
           aria-hidden="true"
@@ -102,19 +102,19 @@ export default function AIAgentsPage() {
                 ]}
               />
 
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#F3F5FA] text-[#4F46E5] text-xs font-mono uppercase tracking-[0.16em]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
                 Brahmastra AI · Autonomous Workforce
               </div>
 
-              <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
+              <h1 className="font-bold tracking-[-0.035em] text-[#0F172A] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
                 Autonomous <span className="aurora-text">AI Agents</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-2xl">
+              <p className="text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl">
                 Deploy dedicated, round-the-clock digital workforces trained on your unique
                 knowledge bases. Automate up to 80% of client support and qualification channels.
-                Starting from <span className="text-[#F5F7FB] font-semibold">₹25,000</span>.
+                Starting from <span className="text-[#0F172A] font-semibold">₹25,000</span>.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -126,7 +126,7 @@ export default function AIAgentsPage() {
                 </Link>
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-white/[0.14] bg-[#0B101C] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-slate-900/[0.1] bg-[#F3F5FA] hover:border-[#60A5FA]/50 text-[#0F172A] text-sm font-medium transition-colors"
                 >
                   View Pricing
                 </Link>
@@ -134,7 +134,7 @@ export default function AIAgentsPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
+              <div className="rounded-[26px] border border-slate-900/[0.1] bg-[#F3F5FA] overflow-hidden shadow-[0_30px_90px_rgba(15,23,42,0.08)]">
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <Image
                     src="/services/ai_agents.webp"
@@ -144,24 +144,24 @@ export default function AIAgentsPage() {
                     sizes="(max-width: 1024px) 100vw, 42vw"
                     className="object-cover saturate-[0.82]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#F3F5FA] via-transparent to-transparent" />
                 </div>
-                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-white/[0.07]">
+                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-slate-900/[0.08]">
                   <div>
-                    <div className="text-base font-bold text-[#F5F7FB]">80%</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    <div className="text-base font-bold text-[#0F172A]">80%</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">
                       Auto Resolved
                     </div>
                   </div>
-                  <div className="border-x border-white/[0.08]">
-                    <div className="text-base font-bold text-[#60A5FA]">24/7</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                  <div className="border-x border-slate-900/[0.08]">
+                    <div className="text-base font-bold text-[#2563EB]">24/7</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">
                       Active
                     </div>
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#93C5FD]">60%</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    <div className="text-base font-bold text-[#4F46E5]">60%</div>
+                    <div className="text-[10px] text-[#475569] uppercase tracking-wider">
                       Cost Cut
                     </div>
                   </div>
@@ -172,13 +172,13 @@ export default function AIAgentsPage() {
         </section>
 
         {/* Agent Types */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-7xl mx-auto">
             <div className="mb-12 max-w-2xl">
-              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#2563EB] mb-3">
                 01 · Capabilities
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold text-[#F5F7FB] tracking-[-0.03em]">
+              <h2 className="text-3xl sm:text-5xl font-bold text-[#0F172A] tracking-[-0.03em]">
                 Types of AI Agents We Build
               </h2>
             </div>
@@ -218,19 +218,19 @@ export default function AIAgentsPage() {
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="group flex flex-col justify-between p-7 rounded-[22px] bg-[#0B101C] border border-white/[0.08] hover:border-[#3B82F6]/45 transition-all duration-300"
+                  className="group flex flex-col justify-between p-7 rounded-[22px] bg-[#F3F5FA] border border-slate-900/[0.08] hover:border-[#3B82F6]/45 transition-all duration-300"
                 >
                   <div>
-                    <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#60A5FA] mb-5">
+                    <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#2563EB] mb-5">
                       <item.icon className="w-5 h-5" />
                     </div>
-                    <h3 className="text-lg font-bold text-[#F5F7FB] mb-2.5">{item.title}</h3>
-                    <p className="text-[#94A3B8] text-sm leading-relaxed mb-6">{item.desc}</p>
+                    <h3 className="text-lg font-bold text-[#0F172A] mb-2.5">{item.title}</h3>
+                    <p className="text-[#475569] text-sm leading-relaxed mb-6">{item.desc}</p>
                   </div>
-                  <div className="flex items-center justify-end pt-4 border-t border-white/[0.07]">
+                  <div className="flex items-center justify-end pt-4 border-t border-slate-900/[0.08]">
                     <Link
                       href="/contact"
-                      className="text-xs font-semibold text-[#CBD5E1] group-hover:text-[#60A5FA] flex items-center gap-1 transition-colors"
+                      className="text-xs font-semibold text-[#334155] group-hover:text-[#2563EB] flex items-center gap-1 transition-colors"
                     >
                       Integrate <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
@@ -242,9 +242,9 @@ export default function AIAgentsPage() {
         </section>
 
         {/* Impact Stats */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-900/[0.08]">
           <div className="max-w-6xl mx-auto">
-            <div className="grid grid-cols-2 md:grid-cols-4 rounded-2xl border border-white/[0.08] bg-[#0B101C] divide-x divide-y md:divide-y-0 divide-white/[0.07] overflow-hidden">
+            <div className="grid grid-cols-2 md:grid-cols-4 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA] divide-x divide-y md:divide-y-0 divide-slate-900/[0.08] overflow-hidden">
               {[
                 { value: '80%', label: 'Automatic Issue Resolution' },
                 { value: '24/7', label: 'Continuous Operation' },
@@ -252,10 +252,10 @@ export default function AIAgentsPage() {
                 { value: '3×', label: 'Lead Capture Lift' },
               ].map(({ value, label }) => (
                 <div key={label} className="text-center p-8">
-                  <div className="text-3xl sm:text-4xl font-bold text-[#F5F7FB] mb-2 tracking-tight">
+                  <div className="text-3xl sm:text-4xl font-bold text-[#0F172A] mb-2 tracking-tight">
                     {value}
                   </div>
-                  <div className="text-[#94A3B8] text-xs leading-snug">{label}</div>
+                  <div className="text-[#475569] text-xs leading-snug">{label}</div>
                 </div>
               ))}
             </div>
@@ -264,11 +264,11 @@ export default function AIAgentsPage() {
 
         {/* CTA */}
         <section className="relative py-20 px-5 md:px-8 z-10">
-          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-[28px] border border-white/[0.1] bg-[#0B101C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-4xl font-bold text-[#F5F7FB] mb-4">
+          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-[28px] border border-slate-900/[0.1] bg-[#F3F5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <h2 className="text-2xl sm:text-4xl font-bold text-[#0F172A] mb-4">
               Experience Intelligent AI Automation
             </h2>
-            <p className="text-[#94A3B8] mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
+            <p className="text-[#475569] mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
               Unlock maximum operational throughput. Get a tailored, functioning prototype agent
               built for your channel.
             </p>
@@ -278,15 +278,15 @@ export default function AIAgentsPage() {
             >
               Initiate Prototype Demo <ArrowRight className="w-4 h-4" />
             </Link>
-            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
+            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#475569]">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Free demo
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> Free demo
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Custom knowledge base
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> Custom knowledge base
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> 30 days free support
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB]" /> 30 days free support
               </span>
             </div>
           </div>

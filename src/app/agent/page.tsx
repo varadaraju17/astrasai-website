@@ -23,10 +23,10 @@ export default function AgentPage() {
       <div className="container-width max-w-6xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <div className="w-9 h-9 rounded-xl border border-slate-900/[0.1] bg-[#F8FAFC] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
               <StudioMark kind="agent" className="w-5 h-5" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.03em] text-[#F8FAFC]">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.03em] text-[#0F172A]">
               Astras <span className="aurora-text">AI Agent</span>
             </h1>
           </div>

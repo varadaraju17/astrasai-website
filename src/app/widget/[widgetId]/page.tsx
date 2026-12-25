@@ -40,7 +40,7 @@ export default async function RagWidgetPage({
 
   if (!found) {
     return (
-      <div className="min-h-[400px] flex items-center justify-center p-6 text-center text-sm text-[#94A3B8]">
+      <div className="min-h-[400px] flex items-center justify-center p-6 text-center text-sm text-[#475569]">
         This support widget is not active or could not be found.
       </div>
     );

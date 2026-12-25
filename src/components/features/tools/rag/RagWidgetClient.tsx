@@ -109,9 +109,9 @@ export default function RagWidgetClient({
   };
 
   return (
-    <div className="h-[540px] max-w-md mx-auto flex flex-col bg-[#050812] text-[#F8FAFC] border border-white/[0.1] rounded-2xl overflow-hidden">
+    <div className="h-[540px] max-w-md mx-auto flex flex-col bg-[#F8FAFC] text-[#0F172A] border border-slate-900/[0.1] rounded-2xl overflow-hidden">
       <div
-        className="px-4 py-3 flex items-center justify-between gap-2 text-white"
+        className="px-4 py-3 flex items-center justify-between gap-2 text-[#0F172A]"
         style={{ background: `linear-gradient(135deg, ${primaryColor}, #1E293B)` }}
       >
         <div className="min-w-0">
@@ -133,7 +133,7 @@ export default function RagWidgetClient({
           m.role === 'user' ? (
             <div key={m.id} className="flex justify-end">
               <div
-                className="max-w-[85%] px-3.5 py-2 rounded-2xl text-xs text-white"
+                className="max-w-[85%] px-3.5 py-2 rounded-2xl text-xs text-[#0F172A]"
                 style={{ backgroundColor: primaryColor }}
               >
                 {m.content}
@@ -142,7 +142,7 @@ export default function RagWidgetClient({
           ) : (
             <div
               key={m.id}
-              className="max-w-[92%] px-3.5 py-2.5 rounded-2xl border border-white/[0.08] bg-[#0B1120]"
+              className="max-w-[92%] px-3.5 py-2.5 rounded-2xl border border-slate-900/[0.08] bg-[#F3F5FA]"
             >
               <RagAnswerContent content={m.content} />
             </div>
@@ -150,14 +150,14 @@ export default function RagWidgetClient({
         )}
 
         {loading && (
-          <p className="text-xs text-[#94A3B8] inline-flex items-center gap-1.5">
+          <p className="text-xs text-[#475569] inline-flex items-center gap-1.5">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             Thinking…
           </p>
         )}
 
         {leadSaved && (
-          <div className="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-200 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             Thanks! Our team received your request and will contact you soon.
           </div>
@@ -166,35 +166,35 @@ export default function RagWidgetClient({
         {showLeadForm && !leadSaved && (
           <form
             onSubmit={(e) => void submitLead(e)}
-            className="p-3 rounded-xl border border-white/[0.12] bg-[#0B1120] space-y-2"
+            className="p-3 rounded-xl border border-slate-900/[0.1] bg-[#F3F5FA] space-y-2"
           >
-            <p className="text-xs font-semibold text-[#F8FAFC]">Talk to our team</p>
+            <p className="text-xs font-semibold text-[#0F172A]">Talk to our team</p>
             <input
               type="text"
               required
               placeholder="Your name"
               value={leadName}
               onChange={(e) => setLeadName(e.target.value)}
-              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#F8FAFC]"
+              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#0F172A]"
             />
             <input
               type="email"
               placeholder="Email address"
               value={leadEmail}
               onChange={(e) => setLeadEmail(e.target.value)}
-              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#F8FAFC]"
+              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#0F172A]"
             />
             <input
               type="tel"
               placeholder="WhatsApp / phone number"
               value={leadPhone}
               onChange={(e) => setLeadPhone(e.target.value)}
-              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#F8FAFC]"
+              className="ent-input w-full px-3 py-1.5 rounded-lg text-xs text-[#0F172A]"
             />
-            {leadError && <p className="text-[11px] text-rose-300">{leadError}</p>}
+            {leadError && <p className="text-[11px] text-rose-700">{leadError}</p>}
             <button
               type="submit"
-              className="w-full py-1.5 rounded-lg text-xs font-semibold text-white"
+              className="w-full py-1.5 rounded-lg text-xs font-semibold text-[#0F172A]"
               style={{ backgroundColor: primaryColor }}
             >
               Send Request
@@ -205,20 +205,20 @@ export default function RagWidgetClient({
 
       <form
         onSubmit={(e) => void sendMessage(e)}
-        className="p-3 border-t border-white/[0.08] flex gap-2 bg-[#070B15]"
+        className="p-3 border-t border-slate-900/[0.08] flex gap-2 bg-[#F8FAFC]"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a question..."
-          className="ent-input flex-1 px-3 py-2 rounded-xl text-xs text-[#F8FAFC]"
+          className="ent-input flex-1 px-3 py-2 rounded-xl text-xs text-[#0F172A]"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
           aria-label="Send message"
-          className="px-3.5 py-2 rounded-xl text-white disabled:opacity-45"
+          className="px-3.5 py-2 rounded-xl text-[#0F172A] disabled:opacity-45"
           style={{ backgroundColor: primaryColor }}
         >
           <Send className="w-3.5 h-3.5" />

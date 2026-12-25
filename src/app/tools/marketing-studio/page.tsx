@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function MarketingStudioPage() {
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -39,7 +39,7 @@ export default function MarketingStudioPage() {
               Marketing Studio
             </span>
           </h1>
-          <p className="text-base text-[#94A3B8] leading-relaxed">
+          <p className="text-base text-[#475569] leading-relaxed">
             Design Instagram posters, feed ads, Stories, and web banners — plus build campaigns,
             funnels, ad copy, and 30-day content calendars exported to PDF, Excel, or PowerPoint.
           </p>

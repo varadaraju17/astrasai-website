@@ -38,14 +38,14 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
                 className="ent-panel-interactive rounded-2xl p-5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-[#94A3B8] font-medium">{stat.label}</p>
-                  <span className="text-[11px] font-mono text-[#CBD5E1]">{remaining} left</span>
+                  <p className="text-xs text-[#475569] font-medium">{stat.label}</p>
+                  <span className="text-[11px] font-mono text-[#334155]">{remaining} left</span>
                 </div>
-                <p className="text-3xl font-bold text-[#F5F7FB]">
+                <p className="text-3xl font-bold text-[#0F172A]">
                   {stat.used}{' '}
-                  <span className="text-sm font-normal text-[#94A3B8]">/ {stat.limit}</span>
+                  <span className="text-sm font-normal text-[#475569]">/ {stat.limit}</span>
                 </p>
-                <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                <div className="h-2 rounded-full bg-slate-900/[0.05] overflow-hidden">
                   <div
                     className={`h-full rounded-full ${stat.accent} transition-all`}
                     style={{ width: `${pct}%` }}
@@ -62,14 +62,14 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
           href="/demo-preview"
           className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#60A5FA]">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
             Live Tool
           </p>
-          <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center justify-between">
+          <h3 className="text-lg font-bold text-[#0F172A] flex items-center justify-between">
             AI Website Design Preview
-            <ArrowRight className="w-4 h-4 text-[#60A5FA] group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4 text-[#2563EB] group-hover:translate-x-1 transition-transform" />
           </h3>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <p className="text-xs text-[#475569] leading-relaxed">
             Generate a fresh responsive landing page concept and save versions straight to your
             library.
           </p>
@@ -78,14 +78,14 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
           href="/tools"
           className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
             AI Suite
           </p>
-          <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center justify-between">
+          <h3 className="text-lg font-bold text-[#0F172A] flex items-center justify-between">
             Explore Astras AI Lab
-            <ArrowRight className="w-4 h-4 text-[#60A5FA] group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4 text-[#2563EB] group-hover:translate-x-1 transition-transform" />
           </h3>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <p className="text-xs text-[#475569] leading-relaxed">
             Launch Document Studio, SEO &amp; Brand Snapshot, Voice Studio, Invoice Auditor, and
             the unified Agent Hub.
           </p>
