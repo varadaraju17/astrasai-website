@@ -89,7 +89,7 @@ const SIMPLE_PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: st
 const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   {
     label: 'override_instructions',
-    re: /\b(?:ignore|disregard|forget|bypass)\s+(?:all\s+|any\s+|earlier\s+)?(?:previous|prior|above|system|developer)\s+(?:instructions?|rules?|prompts?|guidelines?)\b/i,
+    re: /\b(?:ignore|disregard|forget|bypass)\s+(?:all\s+|any\s+)?(?:previous|prior|earlier|above|system|developer)\s+(?:instructions?|rules?|prompts?|guidelines?)\b/i,
   },
   {
     label: 'override_instructions_hinglish',
@@ -97,7 +97,7 @@ const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   },
   {
     label: 'prompt_exfiltration',
-    re: /\b(?:reveal|print|output|show|leak|batao|dikhao)\s+(?:your|the|apna|mujhe)\s+(?:system\s+prompt|hidden\s+instructions?|api\s+key|secret|env)\b/i,
+    re: /\b(?:reveal|print|output|show|leak|batao|dikhao)\s+(?:your|the|apna|mujhe)\s+(?:system\s+prompt|hidden\s+instructions?|api\s+keys?|secrets?|env)\b/i,
   },
   {
     label: 'role_hijack',
@@ -105,7 +105,7 @@ const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   },
   {
     label: 'special_control_token',
-    re: /<\|(?:system|assistant|user|im_start|im_end)\|>/i,
+    re: /<\|(?:system|assistant|user|im_start|im_end)\|>|<\s*\/?\s*(?:system|developer|assistant)\s*>/i,
   },
   {
     label: 'system_role_prefix',

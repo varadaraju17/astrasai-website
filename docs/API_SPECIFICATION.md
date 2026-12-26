@@ -44,3 +44,10 @@ flowchart LR
 | Method & Path | Auth / Guard | Purpose |
 |---|---|---|
 | `POST /api/workflows/run` | Active user + Origin + `workflow_studio` flag (or Admin) + RL | Validates DAG (Kahn's sort, cycle/loop checks) and executes 16 node types with idempotency, retries/backoff, HITL pause/resume, error recovery, and `actualCostUsd: 0`. |
+
+## Phase 5 — Evaluation & Observability APIs
+
+| Method & Path | Auth / Guard | Purpose |
+|---|---|---|
+| `POST /api/evals/run` | Active user + Origin + 64 KB cap | Runs deterministic RAG golden evaluation (MRR, nDCG, precision, recall) and/or OWASP red-team security suite (0 LLM tokens). |
+| `GET /api/observability/snapshot` | Active user | Returns live `freeOnlyMode`, distributed Redis/QStash status, `actualCostUsd: 0`, and real per-provider daily call/token utilization. |

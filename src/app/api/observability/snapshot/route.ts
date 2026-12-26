@@ -1,0 +1,35 @@
+import { NextResponse } from 'next/server';
+import { requireActiveUser } from '@/lib/auth/authorize';
+import { listPublicGatewayModels } from '@/lib/ai/gateway/router';
+import {
+  getProviderBudgetSnapshot,
+  isDistributedBudgetConfigured,
+  isFreeOnlyMode,
+} from '@/lib/security/providerBudget';
+import { isQStashConfigured } from '@/lib/queue/qstash';
+
+export async function GET(req: Request) {
+  const auth = await requireActiveUser(req);
+  if ('response' in auth) return auth.response;
+
+  try {
+    const budgets = await getProviderBudgetSnapshot();
+    const models = listPublicGatewayModels();
+    return NextResponse.json(
+      {
+        capturedAt: new Date().toISOString(),
+        freeOnlyMode: isFreeOnlyMode(),
+        distributedRedisConfigured: isDistributedBudgetConfigured(),
+        qstashConfigured: isQStashConfigured(),
+        actualCostUsd: 0,
+        configuredProvidersCount: new Set(models.filter((m) => m.configured).map((m) => m.provider))
+          .size,
+        budgets,
+        models,
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch {
+    return NextResponse.json({ error: 'Unable to load observability snapshot.' }, { status: 500 });
+  }
+}

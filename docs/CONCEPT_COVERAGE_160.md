@@ -66,4 +66,12 @@ Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 worki
 | 12–13 | Idempotency & Retries / Backoff | VERIFIED (unit-tested) | `src/lib/workflows/engine.ts` (`idempotencyKey`, exponential backoff) |
 | 74–77 | State/Checkpoints, HITL, Error Recovery | VERIFIED (unit-tested) | `/workspace/workflows`, `validator.ts` (Kahn DAG), `engine.ts` (`error_handler`, approval pause/resume) |
 
+## Phase 5 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 81, 88–89, 92–93 | Golden Datasets, Context Precision, CI Evals | VERIFIED (unit-tested) | `/workspace/evals`, `/api/evals/run`, `tests/phase5-governance.test.ts` |
+| 107–108, 118, 160 | TTFT, P50/P95/P99, Observability, FinOps | VERIFIED (unit-tested + UI) | `src/lib/observability/metrics.ts`, `/api/observability/snapshot`, `/workspace/observability` |
+| 121–124, 140 | Injection, Jailbreaks, OWASP LLM Top 10, Red Team | VERIFIED (unit-tested) | `src/lib/security/redTeam.ts`, `/workspace/security`, `docs/SECURITY_THREAT_MODEL.md` |
+
 *Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*
