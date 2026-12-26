@@ -52,6 +52,18 @@ export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = 
     trainsOnData: true,
   },
   'openrouter:openrouter/free': { rpd: 50, tpd: 200_000, rpm: 20, freeTier: true },
+  'cloudflare:@cf/meta/llama-3.1-8b-instruct': {
+    rpd: 120,
+    tpd: 300_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'cloudflare:@cf/openai/gpt-oss-20b': {
+    rpd: 100,
+    tpd: 250_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
 };
 
 export const SOFT_LIMIT_PCT = 80;

@@ -37,4 +37,16 @@ Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 worki
 | 132 | Workspace / Agent Authorization | VERIFIED (unit-tested) | `src/lib/workspace/rbac.ts` (`hasWorkspacePermission`, `canAssignWorkspaceRole`, `assertWorkspaceTenantMatch`) |
 | 138 | Tamper-Evident Audit Logs | VERIFIED (unit-tested) | `src/lib/workspace/auditLog.ts` (SHA-256 hash chain + `verifyAuditChain`) |
 
+## Phase 2 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 26 | Temperature / Top-p | VERIFIED (unit-tested + UI) | `/workspace/playground` + `src/lib/ai/gateway/execute.ts` |
+| 59–60 | Recall@k, MRR & nDCG | VERIFIED (unit-tested) | `src/lib/agent/rag/evalRunner.ts` + `tests/phase2-platform.test.ts` |
+| 88 | Context Precision | VERIFIED (unit-tested) | `src/lib/agent/rag/evalRunner.ts` (`avgContextPrecision`) |
+| 101–102 | Model Routing & Fallbacks | VERIFIED (unit-tested) | `src/lib/ai/gateway/{modelRegistry,router,execute}.ts` (Groq/Gemini/OpenRouter/Cloudflare text) |
+| 109 | LLM Gateway | VERIFIED (unit-tested) | `/api/gateway/{models,chat}` + `src/lib/ai/gateway/*` |
+| 119 | Cost per Request | VERIFIED (shadow USD) | `estimateShadowCostUsd()` + `actualCostUsd: 0` |
+| 128 | Confidential Routing Gate | VERIFIED (unit-tested) | `selectGatewayCandidates({ isConfidential: true })` excludes `trainsOnData` tiers |
+
 *Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*

@@ -84,7 +84,7 @@ test.describe('Astras AI smoke suite', () => {
 
     const [home] = await Promise.all([
       documentResponse(page, '/'),
-      page.locator('footer a[href="/"]').first().click(),
+      page.locator('header a[href="/"]').first().click(),
     ]);
     expect(home.status()).toBe(200);
     const publicPolicy = (await home.headerValue('content-security-policy')) ?? '';

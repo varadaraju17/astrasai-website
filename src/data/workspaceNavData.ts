@@ -31,10 +31,10 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       {
         id: 'playground',
         label: 'AI Playground',
-        href: '/agent',
+        href: '/workspace/playground',
         status: 'beta',
         phase: 'Phase 2',
-        description: 'Currently backed by Agent Hub; multi-model compare planned in Phase 2.',
+        description: 'Multi-model comparison, sampling controls, JSON mode & confidential gate.',
       },
       {
         id: 'agent-studio',

@@ -1,0 +1,381 @@
+import {
+  COMPLETION_USAGE_FIELDS,
+  GEMINI_USAGE_FIELDS,
+  logAiTelemetry,
+  parseRetryAfterSeconds,
+  readProviderUsage,
+} from '@/lib/ai/telemetry';
+import {
+  recordProviderTokens,
+  reserveModelCall,
+  tripModelCooldown,
+} from '@/lib/security/providerBudget';
+import { estimateShadowCostUsd, type GatewayModelSpec } from '@/lib/ai/gateway/modelRegistry';
+import { selectGatewayCandidates } from '@/lib/ai/gateway/router';
+import type { ModelTier } from '@/lib/ai/tieredModels';
+
+export interface GatewayChatRequest {
+  prompt: string;
+  systemPrompt?: string;
+  preferredModelId?: string;
+  tier?: ModelTier;
+  temperature?: number;
+  topP?: number;
+  maxTokens?: number;
+  jsonMode?: boolean;
+  isConfidential?: boolean;
+  requestId?: string;
+  signal?: AbortSignal;
+}
+
+export interface GatewayChatResponse {
+  ok: boolean;
+  text: string;
+  modelId: string;
+  provider: string;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  shadowCostUsd: number;
+  actualCostUsd: 0;
+  error?: string;
+  status?: number;
+}
+
+async function callOpenAiCompatible(params: {
+  url: string;
+  apiKey: string;
+  spec: GatewayModelSpec;
+  prompt: string;
+  systemPrompt?: string;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  jsonMode: boolean;
+  signal: AbortSignal;
+}): Promise<{
+  ok: boolean;
+  status: number;
+  text: string;
+  usage?: ReturnType<typeof readProviderUsage>;
+  retryAfter?: string | null;
+}> {
+  const messages = [
+    ...(params.systemPrompt ? [{ role: 'system', content: params.systemPrompt }] : []),
+    { role: 'user', content: params.prompt },
+  ];
+  const res = await fetch(params.url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: params.spec.model,
+      messages,
+      temperature: params.temperature,
+      top_p: params.topP,
+      max_tokens: Math.min(params.maxTokens, params.spec.maxOutputTokens),
+      ...(params.jsonMode && params.spec.supportsJsonMode
+        ? { response_format: { type: 'json_object' } }
+        : {}),
+    }),
+    signal: params.signal,
+  });
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
+  }
+  const data = (await res.json().catch(() => null)) as {
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: unknown;
+  } | null;
+  const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
+  return {
+    ok: Boolean(text),
+    status: text ? 200 : 502,
+    text,
+    usage: readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS),
+  };
+}
+
+async function callGemini(params: {
+  apiKey: string;
+  spec: GatewayModelSpec;
+  prompt: string;
+  systemPrompt?: string;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  jsonMode: boolean;
+  signal: AbortSignal;
+}): Promise<{
+  ok: boolean;
+  status: number;
+  text: string;
+  usage?: ReturnType<typeof readProviderUsage>;
+  retryAfter?: string | null;
+}> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.spec.model)}:generateContent`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': params.apiKey,
+    },
+    body: JSON.stringify({
+      ...(params.systemPrompt
+        ? { systemInstruction: { parts: [{ text: params.systemPrompt }] } }
+        : {}),
+      contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+      generationConfig: {
+        temperature: params.temperature,
+        topP: params.topP,
+        maxOutputTokens: Math.min(params.maxTokens, params.spec.maxOutputTokens),
+        ...(params.jsonMode ? { responseMimeType: 'application/json' } : {}),
+      },
+    }),
+    signal: params.signal,
+  });
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
+  }
+  const data = (await res.json().catch(() => null)) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: unknown;
+  } | null;
+  const text =
+    data?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('')
+      .trim() ?? '';
+  return {
+    ok: Boolean(text),
+    status: text ? 200 : 502,
+    text,
+    usage: readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS),
+  };
+}
+
+async function callCloudflareText(params: {
+  accountId: string;
+  apiToken: string;
+  spec: GatewayModelSpec;
+  prompt: string;
+  systemPrompt?: string;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  signal: AbortSignal;
+}): Promise<{
+  ok: boolean;
+  status: number;
+  text: string;
+  usage?: ReturnType<typeof readProviderUsage>;
+  retryAfter?: string | null;
+}> {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(params.accountId)}/ai/run/${params.spec.model}`;
+  const messages = [
+    ...(params.systemPrompt ? [{ role: 'system', content: params.systemPrompt }] : []),
+    { role: 'user', content: params.prompt },
+  ];
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.apiToken}`,
+    },
+    body: JSON.stringify({
+      messages,
+      temperature: params.temperature,
+      top_p: params.topP,
+      max_tokens: Math.min(params.maxTokens, params.spec.maxOutputTokens),
+    }),
+    signal: params.signal,
+  });
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
+  }
+  const data = (await res.json().catch(() => null)) as {
+    result?: { response?: string };
+  } | null;
+  const text = data?.result?.response?.trim() ?? '';
+  return { ok: Boolean(text), status: text ? 200 : 502, text };
+}
+
+/**
+ * Executes a bounded, strictly free-only LLM chat call with automatic fallback
+ * across healthy free-tier providers and zero risk of billed inference.
+ */
+export async function executeGatewayChat(req: GatewayChatRequest): Promise<GatewayChatResponse> {
+  const requestId = req.requestId || 'gateway';
+  const temperature = Math.min(1.5, Math.max(0, req.temperature ?? 0.4));
+  const topP = Math.min(1, Math.max(0.05, req.topP ?? 0.95));
+  const maxTokens = Math.min(4_096, Math.max(64, Math.floor(req.maxTokens ?? 1_024)));
+  const jsonMode = Boolean(req.jsonMode);
+
+  const candidates = await selectGatewayCandidates({
+    preferredModelId: req.preferredModelId,
+    tier: req.tier,
+    isConfidential: req.isConfidential,
+    requireJsonMode: jsonMode,
+  });
+
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      text: '',
+      modelId: 'none',
+      provider: 'none',
+      latencyMs: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      shadowCostUsd: 0,
+      actualCostUsd: 0,
+      status: 503,
+      error: req.isConfidential
+        ? 'No zero-training free provider is currently available for confidential prompts.'
+        : 'No free-tier AI provider is currently available.',
+    };
+  }
+
+  for (const spec of candidates) {
+    if (req.signal?.aborted) break;
+    const budget = await reserveModelCall(spec.provider, spec.model, {
+      signal: req.signal,
+      estimatedTokens:
+        Math.ceil((req.prompt.length + (req.systemPrompt?.length ?? 0)) / 4) + maxTokens,
+      isConfidential: req.isConfidential,
+    });
+    if (!budget.ok) continue;
+
+    const started = Date.now();
+    const attemptSignal = req.signal
+      ? AbortSignal.any([req.signal, AbortSignal.timeout(22_000)])
+      : AbortSignal.timeout(22_000);
+
+    try {
+      const outcome =
+        spec.provider === 'groq'
+          ? await callOpenAiCompatible({
+              url: 'https://api.groq.com/openai/v1/chat/completions',
+              apiKey: process.env.GROQ_API_KEY?.trim() || '',
+              spec,
+              prompt: req.prompt,
+              systemPrompt: req.systemPrompt,
+              temperature,
+              topP,
+              maxTokens,
+              jsonMode,
+              signal: attemptSignal,
+            })
+          : spec.provider === 'openrouter'
+            ? await callOpenAiCompatible({
+                url: 'https://openrouter.ai/api/v1/chat/completions',
+                apiKey: process.env.OPENROUTER_API_KEY?.trim() || '',
+                spec,
+                prompt: req.prompt,
+                systemPrompt: req.systemPrompt,
+                temperature,
+                topP,
+                maxTokens,
+                jsonMode,
+                signal: attemptSignal,
+              })
+            : spec.provider === 'gemini'
+              ? await callGemini({
+                  apiKey: process.env.GEMINI_API_KEY?.trim() || '',
+                  spec,
+                  prompt: req.prompt,
+                  systemPrompt: req.systemPrompt,
+                  temperature,
+                  topP,
+                  maxTokens,
+                  jsonMode,
+                  signal: attemptSignal,
+                })
+              : await callCloudflareText({
+                  accountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
+                  apiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
+                  spec,
+                  prompt: req.prompt,
+                  systemPrompt: req.systemPrompt,
+                  temperature,
+                  topP,
+                  maxTokens,
+                  signal: attemptSignal,
+                });
+
+      const latencyMs = Date.now() - started;
+      const promptTokens = outcome.usage?.promptTokens ?? 0;
+      const completionTokens = outcome.usage?.completionTokens ?? 0;
+      const totalTokens = outcome.usage?.totalTokens ?? promptTokens + completionTokens;
+      if (totalTokens > 0) {
+        void recordProviderTokens(spec.provider, totalTokens).catch(() => {});
+      }
+
+      logAiTelemetry({
+        requestId,
+        route: '/api/gateway/chat',
+        provider: spec.provider,
+        model: spec.model,
+        latencyMs,
+        ok: outcome.ok,
+        fallbackReason: outcome.ok ? undefined : `http_${outcome.status}`,
+        usage: outcome.usage,
+      });
+
+      if (outcome.ok) {
+        return {
+          ok: true,
+          text: outcome.text,
+          modelId: spec.id,
+          provider: spec.provider,
+          latencyMs,
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          shadowCostUsd: estimateShadowCostUsd(spec, promptTokens, completionTokens),
+          actualCostUsd: 0,
+          status: 200,
+        };
+      }
+
+      if (outcome.status === 429 || outcome.status === 503) {
+        const secs = parseRetryAfterSeconds(outcome.retryAfter ?? null, 45);
+        void tripModelCooldown(spec.provider, spec.model, secs, `http_${outcome.status}`).catch(
+          () => {}
+        );
+      }
+    } catch {
+      logAiTelemetry({
+        requestId,
+        route: '/api/gateway/chat',
+        provider: spec.provider,
+        model: spec.model,
+        latencyMs: Date.now() - started,
+        ok: false,
+        fallbackReason: 'network_or_timeout',
+      });
+    }
+  }
+
+  return {
+    ok: false,
+    text: '',
+    modelId: 'none',
+    provider: 'none',
+    latencyMs: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    shadowCostUsd: 0,
+    actualCostUsd: 0,
+    status: 503,
+    error: 'All eligible free-tier providers are temporarily unavailable or at capacity.',
+  };
+}
