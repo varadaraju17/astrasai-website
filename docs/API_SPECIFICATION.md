@@ -38,3 +38,9 @@ flowchart LR
 | `GET /api/mcp` | Public | Returns stateless MCP `2026-07-28` server metadata & public zero-cost tool catalog. |
 | `POST /api/mcp` | IP RL (30/min) + 256 KB cap + optional session | JSON-RPC 2.0 dispatcher (`initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`). Unauthenticated callers may only run zero-cost read-only tools. |
 | `POST /api/orchestrator/run` | Active user + Origin + `agent_studio` flag (or Admin) + RL | Runs bounded orchestrator-worker pipeline (0-token workers → compaction → HITL gate → free-only synthesis → 0-token verifier + checkpoint). |
+
+## Phase 4 — Visual Workflow Studio APIs
+
+| Method & Path | Auth / Guard | Purpose |
+|---|---|---|
+| `POST /api/workflows/run` | Active user + Origin + `workflow_studio` flag (or Admin) + RL | Validates DAG (Kahn's sort, cycle/loop checks) and executes 16 node types with idempotency, retries/backoff, HITL pause/resume, error recovery, and `actualCostUsd: 0`. |

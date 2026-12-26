@@ -47,10 +47,10 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       {
         id: 'workflow-studio',
         label: 'Workflow Studio',
-        href: '/workspace#workflows',
-        status: 'planned',
+        href: '/workspace/workflows',
+        status: 'beta',
         phase: 'Phase 4',
-        description: 'Visual DAG builder with retries, checkpoints, and run tracing.',
+        description: 'React Flow DAG builder with 16 nodes, retries, checkpoints & trace overlay.',
       },
       {
         id: 'knowledge-hub',

@@ -59,4 +59,11 @@ Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 worki
 | 74–76 | Checkpoints, HITL & Stop Conditions | VERIFIED (unit-tested) | `engine.ts` (`maxSteps`, `tokenBudget`, `awaiting_approval` pause/resume) |
 | 129, 135 | Least-Privilege Tools & MCP Trust | VERIFIED (unit-tested) | Per-agent `allowedTools` + `validateRemoteMcpEndpoint()` |
 
+## Phase 4 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 12–13 | Idempotency & Retries / Backoff | VERIFIED (unit-tested) | `src/lib/workflows/engine.ts` (`idempotencyKey`, exponential backoff) |
+| 74–77 | State/Checkpoints, HITL, Error Recovery | VERIFIED (unit-tested) | `/workspace/workflows`, `validator.ts` (Kahn DAG), `engine.ts` (`error_handler`, approval pause/resume) |
+
 *Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*
