@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
 import { z } from 'zod';
-import type { AgentSkillId, SystemSettings } from '@/types';
+import type { AgentSkillId, EnterpriseFeatureFlagId, SystemSettings } from '@/types';
 import { getAdminDb } from '@/lib/firebase/admin';
 
 const enabledSkillsPatchSchema = z
@@ -19,6 +19,21 @@ const enabledSkillsPatchSchema = z
   })
   .strict();
 
+const featureFlagsPatchSchema = z
+  .object({
+    workspace_os: z.boolean().optional(),
+    playground: z.boolean().optional(),
+    agent_studio: z.boolean().optional(),
+    workflow_studio: z.boolean().optional(),
+    mcp_hub: z.boolean().optional(),
+    eval_studio: z.boolean().optional(),
+    model_lab: z.boolean().optional(),
+    security_lab: z.boolean().optional(),
+    observability: z.boolean().optional(),
+    dark_mode: z.boolean().optional(),
+  })
+  .strict();
+
 export const DEFAULT_ENABLED_SKILLS: Record<AgentSkillId, boolean> = {
   chat: true,
   fetch_url: true,
@@ -33,11 +48,26 @@ export const DEFAULT_ENABLED_SKILLS: Record<AgentSkillId, boolean> = {
   rag_sandbox: false,
 };
 
+// All incomplete / experimental enterprise modules ship dark by default.
+export const DEFAULT_FEATURE_FLAGS: Record<EnterpriseFeatureFlagId, boolean> = {
+  workspace_os: false,
+  playground: false,
+  agent_studio: false,
+  workflow_studio: false,
+  mcp_hub: false,
+  eval_studio: false,
+  model_lab: false,
+  security_lab: false,
+  observability: false,
+  dark_mode: false,
+};
+
 export const settingsPatchSchema = z.object({
   demoEnabled: z.boolean().optional(),
   askEnabled: z.boolean().optional(),
   agentEnabled: z.boolean().optional(),
   enabledSkills: enabledSkillsPatchSchema.optional(),
+  featureFlags: featureFlagsPatchSchema.optional(),
   maintenanceMessage: z.string().trim().max(240).optional(),
   demoDailyLimit: z.number().int().min(1).max(100_000).optional(),
   askDailyLimit: z.number().int().min(1).max(500_000).optional(),
@@ -60,6 +90,7 @@ export function getDefaultSystemSettings(): SystemSettings {
     askEnabled: true,
     agentEnabled: true,
     enabledSkills: { ...DEFAULT_ENABLED_SKILLS },
+    featureFlags: { ...DEFAULT_FEATURE_FLAGS },
     maintenanceMessage: '',
     demoDailyLimit: configuredCap(process.env.DEMO_GLOBAL_DAILY_LIMIT, 200, 100_000),
     askDailyLimit: configuredCap(process.env.ASK_GLOBAL_DAILY_LIMIT, 1500, 500_000),
@@ -73,6 +104,15 @@ export function isSkillEnabled(settings: SystemSettings, skillId: AgentSkillId):
   const overrides = settings.enabledSkills || {};
   if (typeof overrides[skillId] === 'boolean') return overrides[skillId];
   return DEFAULT_ENABLED_SKILLS[skillId];
+}
+
+export function isFeatureEnabled(
+  settings: SystemSettings,
+  flagId: EnterpriseFeatureFlagId
+): boolean {
+  const overrides = settings.featureFlags || {};
+  if (typeof overrides[flagId] === 'boolean') return overrides[flagId];
+  return DEFAULT_FEATURE_FLAGS[flagId];
 }
 
 const SETTINGS_CACHE_TTL_MS = 5_000;
@@ -110,6 +150,10 @@ export async function getSystemSettings(): Promise<SystemSettings> {
             enabledSkills: {
               ...DEFAULT_ENABLED_SKILLS,
               ...(validated.enabledSkills || {}),
+            },
+            featureFlags: {
+              ...DEFAULT_FEATURE_FLAGS,
+              ...(validated.featureFlags || {}),
             },
             updatedAt,
             updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : 'system',

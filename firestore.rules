@@ -53,6 +53,10 @@ rules_version = '2';
 //   - rag_widgets (embeddable RAG widget configs)
 //   - rag_leads (captured lead PII from RAG widgets)
 //   - rag_eval_cases (golden QA evaluation test cases)
+//   - orgs (fields: id, name, ownerUid, plan, createdAt, updatedAt)
+//   - workspaces (fields: id, orgId, name, slug, ownerUid, description, quota, auditSeq, auditLastHash, createdAt, updatedAt)
+//   - workspace_members (doc id {workspaceId}__{userId}; fields: id, orgId, workspaceId, userId, email, role, addedBy, createdAt; PII)
+//   - workspace_audit_logs (SHA-256 hash-chained audit trail; fields: id, seq, orgId, workspaceId, actorUid, actorEmail, action, target, details, prevHash, hash, createdAt)
 // ===============================================================
 
 service cloud.firestore {
@@ -124,6 +128,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /rag_eval_cases/{caseId} {
+      allow read, write: if false;
+    }
+
+    // Enterprise Workspace collections (orgs, workspaces, members, audit logs):
+    // server-only via authenticated Next.js API routes using Firebase Admin SDK.
+    match /orgs/{orgId} {
+      allow read, write: if false;
+    }
+    match /workspaces/{workspaceId} {
+      allow read, write: if false;
+    }
+    match /workspace_members/{memberId} {
+      allow read, write: if false;
+    }
+    match /workspace_audit_logs/{logId} {
       allow read, write: if false;
     }
 

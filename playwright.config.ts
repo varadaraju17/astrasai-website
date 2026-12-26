@@ -25,5 +25,9 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    env: {
+      ...process.env,
+      ALLOWED_EXTRA_ORIGINS: process.env.ALLOWED_EXTRA_ORIGINS || baseURL,
+    },
   },
 });

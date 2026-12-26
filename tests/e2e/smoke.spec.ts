@@ -40,7 +40,7 @@ test.describe('Astras AI smoke suite', () => {
   test('/demo-preview gates unauthenticated visitors', async ({ page }) => {
     await page.goto('/demo-preview');
     await expect(page.locator('main')).toHaveCount(1);
-    await expect(page.getByText(/Sign In Free/i).first()).toBeVisible();
+    await expect(page.getByText(/Sign in to generate/i).first()).toBeVisible();
   });
 
   test('demo generation distinguishes an unauthenticated request from a forbidden origin', async ({
@@ -75,12 +75,12 @@ test.describe('Astras AI smoke suite', () => {
 
     const [preview] = await Promise.all([
       documentResponse(page, '/demo-preview'),
-      page.locator('footer').getByRole('link', { name: 'Live Demo', exact: true }).click(),
+      page.locator('footer').getByRole('link', { name: 'Website Builder', exact: true }).click(),
     ]);
     expect(preview.status()).toBe(200);
     const previewPolicy = (await preview.headerValue('content-security-policy')) ?? '';
     for (const host of previewHosts) expect(previewPolicy).toContain(host);
-    await expect(page.getByText(/Sign In Free/i).first()).toBeVisible();
+    await expect(page.getByText(/Sign in to generate/i).first()).toBeVisible();
 
     const [home] = await Promise.all([
       documentResponse(page, '/'),

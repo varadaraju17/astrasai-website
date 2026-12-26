@@ -29,4 +29,12 @@ Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 worki
 | 128 | Data Leakage (Confidential Gate) | VERIFIED (unit-tested) | `isApprovedFreeModel(..., { isConfidential: true })` blocks `trainsOnData` tiers |
 | 139 | Rate-Limit / CORS Abuse | VERIFIED (unit-tested) | `src/app/api/tools/rag-widget-chat/route.ts` `OPTIONS` + empty-allowlist guard |
 
+## Phase 1 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 113 | Multi-Tenant Design | VERIFIED (unit-tested) | `src/lib/workspace/{types,rbac,store}.ts`, `/api/workspaces/**`, `firestore.indexes.json` |
+| 132 | Workspace / Agent Authorization | VERIFIED (unit-tested) | `src/lib/workspace/rbac.ts` (`hasWorkspacePermission`, `canAssignWorkspaceRole`, `assertWorkspaceTenantMatch`) |
+| 138 | Tamper-Evident Audit Logs | VERIFIED (unit-tested) | `src/lib/workspace/auditLog.ts` (SHA-256 hash chain + `verifyAuditChain`) |
+
 *Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*

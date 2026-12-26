@@ -73,11 +73,24 @@ export type AgentSkillId =
   | 'voice_studio'
   | 'rag_sandbox';
 
+export type EnterpriseFeatureFlagId =
+  | 'workspace_os'
+  | 'playground'
+  | 'agent_studio'
+  | 'workflow_studio'
+  | 'mcp_hub'
+  | 'eval_studio'
+  | 'model_lab'
+  | 'security_lab'
+  | 'observability'
+  | 'dark_mode';
+
 export interface SystemSettings {
   demoEnabled: boolean;
   askEnabled: boolean;
   agentEnabled?: boolean;
   enabledSkills?: Partial<Record<AgentSkillId, boolean>>;
+  featureFlags?: Partial<Record<EnterpriseFeatureFlagId, boolean>>;
   maintenanceMessage: string;
   demoDailyLimit: number;
   askDailyLimit: number;

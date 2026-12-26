@@ -1,0 +1,157 @@
+export type WorkspaceNavStatus = 'live' | 'beta' | 'planned';
+
+export interface WorkspaceNavItem {
+  id: string;
+  label: string;
+  href: string;
+  status: WorkspaceNavStatus;
+  phase: string;
+  description: string;
+}
+
+export interface WorkspaceNavGroup {
+  id: 'workspace' | 'developer' | 'organization';
+  title: string;
+  items: WorkspaceNavItem[];
+}
+
+export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
+  {
+    id: 'workspace',
+    title: 'Workspace',
+    items: [
+      {
+        id: 'overview',
+        label: 'Overview',
+        href: '/workspace',
+        status: 'live',
+        phase: 'Phase 1',
+        description: 'Multi-tenant command surface, active modules, and rollout status.',
+      },
+      {
+        id: 'playground',
+        label: 'AI Playground',
+        href: '/agent',
+        status: 'beta',
+        phase: 'Phase 2',
+        description: 'Currently backed by Agent Hub; multi-model compare planned in Phase 2.',
+      },
+      {
+        id: 'agent-studio',
+        label: 'Agent Studio',
+        href: '/agent',
+        status: 'planned',
+        phase: 'Phase 3',
+        description: 'Custom agents, memory, tool allowlists, checkpoints, and HITL approvals.',
+      },
+      {
+        id: 'workflow-studio',
+        label: 'Workflow Studio',
+        href: '/workspace#workflows',
+        status: 'planned',
+        phase: 'Phase 4',
+        description: 'Visual DAG builder with retries, checkpoints, and run tracing.',
+      },
+      {
+        id: 'knowledge-hub',
+        label: 'Knowledge Hub',
+        href: '/tools/rag-sandbox',
+        status: 'live',
+        phase: 'Phase 2',
+        description: 'Hybrid BM25 + vector RAG, citations, ACL tags, and embeddable widgets.',
+      },
+      {
+        id: 'document-intelligence',
+        label: 'Document Intelligence',
+        href: '/tools/doc-studio',
+        status: 'live',
+        phase: 'Phase 2',
+        description: 'Parse files, extract structured tables, and export PDF/XLSX/DOCX/PPTX.',
+      },
+    ],
+  },
+  {
+    id: 'developer',
+    title: 'Developer Tools',
+    items: [
+      {
+        id: 'ai-gateway',
+        label: 'AI Gateway',
+        href: '/admin',
+        status: 'beta',
+        phase: 'Phase 2',
+        description: 'Free-only model lock, per-model RPD/TPD budgets, and kill switches.',
+      },
+      {
+        id: 'mcp-integrations',
+        label: 'MCP Integrations',
+        href: '/workspace#mcp',
+        status: 'planned',
+        phase: 'Phase 3',
+        description: 'Stateless MCP server (/api/mcp) built on the shared Zod tool registry.',
+      },
+      {
+        id: 'evaluation-studio',
+        label: 'Evaluation Studio',
+        href: '/tools/rag-sandbox',
+        status: 'beta',
+        phase: 'Phase 5',
+        description: 'Golden dataset retrieval checks; full CI judge suite planned in Phase 5.',
+      },
+      {
+        id: 'model-lab',
+        label: 'Model Engineering Lab',
+        href: '/workspace#model-lab',
+        status: 'planned',
+        phase: 'Phase 6',
+        description: 'Tokenization, attention, VRAM/cost calculators, and Ollama experiments.',
+      },
+      {
+        id: 'security-lab',
+        label: 'Security Lab',
+        href: '/workspace#security',
+        status: 'planned',
+        phase: 'Phase 5',
+        description: 'OWASP LLM Top 10 tests, red-team corpus, and hash-chained audit checks.',
+      },
+      {
+        id: 'observability',
+        label: 'Observability',
+        href: '/admin',
+        status: 'beta',
+        phase: 'Phase 5',
+        description: 'Provider health and request tracing; TTFT/P95/P99 FinOps in Phase 5.',
+      },
+    ],
+  },
+  {
+    id: 'organization',
+    title: 'Organization',
+    items: [
+      {
+        id: 'team-management',
+        label: 'Team Management',
+        href: '/workspace#organization',
+        status: 'beta',
+        phase: 'Phase 1',
+        description: 'Workspace API live (/api/workspaces); RBAC roles & owner protections.',
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        href: '/dashboard',
+        status: 'live',
+        phase: 'Phase 1',
+        description: 'Profile, privacy, saved previews, and workspace preferences.',
+      },
+      {
+        id: 'usage-quotas',
+        label: 'Usage and Quotas',
+        href: '/dashboard',
+        status: 'live',
+        phase: 'Phase 1',
+        description: 'Live daily quotas, free-tier enforcement, and ₹0 spend lock.',
+      },
+    ],
+  },
+];
