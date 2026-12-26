@@ -50,6 +50,19 @@ export interface ProviderBudgetStatus {
   autoMaintenance?: boolean;
   retryAfterIso?: string;
   tokensUsed?: number;
+  storageMode?: 'redis' | 'local-fallback';
+}
+
+function isProductionLike(): boolean {
+  return (
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview'
+  );
+}
+
+export function isDistributedBudgetConfigured(): boolean {
+  return getValidatedRedisConfig() !== null;
 }
 
 function getValidatedRedisConfig(): { url: string; token: string } | null {
@@ -238,9 +251,21 @@ export async function recordProviderTokens(provider: AiProviderId, tokens: numbe
         signal: AbortSignal.timeout(2000),
       });
       if (res.ok) return;
+      emitThrottledWarning(
+        `redis-tokens:${provider}:http`,
+        `Provider token counter degraded to per-instance memory (${provider}, HTTP ${res.status}).`
+      );
     } catch {
-      // Fall through to local counter
+      emitThrottledWarning(
+        `redis-tokens:${provider}:error`,
+        `Provider token counter degraded to per-instance memory (${provider}, network error).`
+      );
     }
+  } else if (isProductionLike()) {
+    emitThrottledWarning(
+      'redis-tokens:missing',
+      'Distributed Redis missing in production; provider token counters are per-instance.'
+    );
   }
 
   const key = `provider-tokens:${provider}:${day}`;
@@ -275,10 +300,18 @@ export async function tripModelCooldown(
   );
 
   const redis = getValidatedRedisConfig();
-  if (!redis) return;
+  if (!redis) {
+    if (isProductionLike()) {
+      emitThrottledWarning(
+        'redis-cooldown:missing',
+        'Distributed Redis missing in production; model cooldowns are per-instance.'
+      );
+    }
+    return;
+  }
   try {
     const redisKey = `${getKeyPrefix()}${localKey}`;
-    await fetch(`${redis.url}/pipeline`, {
+    const res = await fetch(`${redis.url}/pipeline`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${redis.token}`,
@@ -287,8 +320,17 @@ export async function tripModelCooldown(
       body: JSON.stringify([['SET', redisKey, '1', 'EX', clamped]]),
       signal: AbortSignal.timeout(1500),
     });
+    if (!res.ok) {
+      emitThrottledWarning(
+        `redis-cooldown:${provider}:http`,
+        `Model cooldown write degraded to per-instance memory (${provider}, HTTP ${res.status}).`
+      );
+    }
   } catch {
-    // Best-effort distributed cooldown; local map remains active.
+    emitThrottledWarning(
+      `redis-cooldown:${provider}:error`,
+      `Model cooldown write degraded to per-instance memory (${provider}, network error).`
+    );
   }
 }
 
@@ -307,10 +349,20 @@ export async function isModelOnCooldown(provider: AiProviderId, model: string): 
       headers: { Authorization: `Bearer ${redis.token}` },
       signal: AbortSignal.timeout(1500),
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      emitThrottledWarning(
+        `redis-cooldown-read:${provider}:http`,
+        `Model cooldown check degraded to per-instance memory (${provider}, HTTP ${res.status}).`
+      );
+      return false;
+    }
     const data = (await res.json()) as { result?: unknown; error?: unknown } | null;
     return Boolean(data && !data.error && data.result !== null && data.result !== undefined);
   } catch {
+    emitThrottledWarning(
+      `redis-cooldown-read:${provider}:error`,
+      `Model cooldown check degraded to per-instance memory (${provider}, network error).`
+    );
     return false;
   }
 }
@@ -401,6 +453,10 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
     Promise.all(ALL_PROVIDERS.map((provider) => getTokenCount(provider, day))),
   ]);
 
+  const storageMode: 'redis' | 'local-fallback' = getValidatedRedisConfig()
+    ? 'redis'
+    : 'local-fallback';
+
   return ALL_PROVIDERS.map((provider, idx) => {
     const limit = getProviderDailyLimit(provider);
     const used = counts[idx] ?? 0;
@@ -417,6 +473,7 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
       autoMaintenance,
       ...(autoMaintenance ? { retryAfterIso } : {}),
       tokensUsed: tokenCounts[idx] ?? 0,
+      storageMode,
     };
   });
 }

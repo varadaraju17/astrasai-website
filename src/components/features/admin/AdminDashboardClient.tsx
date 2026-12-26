@@ -191,7 +191,7 @@ export default function AdminDashboardClient() {
 
   if (loading || !profile || profile.role !== 'admin') {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-[#94A3B8] text-sm gap-2">
+      <div className="flex-1 flex items-center justify-center text-[#4F6E79] text-sm gap-2">
         <Loader2 className="w-4 h-4 animate-spin" />
         Verifying admin access...
       </div>
@@ -199,139 +199,155 @@ export default function AdminDashboardClient() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="ent-panel rounded-[26px] border-emerald-500/25 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Admin Control Center
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      {/* Crisp 48px Aurora Porcelain workspace bar */}
+      <div className="h-12 px-4 sm:px-5 border-b border-slate-200/80 porcelain-sidebar flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-6 h-6 rounded-md bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+          </div>
+          <h1 className="text-[13px] font-semibold text-[#07212B] truncate">Admin Console</h1>
+          <span className="hidden lg:inline text-[12px] text-[#5B7883] truncate">
+            · Astras AI Operations
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight">
-            Astras AI Operations
-          </h1>
-          <p className="text-xs text-[#94A3B8]">
-            Manage users, quotas, kill switches, live service health, and audit logs.
-          </p>
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-[10px] font-medium text-emerald-700 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            Live
+          </span>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={busy || actionPending}
             onClick={() => void loadAll()}
-            className="px-4 py-2 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg border border-[#07212B]/10 bg-white hover:border-[#0C7C92]/45 text-xs font-medium text-[#31525E] hover:text-[#07212B] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </button>
-          <Link href="/dashboard" className="aurora-btn px-4 py-2 rounded-xl text-xs font-semibold">
+          <Link
+            href="/dashboard"
+            className="px-3 py-1.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium transition-colors whitespace-nowrap"
+          >
             My Dashboard
           </Link>
         </div>
       </div>
 
-      {error && <WorkspaceError message={error} />}
-      {actionError && <WorkspaceError message={actionError} />}
-      {sessionError && (
-        <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
-      )}
-
-      {overview && !forbidden && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* Pinned hairline section tabs */}
+      <div className="px-4 sm:px-5 border-b border-[#07212B]/10 bg-white shrink-0">
+        <div
+          role="tablist"
+          aria-label="Admin sections"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+        >
           {[
-            { label: 'Total Users', value: overview.kpis.totalUsers, tone: 'text-[#F5F7FB]' },
-            { label: 'Active Today', value: overview.kpis.activeToday, tone: 'text-[#93C5FD]' },
-            { label: 'Saved Previews', value: overview.kpis.totalPreviews, tone: 'text-[#F5F7FB]' },
             {
-              label: 'AI Events (recent)',
-              value: overview.kpis.totalUsageEvents,
-              tone: 'text-emerald-300',
+              id: 'users' as const,
+              label: overview && !forbidden ? `Users (${users.length})` : 'Users',
+              icon: Users,
             },
-            {
-              label: 'Errors (recent)',
-              value: overview.kpis.errorEvents,
-              tone: overview.kpis.errorEvents > 0 ? 'text-rose-300' : 'text-[#94A3B8]',
-            },
-          ].map((k) => (
-            <div
-              key={k.label}
-              className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-5 space-y-1"
-            >
-              <p className="text-[11px] text-[#94A3B8] font-medium">{k.label}</p>
-              <p className={`text-2xl font-bold ${k.tone}`}>{k.value}</p>
-            </div>
-          ))}
+            { id: 'controls' as const, label: 'Controls & Health', icon: SlidersHorizontal },
+            { id: 'logs' as const, label: 'Logs & Audit Trail', icon: ScrollText },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(item.id)}
+                className={`relative px-3 py-2.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                  active
+                    ? 'border-[#07212B] text-[#07212B]'
+                    : 'border-transparent text-[#4F6E79] hover:text-[#07212B]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
-      )}
-
-      <div
-        role="tablist"
-        aria-label="Admin sections"
-        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-white/[0.08] bg-[#0B101C]"
-      >
-        {[
-          {
-            id: 'users' as const,
-            label: overview && !forbidden ? `Users (${users.length})` : 'Users',
-            icon: Users,
-          },
-          { id: 'controls' as const, label: 'Controls & Health', icon: SlidersHorizontal },
-          { id: 'logs' as const, label: 'Logs & Audit Trail', icon: ScrollText },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => setTab(item.id)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
-                tab === item.id
-                  ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)]'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.04]'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {item.label}
-            </button>
-          );
-        })}
       </div>
 
-      {busy && !overview ? (
-        <div
-          role="status"
-          className="py-12 text-center text-sm text-[#94A3B8] flex items-center justify-center gap-2"
-        >
-          <Activity className="w-4 h-4 animate-pulse" />
-          Loading telemetry...
+      {/* Scrollable workspace body */}
+      <div className="flex-1 min-h-0 overflow-y-auto bg-[#EFF5F7]/70">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+          {error && <WorkspaceError message={error} />}
+          {actionError && <WorkspaceError message={actionError} />}
+          {sessionError && (
+            <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
+          )}
+
+          {overview && !forbidden && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {[
+                { label: 'Total Users', value: overview.kpis.totalUsers, tone: 'text-slate-900', variant: 'porcelain-sky' },
+                { label: 'Active Today', value: overview.kpis.activeToday, tone: 'text-sky-700', variant: 'porcelain-mint' },
+                { label: 'Saved Previews', value: overview.kpis.totalPreviews, tone: 'text-slate-900', variant: 'porcelain-amber' },
+                {
+                  label: 'AI Events (recent)',
+                  value: overview.kpis.totalUsageEvents,
+                  tone: 'text-emerald-700',
+                  variant: 'porcelain-mint',
+                },
+                {
+                  label: 'Errors (recent)',
+                  value: overview.kpis.errorEvents,
+                  tone: overview.kpis.errorEvents > 0 ? 'text-rose-700' : 'text-slate-500',
+                  variant: 'porcelain-sky',
+                },
+              ].map((k) => (
+                <div
+                  key={k.label}
+                  className={`rounded-2xl px-4 py-3.5 space-y-1 ${k.variant}`}
+                >
+                  <p className="text-[11px] text-slate-500 font-medium">{k.label}</p>
+                  <p className={`text-2xl font-semibold tracking-tight ${k.tone}`}>{k.value}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {busy && !overview ? (
+            <div
+              role="status"
+              className="py-16 text-center text-sm text-[#4F6E79] flex items-center justify-center gap-2"
+            >
+              <Activity className="w-4 h-4 animate-pulse" />
+              Loading telemetry...
+            </div>
+          ) : overview && !forbidden ? (
+            <fieldset disabled={busy || actionPending} className="min-w-0 space-y-5">
+              {tab === 'users' && (
+                <AdminUsersTab
+                  users={users}
+                  currentAdminUid={profile.uid}
+                  onUpdateUser={handleUpdateUser}
+                />
+              )}
+              {tab === 'controls' && overview && (
+                <>
+                  <AdminControlsTab
+                    settings={overview.settings}
+                    health={overview.health}
+                    onSaveSettings={handleSaveSettings}
+                  />
+                  <AdminGovernancePanel
+                    providerBudgets={overview.providerBudgets ?? []}
+                    skillStats={overview.skillStats ?? []}
+                  />
+                </>
+              )}
+              {tab === 'logs' && <AdminLogsTab usageLogs={usageLogs} adminLogs={adminLogs} />}
+            </fieldset>
+          ) : null}
         </div>
-      ) : overview && !forbidden ? (
-        <fieldset disabled={busy || actionPending} className="min-w-0">
-          {tab === 'users' && (
-            <AdminUsersTab
-              users={users}
-              currentAdminUid={profile.uid}
-              onUpdateUser={handleUpdateUser}
-            />
-          )}
-          {tab === 'controls' && overview && (
-            <>
-              <AdminControlsTab
-                settings={overview.settings}
-                health={overview.health}
-                onSaveSettings={handleSaveSettings}
-              />
-              <AdminGovernancePanel
-                providerBudgets={overview.providerBudgets ?? []}
-                skillStats={overview.skillStats ?? []}
-              />
-            </>
-          )}
-          {tab === 'logs' && <AdminLogsTab usageLogs={usageLogs} adminLogs={adminLogs} />}
-        </fieldset>
-      ) : null}
+      </div>
     </div>
   );
 }

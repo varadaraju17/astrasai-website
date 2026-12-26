@@ -1,6 +1,6 @@
 # Astras AI
 
-> Bangalore-based AI innovation studio building AI-powered websites, cross-platform mobile apps, autonomous AI agents, startup MVPs, and data-driven digital marketing for startups and enterprises worldwide.
+> Bengaluru-based AI innovation studio (founded 2025) building AI-powered websites, cross-platform mobile apps, autonomous AI agents, startup MVPs, data-driven digital marketing, and 11 live AI workspace studios.
 
 - Website: https://astrasai.in
 - Founder: Varadaraju (https://www.linkedin.com/in/varadarajuny)
@@ -8,16 +8,40 @@
 - Email: services@astrasai.in
 - Phone / WhatsApp: +91 8197489255
 - Markets Served: India, United States, United Kingdom, United Arab Emirates, Singapore
+- Last Updated: 2026-12-26
 
 ## Core Pages
 - [Home](https://astrasai.in/)
 - [Services](https://astrasai.in/services)
+- [Features](https://astrasai.in/features)
 - [Pricing (INR & USD)](https://astrasai.in/pricing)
 - [Case Studies & Live Work](https://astrasai.in/case-studies)
 - [About](https://astrasai.in/about)
 - [FAQ](https://astrasai.in/faq)
 - [Blog](https://astrasai.in/blog)
 - [Contact](https://astrasai.in/contact)
+
+## AI Lab — 11 Live Workspaces
+- [All AI Tools](https://astrasai.in/tools)
+- [Unified AI Agent Hub](https://astrasai.in/agent)
+- [Live AI Website Builder](https://astrasai.in/demo-preview)
+- [AI Image Studio](https://astrasai.in/tools/image-studio)
+- [Creative & Marketing Studio](https://astrasai.in/tools/marketing-studio)
+- [Document Studio](https://astrasai.in/tools/doc-studio)
+- [RAG Knowledge Sandbox](https://astrasai.in/tools/rag-sandbox)
+- [Technical SEO & Brand Snapshot](https://astrasai.in/tools/seo-snapshot)
+- [Voice Studio](https://astrasai.in/tools/voice-studio)
+- [Invoice & Spend Auditor](https://astrasai.in/tools/invoice-auditor)
+- [Claim Evidence Kit](https://astrasai.in/tools/claim-evidence)
+- [URL Inspector](https://astrasai.in/tools/url-inspector)
+
+## Guides & Blog
+- [How Much Does an AI Website Cost in India? (2026)](https://astrasai.in/blog/ai-website-cost-india)
+- [What is an AI Agent?](https://astrasai.in/blog/what-is-an-ai-agent)
+- [How to Choose an AI Agency in Bangalore](https://astrasai.in/blog/best-ai-agencies-bangalore)
+- [Next.js vs WordPress for AI Websites](https://astrasai.in/blog/nextjs-vs-wordpress-ai-websites)
+- [How to Build a Startup MVP with AI in 30 Days](https://astrasai.in/blog/startup-mvp-with-ai-30-days)
+- [Flutter vs React Native for AI Mobile Apps](https://astrasai.in/blog/flutter-vs-react-native-ai-apps)
 
 ## Live Client Projects
 - [Curious Media](https://www.curiousmedia.in/en): Creator monetization and influencer marketing agency platform (Noida & Mumbai).

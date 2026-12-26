@@ -15,19 +15,25 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
               label: 'AI Website Previews Today',
               used: quotas.previewsUsed,
               limit: quotas.previewsLimit,
-              accent: 'bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500',
+              accent: 'bg-sky-600',
+              card: 'porcelain-sky',
+              chip: 'text-sky-700 bg-sky-100/90 border-sky-200/80',
             },
             {
               label: 'Astra AI Messages Today',
               used: quotas.askUsed,
               limit: quotas.askLimit,
-              accent: 'bg-cyan-400',
+              accent: 'bg-emerald-600',
+              card: 'porcelain-mint',
+              chip: 'text-emerald-700 bg-emerald-100/90 border-emerald-200/80',
             },
             {
               label: 'Cloud Saved Previews',
               used: quotas.savedPreviewsCount,
               limit: quotas.savedPreviewsLimit,
-              accent: 'bg-emerald-400',
+              accent: 'bg-amber-500',
+              card: 'porcelain-amber',
+              chip: 'text-amber-800 bg-amber-100/90 border-amber-200/80',
             },
           ].map((stat) => {
             const pct = Math.min(100, Math.round((stat.used / Math.max(1, stat.limit)) * 100));
@@ -35,17 +41,17 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
             return (
               <div
                 key={stat.label}
-                className="ent-panel-interactive rounded-2xl p-5 space-y-3"
+                className={`rounded-2xl p-5 space-y-3 ${stat.card}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-[#94A3B8] font-medium">{stat.label}</p>
-                  <span className="text-[11px] font-mono text-[#CBD5E1]">{remaining} left</span>
+                  <p className="text-xs text-slate-600 font-medium">{stat.label}</p>
+                  <span className={`px-2 py-0.5 rounded-full border text-[11px] font-mono font-semibold ${stat.chip}`}>{remaining} left</span>
                 </div>
-                <p className="text-3xl font-bold text-[#F5F7FB]">
+                <p className="text-3xl font-semibold tracking-tight text-slate-900">
                   {stat.used}{' '}
-                  <span className="text-sm font-normal text-[#94A3B8]">/ {stat.limit}</span>
+                  <span className="text-sm font-normal text-slate-500">/ {stat.limit}</span>
                 </p>
-                <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                <div className="h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${stat.accent} transition-all`}
                     style={{ width: `${pct}%` }}
@@ -60,32 +66,32 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link
           href="/demo-preview"
-          className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
+          className="group rounded-2xl porcelain-sky p-5 space-y-2 hover:-translate-y-0.5"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#60A5FA]">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-sky-700">
             Live Tool
           </p>
-          <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center justify-between">
+          <h3 className="text-base font-semibold text-slate-900 flex items-center justify-between">
             AI Website Design Preview
-            <ArrowRight className="w-4 h-4 text-[#60A5FA] group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4 text-sky-600 group-hover:translate-x-1 transition-all" />
           </h3>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Generate a fresh responsive landing page concept and save versions straight to your
             library.
           </p>
         </Link>
         <Link
           href="/tools"
-          className="group ent-panel-interactive rounded-[24px] p-6 space-y-2"
+          className="group rounded-2xl porcelain-mint p-5 space-y-2 hover:-translate-y-0.5"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-400">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-emerald-700">
             AI Suite
           </p>
-          <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center justify-between">
+          <h3 className="text-base font-semibold text-slate-900 flex items-center justify-between">
             Explore Astras AI Lab
-            <ArrowRight className="w-4 h-4 text-[#60A5FA] group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-1 transition-all" />
           </h3>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Launch Document Studio, SEO &amp; Brand Snapshot, Voice Studio, Invoice Auditor, and
             the unified Agent Hub.
           </p>

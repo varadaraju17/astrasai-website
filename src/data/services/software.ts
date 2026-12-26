@@ -8,7 +8,7 @@ export const softwareServices: ServiceData[] = [
     desc: 'Bespoke scalable platforms and unified dashboards engineered to automate complex data processing and predict operational trends with 99.9% precision.',
     benefit: 'Automated Systems & Predictive Analytics',
     example: 'Logistics dashboards forecasting stock shortages before they impact production.',
-    image: '/services/software_dev_3d.webp',
+    image: '/services/software_dev_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Off-the-shelf software rarely fits perfectly. We build custom software solutions that are tailored to your specific workflows. By integrating AI, we turn your software into a proactive asset that automates routine tasks, analyzes data for insights, and scales with your business.',

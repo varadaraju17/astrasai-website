@@ -65,7 +65,7 @@ export const blogPosts: Record<string, BlogPost> = {
       <h3>1. Number of Pages &amp; CMS</h3>
       <p>A focused 5–7 page site (Home, About, Services, Pricing, Contact) launches fastest. Adding dynamic blog templates, CMS workflows, and multi-language routing expands scope and QA effort.</p>
       <h3>2. Custom UI vs Templates</h3>
-      <p>Template pagebuilders often load slowly and hurt mobile conversion. Custom Next.js architectures deliver instant rendering, crisp brand positioning, and strong Core Web Vitals out of the box.</p>
+      <p>Template page builders often load slowly and hurt mobile conversion. Custom Next.js architectures deliver instant rendering, crisp brand positioning, and strong Core Web Vitals out of the box.</p>
       <h3>3. AI Integrations &amp; Automation</h3>
       <p>Adding standalone chatbots starts at <strong>₹25,000 (~$270 USD)</strong>; autonomous LLM agents connected to your CRM and WhatsApp start at <strong>₹75,000 (~$811 USD)</strong>. Try our <a href="/pricing#estimator">interactive Project Cost Estimator</a> for an instant range, or explore <a href="/services/ai-website-development">AI Website Development</a>.</p>
     `,
@@ -97,12 +97,12 @@ export const blogPosts: Record<string, BlogPost> = {
     contentHtml: `
       <h2>Autonomous Execution vs Simple Chatbots</h2>
       <p>An <strong>AI agent</strong> is software powered by Large Language Models (LLMs) that combines reasoning, memory, and tool access to complete multi-step business workflows autonomously—unlike rigid rule-based chat widgets.</p>
-      <div class="p-6 rounded-xl border border-white/[0.08] bg-[#0B101C] my-8">
-        <h4>How an Agent Operates (The ReAct Loop):</h4>
-        <ul>
-          <li><strong>1. Observation:</strong> Evaluates incoming inputs (emails, forms, WhatsApp messages, tickets).</li>
-          <li><strong>2. Thought:</strong> Selects the optimal next step based on your rules and knowledge base.</li>
-          <li><strong>3. Action:</strong> Executes API calls (books calendar slots, updates CRMs, sends replies).</li>
+      <div class="p-6 rounded-2xl border border-sky-200/80 bg-white/95 shadow-sm my-8">
+        <h3 class="text-base font-bold text-slate-900 mt-0 mb-3">How an Agent Operates (The ReAct Loop):</h3>
+        <ul class="space-y-2 text-slate-700">
+          <li><strong class="text-slate-900">1. Observation:</strong> Evaluates incoming inputs (emails, forms, WhatsApp messages, tickets).</li>
+          <li><strong class="text-slate-900">2. Thought:</strong> Selects the optimal next step based on your rules and knowledge base.</li>
+          <li><strong class="text-slate-900">3. Action:</strong> Executes API calls (books calendar slots, updates CRMs, sends replies).</li>
         </ul>
       </div>
       <h2>High-ROI Use Cases</h2>
@@ -213,17 +213,17 @@ export const blogPosts: Record<string, BlogPost> = {
       <h2>The 4-Week Sprint Formula</h2>
       <p>Shipping an MVP fast means validating one sharp value proposition—not cramming 50 features into v1. Our <a href="/services/startup-mvp">Startup MVP Acceleration</a> service starts at <strong>₹50,000 (~$541 USD)</strong> and follows four focused weeks:</p>
       <div class="space-y-4 my-8">
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Week 1: Scoping &amp; Architecture</strong>
-          <span class="text-[#CBD5E1] text-sm">Lock down core user flows, API boundaries, and database schemas to avoid mid-sprint scope creep.</span>
+        <div class="p-4 rounded-xl bg-white/95 border border-sky-200/80 shadow-sm">
+          <strong class="text-[#0C7C92] block mb-1">Week 1: Scoping &amp; Architecture</strong>
+          <span class="text-slate-700 text-sm">Lock down core user flows, API boundaries, and database schemas to avoid mid-sprint scope creep.</span>
         </div>
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Weeks 2 &amp; 3: Core Product &amp; AI Wiring</strong>
-          <span class="text-[#CBD5E1] text-sm">Build auth, primary dashboards, LLM/agent workflows, and payment or CRM integrations.</span>
+        <div class="p-4 rounded-xl bg-white/95 border border-emerald-200/80 shadow-sm">
+          <strong class="text-emerald-700 block mb-1">Weeks 2 &amp; 3: Core Product &amp; AI Wiring</strong>
+          <span class="text-slate-700 text-sm">Build auth, primary dashboards, LLM/agent workflows, and payment or CRM integrations.</span>
         </div>
-        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
-          <strong class="text-[#60A5FA] block mb-1">Week 4: QA, Analytics &amp; Launch</strong>
-          <span class="text-[#CBD5E1] text-sm">End-to-end testing, responsive polish, SEO metadata, and global edge deployment ready for early users.</span>
+        <div class="p-4 rounded-xl bg-white/95 border border-amber-200/80 shadow-sm">
+          <strong class="text-amber-700 block mb-1">Week 4: QA, Analytics &amp; Launch</strong>
+          <span class="text-slate-700 text-sm">End-to-end testing, responsive polish, SEO metadata, and global edge deployment ready for early users.</span>
         </div>
       </div>
     `,

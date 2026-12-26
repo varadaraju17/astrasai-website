@@ -39,7 +39,7 @@ const posts = [
     category: 'Web Development',
     readTime: '3 min read',
     date: 'May 30, 2026',
-    image: '/services/web_dev_3d.webp',
+    image: '/services/web_dev_porcelain_v2.webp',
   },
   {
     slug: 'what-is-an-ai-agent',
@@ -49,7 +49,7 @@ const posts = [
     category: 'AI Agents',
     readTime: '3 min read',
     date: 'May 28, 2026',
-    image: '/services/ai_agents.webp',
+    image: '/services/ai_agents_porcelain_v2.webp',
   },
   {
     slug: 'best-ai-agencies-bangalore',
@@ -79,7 +79,7 @@ const posts = [
     category: 'Startups',
     readTime: '3 min read',
     date: 'May 18, 2026',
-    image: '/services/ai_mvp.webp',
+    image: '/services/ai_mvp_porcelain_v2.webp',
   },
   {
     slug: 'flutter-vs-react-native-ai-apps',
@@ -89,7 +89,7 @@ const posts = [
     category: 'Mobile Development',
     readTime: '3 min read',
     date: 'May 15, 2026',
-    image: '/services/app_dev_3d.webp',
+    image: '/services/app_dev_porcelain_v2.webp',
   },
 ];
 
@@ -98,7 +98,7 @@ export default function BlogPage() {
   const others = posts.slice(1);
 
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -107,11 +107,11 @@ export default function BlogPage() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
+        className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[520px] opacity-60"
         style={{
           background:
-            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
-          filter: 'blur(80px)',
+            'radial-gradient(ellipse 60% 55% at 45% 15%, rgba(14,165,233,0.14), rgba(16,185,129,0.08) 45%, rgba(245,158,11,0.06) 70%, transparent 82%)',
+          filter: 'blur(60px)',
         }}
       />
 
@@ -122,16 +122,19 @@ export default function BlogPage() {
             <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Blog' }]} />
           </div>
 
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
             Insights &amp; Guides
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-            AI Insights &amp; <span className="aurora-text">Expert Guides</span>
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#07212B]">
+            AI Insights &amp;{' '}
+            <span className="font-editorial italic font-normal text-[#0C7C92]">
+              Expert Guides
+            </span>
           </h1>
 
-          <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed">
+          <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
             Practical AI engineering guides, pricing breakdowns, and strategic playbooks curated by
             the Astras AI team.
           </p>
@@ -140,87 +143,100 @@ export default function BlogPage() {
         {/* Featured Article */}
         <Link
           href={`/blog/${featured.slug}`}
-          className="group mb-12 grid lg:grid-cols-12 rounded-[26px] border border-white/[0.09] bg-[#0B101C] hover:border-[#3B82F6]/50 overflow-hidden transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+          className="group mb-12 rounded-3xl porcelain-sky overflow-hidden block hover:-translate-y-0.5"
         >
-          <div className="lg:col-span-6 relative min-h-[280px] overflow-hidden bg-[#05070E]">
-            <Image
-              src={featured.image}
-              alt={featured.title}
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover saturate-[0.8] group-hover:saturate-100 group-hover:scale-105 transition-all duration-700"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#0B101C] hidden lg:block" />
-          </div>
-          <div className="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center gap-5">
-            <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-              <span className="px-3 py-1 rounded-full bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#93C5FD]">
-                Featured · {featured.category}
-              </span>
-              <span className="text-[#94A3B8]">{featured.readTime}</span>
-              <span className="text-[#94A3B8]">{featured.date}</span>
+          <div className="grid lg:grid-cols-12">
+            <div className="lg:col-span-6 relative min-h-[280px] overflow-hidden bg-slate-900">
+              <Image
+                src={featured.image}
+                alt={featured.title}
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-700"
+              />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors leading-snug tracking-tight">
-              {featured.title}
-            </h2>
-            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
-              {featured.excerpt}
-            </p>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#60A5FA] pt-1">
-              Read Article{' '}
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-            </span>
+            <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+                <span className="px-3 py-1 rounded-full bg-sky-100/90 border border-sky-200/80 text-sky-700 font-semibold">
+                  Featured · {featured.category}
+                </span>
+                <span className="text-slate-500">{featured.readTime}</span>
+                <span className="text-slate-500">{featured.date}</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 group-hover:text-sky-700 transition-colors leading-snug tracking-tight">
+                {featured.title}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                {featured.excerpt}
+              </p>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 pt-1">
+                Read Article{' '}
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </span>
+            </div>
           </div>
         </Link>
 
         {/* Article Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {others.map((post) => (
-            <Link
-              key={post.slug}
-              href={`/blog/${post.slug}`}
-              className="group flex flex-col rounded-[22px] border border-white/[0.08] bg-[#0B101C] hover:border-[#3B82F6]/45 overflow-hidden transition-all duration-300"
-            >
-              <div className="relative aspect-[16/9.5] overflow-hidden border-b border-white/[0.06] bg-[#05070E]">
-                <Image
-                  src={post.image}
-                  alt={post.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-cover saturate-[0.76] group-hover:saturate-100 group-hover:scale-105 transition-all duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#05070E]/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#93C5FD]">
-                  {post.category}
-                </span>
-              </div>
-
-              <div className="p-6 flex flex-col flex-1 gap-3">
-                <h3 className="text-lg font-bold text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors leading-snug">
-                  {post.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed line-clamp-3 flex-1">
-                  {post.excerpt}
-                </p>
-                <div className="pt-4 mt-2 border-t border-white/[0.07] flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
-                  <span>
-                    {post.readTime} · {post.date}
+          {others.map((post, idx) => {
+            const cardVariant =
+              idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+            const tagTone =
+              idx % 3 === 0
+                ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
+                : idx % 3 === 1
+                  ? 'bg-emerald-100/90 border-emerald-200/80 text-emerald-700'
+                  : 'bg-amber-100/90 border-amber-200/80 text-amber-800';
+            const linkTone =
+              idx % 3 === 0 ? 'text-sky-600' : idx % 3 === 1 ? 'text-emerald-600' : 'text-amber-600';
+            return (
+              <Link
+                key={post.slug}
+                href={`/blog/${post.slug}`}
+                className={`group flex flex-col rounded-2xl overflow-hidden hover:-translate-y-0.5 ${cardVariant}`}
+              >
+                <div className="relative aspect-[16/9.5] overflow-hidden border-b border-slate-200/70 bg-slate-900">
+                  <Image
+                    src={post.image}
+                    alt={post.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border text-[10px] font-mono font-semibold shadow-sm ${tagTone}`}>
+                    {post.category}
                   </span>
-                  <ArrowUpRight className="w-4 h-4 text-[#60A5FA]" />
                 </div>
-              </div>
-            </Link>
-          ))}
+
+                <div className="p-6 flex flex-col flex-1 gap-3">
+                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-sky-700 transition-colors leading-snug">
+                    {post.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-3 flex-1">
+                    {post.excerpt}
+                  </p>
+                  <div className="pt-4 mt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] font-mono text-slate-500">
+                    <span>
+                      {post.readTime} · {post.date}
+                    </span>
+                    <ArrowUpRight className={`w-4 h-4 ${linkTone}`} />
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
 
         {/* Subscribe Callout */}
-        <div className="mt-16 text-center p-8 rounded-2xl border border-white/[0.08] bg-[#0B101C] max-w-2xl mx-auto">
-          <p className="text-sm text-[#94A3B8] flex items-center justify-center gap-2 flex-wrap">
-            <BookOpen className="w-4 h-4 text-[#60A5FA]" />
+        <div className="mt-16 text-center p-8 rounded-2xl porcelain-mint max-w-2xl mx-auto">
+          <p className="text-sm text-slate-600 flex items-center justify-center gap-2 flex-wrap">
+            <BookOpen className="w-4 h-4 text-emerald-600" />
             <span>New engineering guides published regularly.</span>
             <a
               href="mailto:services@astrasai.in"
-              className="text-[#60A5FA] hover:text-[#93C5FD] font-semibold underline underline-offset-4"
+              className="text-emerald-700 hover:text-emerald-800 font-semibold underline underline-offset-4"
             >
               Contact us for topic requests
             </a>

@@ -60,29 +60,29 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
     <section
       id="estimator"
       aria-labelledby="estimator-heading"
-      className="mt-24 rounded-[28px] border border-[#3B82F6]/35 bg-[#0B101C] overflow-hidden shadow-[0_28px_90px_rgba(59,130,246,0.12)]"
+      className="mt-24 rounded-3xl porcelain-sky overflow-hidden"
     >
       <div className="grid lg:grid-cols-12">
-        <div className="lg:col-span-8 p-7 sm:p-10 space-y-8 border-b lg:border-b-0 lg:border-r border-white/[0.08]">
+        <div className="lg:col-span-8 p-7 sm:p-10 space-y-8 border-b lg:border-b-0 lg:border-r border-slate-200/70">
           <div>
-            <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-2">
+            <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-2">
               <Calculator className="w-3.5 h-3.5" />
               Instant Estimator
             </p>
             <h2
               id="estimator-heading"
-              className="text-2xl sm:text-4xl font-bold text-[#F5F7FB] tracking-[-0.03em]"
+              className="text-2xl sm:text-4xl font-bold text-[#07212B] tracking-[-0.03em]"
             >
               Project Cost Estimator
             </h2>
-            <p className="text-sm text-[#94A3B8] mt-2 max-w-xl">
+            <p className="text-sm text-slate-600 mt-2 max-w-xl">
               Pick a service, scope tier, and optional add-ons to estimate your budget in {currency}{' '}
               before booking a call.
             </p>
           </div>
 
           <div className="space-y-3">
-            <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+            <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
               1. Choose Service
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -98,8 +98,8 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                     }}
                     className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
                       active
-                        ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 border-indigo-400/60 text-white shadow-[0_8px_22px_rgba(99,102,241,0.3)]'
-                        : 'bg-[#05070E] border-white/[0.08] text-[#CBD5E1] hover:border-[#3B82F6]/45'
+                        ? 'bg-[#07212B] border-[#07212B] text-white shadow-sm'
+                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-sky-300'
                     }`}
                   >
                     {ESTIMATOR_SERVICES[key].label}
@@ -110,7 +110,7 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
           </div>
 
           <div className="space-y-3">
-            <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+            <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
               2. Select Scope
             </div>
             <div className="grid sm:grid-cols-3 gap-3">
@@ -123,13 +123,13 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                     onClick={() => setTierIndex(idx)}
                     className={`p-4 rounded-xl border text-left transition-all ${
                       active
-                        ? 'bg-[#121A30] border-[#3B82F6]/60 text-[#F5F7FB]'
-                        : 'bg-[#05070E] border-white/[0.08] text-[#CBD5E1] hover:border-white/20'
+                        ? 'bg-sky-50/90 border-sky-300 text-slate-900 shadow-sm'
+                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300'
                     }`}
                   >
                     <div className="text-sm font-semibold mb-1">{tier.label}</div>
-                    <div className="text-xs text-[#94A3B8] mb-2.5">{tier.desc}</div>
-                    <div className="text-xs font-mono text-[#60A5FA]">
+                    <div className="text-xs text-slate-500 mb-2.5">{tier.desc}</div>
+                    <div className="text-xs font-mono font-semibold text-sky-700">
                       {formatCurrencyAmount(tier.baseInr, currency)}
                       {suffix} · {tier.timeline}
                     </div>
@@ -141,7 +141,7 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
 
           {!isMonthly && (
             <div className="space-y-3">
-              <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+              <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-slate-500">
                 3. Optional Add-Ons
               </div>
               <div className="grid sm:grid-cols-2 gap-2.5">
@@ -155,23 +155,23 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                       onClick={() => toggleAddon(addon.id)}
                       className={`px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all ${
                         checked
-                          ? 'bg-[#3B82F6]/15 border-[#3B82F6]/50 text-[#F5F7FB]'
-                          : 'bg-[#05070E] border-white/[0.08] text-[#CBD5E1] hover:border-white/20'
+                          ? 'bg-emerald-50/90 border-emerald-300 text-slate-900'
+                          : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2 text-xs font-medium">
                         <span
                           className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
                             checked
-                              ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 border-indigo-400 text-white'
-                              : 'border-white/20'
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-slate-300'
                           }`}
                         >
                           {checked && <Check className="w-3 h-3 stroke-[3]" />}
                         </span>
                         {addon.label}
                       </span>
-                      <span className="text-[11px] font-mono text-[#93C5FD] shrink-0">
+                      <span className="text-[11px] font-mono font-semibold text-emerald-700 shrink-0">
                         +{formatCurrencyAmount(addon.priceInr, currency)}
                       </span>
                     </button>
@@ -182,52 +182,52 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
           )}
         </div>
 
-        <div className="lg:col-span-4 p-7 sm:p-10 bg-[#0D1426] flex flex-col justify-between gap-8">
+        <div className="lg:col-span-4 p-7 sm:p-10 bg-white/60 flex flex-col justify-between gap-8">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#93C5FD] text-[11px] font-mono">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 border border-amber-200/80 text-amber-800 text-[11px] font-mono font-semibold">
               <Sparkles className="w-3 h-3" /> Estimated Investment
             </div>
 
             <div>
-              <div className="text-3xl sm:text-4xl font-bold text-[#F5F7FB] tracking-tight leading-tight">
+              <div className="text-3xl sm:text-4xl font-bold text-[#07212B] tracking-tight leading-tight">
                 {formatCurrencyAmount(estimate.lowInr, currency)}
-                <span className="text-[#60A5FA]"> – </span>
+                <span className="text-[#0C7C92]"> – </span>
                 {formatCurrencyAmount(estimate.highInr, currency)}
-                <span className="text-base font-medium text-[#94A3B8]">{suffix}</span>
+                <span className="text-base font-medium text-slate-500">{suffix}</span>
               </div>
-              <div className="text-xs font-mono text-[#94A3B8] mt-2">
+              <div className="text-xs font-mono text-slate-500 mt-2">
                 ≈ {formatCurrencyAmount(estimate.lowInr, otherCurrency)} –{' '}
                 {formatCurrencyAmount(estimate.highInr, otherCurrency)}
                 {suffix} {otherCurrency}
               </div>
             </div>
 
-            <div className="space-y-2.5 pt-5 border-t border-white/[0.08] text-xs">
+            <div className="space-y-2.5 pt-5 border-t border-slate-200/70 text-xs">
               <div className="flex justify-between gap-3">
-                <span className="text-[#94A3B8]">Service</span>
-                <span className="text-[#F5F7FB] font-medium text-right">
+                <span className="text-slate-500">Service</span>
+                <span className="text-slate-900 font-medium text-right">
                   {currentService.label}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#94A3B8]">Scope</span>
-                <span className="text-[#F5F7FB] font-medium text-right">{currentTier.label}</span>
+                <span className="text-slate-500">Scope</span>
+                <span className="text-slate-900 font-medium text-right">{currentTier.label}</span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#94A3B8]">Est. Timeline</span>
-                <span className="text-[#60A5FA] font-mono text-right">{currentTier.timeline}</span>
+                <span className="text-slate-500">Est. Timeline</span>
+                <span className="text-sky-700 font-mono font-semibold text-right">{currentTier.timeline}</span>
               </div>
               {!isMonthly && (
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#94A3B8]">Add-ons ({estimate.addonLabels.length})</span>
-                  <span className="text-[#F5F7FB] font-mono text-right">
+                  <span className="text-slate-500">Add-ons ({estimate.addonLabels.length})</span>
+                  <span className="text-slate-900 font-mono text-right">
                     {formatCurrencyAmount(estimate.addonsTotal, currency)}
                   </span>
                 </div>
               )}
             </div>
 
-            <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+            <p className="text-[11px] text-slate-500 leading-relaxed">
               Non-binding ballpark estimate (50% advance, 50% on delivery). Final quote confirmed
               after a free 30-minute scoping call.
             </p>
@@ -245,7 +245,7 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
             </a>
             <Link
               href="/contact"
-              className="w-full py-3.5 px-5 rounded-xl border border-white/[0.14] bg-[#05070E] hover:border-[#60A5FA]/50 text-[#F5F7FB] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-3.5 px-5 rounded-xl border border-slate-200/90 bg-white hover:border-sky-300 text-slate-800 font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               Book Free Scoping Call <ArrowRight className="w-4 h-4" />
             </Link>

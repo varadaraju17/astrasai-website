@@ -19,6 +19,8 @@ export function generatePageMetadata({
   const ogTitle = title.length > 70 ? `${title.substring(0, 67)}...` : title;
   const ogDesc = description.length > 155 ? `${description.substring(0, 152)}...` : description;
 
+  const ogAlt = /astras ai/i.test(title) ? title : `${title} | Astras AI`;
+
   return {
     title,
     description,
@@ -28,6 +30,7 @@ export function generatePageMetadata({
       title: ogTitle,
       description: ogDesc,
       url,
+      siteName: 'Astras AI',
       locale: 'en_IN',
       type: 'website',
       images: [
@@ -35,7 +38,7 @@ export function generatePageMetadata({
           url: `${DOMAIN}/opengraph-image`,
           width: 1200,
           height: 630,
-          alt: `${title} | Astras AI`,
+          alt: ogAlt,
         },
       ],
     },
@@ -44,6 +47,7 @@ export function generatePageMetadata({
       title: ogTitle,
       description: ogDesc,
       site: '@astras_ai',
+      creator: '@astras_ai',
       images: [`${DOMAIN}/opengraph-image`],
     },
     robots: {

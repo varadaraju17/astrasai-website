@@ -108,8 +108,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Agent settings unavailable.' }, { status: 503 });
   }
 
-  // Require login BEFORE any protected skill runs
-  if (skillMeta.requiresAuth && !user) {
+  // Require login for protected model skills that do NOT have a local handoff card
+  const HAS_HANDOFF_OR_LOCAL = new Set([
+    'doc_studio',
+    'invoice_auditor',
+    'rag_sandbox',
+    'voice_studio',
+    'brand_snapshot',
+    'website_builder',
+  ]);
+  if (skillMeta.requiresAuth && !user && !HAS_HANDOFF_OR_LOCAL.has(decision.skillId)) {
     return NextResponse.json(
       {
         error: `Please sign in to use ${skillMeta.name}.`,
@@ -141,7 +149,11 @@ export async function POST(req: Request) {
   if (imgPromptMatch && imgPromptMatch[1].trim().length >= 3) {
     if (!user) {
       return NextResponse.json(
-        { error: 'Please sign in to generate AI images directly inside chat.' },
+        {
+          error: 'Please sign in to generate AI images directly inside chat.',
+          requiresAuth: true,
+          studioHref: '/tools/image-studio',
+        },
         { status: 401 }
       );
     }
@@ -295,7 +307,7 @@ export async function POST(req: Request) {
       return rateLimitedResponse(message, askQuota.retryAfter);
     }
   } else {
-    if (needsConsentCheck(skillMeta)) {
+    if (needsConsentCheck(skillMeta) && !HAS_HANDOFF_OR_LOCAL.has(decision.skillId)) {
       return NextResponse.json(
         {
           error: `Please confirm AI processing consent before running ${skillMeta.name}.`,

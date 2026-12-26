@@ -11,7 +11,7 @@ const domain = 'https://astrasai.in';
 export const metadata: Metadata = {
   title: 'AI Website Development Bangalore (From ₹15,000)',
   description:
-    'Astras AI builds AI-powered websites in Bangalore starting from ₹15,000 (~$162 USD). Next.js 14, AI chatbots, SEO optimization, delivered in 2–6 weeks.',
+    'Astras AI builds AI-powered websites in Bangalore starting from ₹15,000 (~$162 USD). Next.js 16, AI chatbots, SEO optimization, delivered in 1–6 weeks.',
   keywords: [
     'AI website development Bangalore',
     'AI website builder India',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'AI Website Development Bangalore — Starting ₹15,000 | Astras AI',
     description:
-      'Premium AI-powered websites built on Next.js 14. Chatbots, SEO, lightning speed. Delivered in 2–6 weeks from Bangalore.',
+      'Premium AI-powered websites built on Next.js 16. Chatbots, SEO, lightning speed. Delivered in 1–6 weeks from Bangalore.',
     url: `${domain}/services/ai-website-development`,
     locale: 'en_IN',
     images: [
@@ -85,7 +85,7 @@ const faqSchema = {
       name: 'What technology does Astras AI use for website development?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Astras AI builds websites on Next.js 14 (React framework), which provides the best combination of performance, SEO, and AI integration capabilities. We use Tailwind CSS for design and deploy on Vercel or your preferred cloud provider.',
+        text: 'Astras AI builds websites on Next.js 16 (React 19 framework), which provides the best combination of performance, SEO, and AI integration capabilities. We use Tailwind CSS for design and deploy on Vercel or your preferred cloud provider.',
       },
     },
     {
@@ -118,15 +118,15 @@ export default function AIWebsiteDevelopmentPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqSchema) }}
       />
 
-      <div className="min-h-screen text-[#F5F7FB] relative overflow-hidden">
-        {/* Ambient sapphire glow */}
+      <div className="min-h-screen text-slate-900 relative overflow-hidden">
+        {/* Ambient Aurora Porcelain glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[560px] opacity-[0.18]"
+          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[520px] opacity-60"
           style={{
             background:
-              'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
-            filter: 'blur(80px)',
+              'radial-gradient(ellipse 60% 55% at 45% 15%, rgba(14,165,233,0.14), rgba(16,185,129,0.08) 45%, rgba(245,158,11,0.06) 70%, transparent 82%)',
+            filter: 'blur(60px)',
           }}
         />
 
@@ -142,19 +142,22 @@ export default function AIWebsiteDevelopmentPage() {
                 ]}
               />
 
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                 Brahmastra AI · Web Platforms
               </div>
 
-              <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
-                AI-Powered <span className="aurora-text">Web Development</span>
+              <h1 className="font-bold tracking-[-0.035em] text-[#07212B] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
+                AI-Powered{' '}
+                <span className="font-editorial italic font-normal text-[#0C7C92]">
+                  Web Development
+                </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-2xl">
-                Intelligent, high-performance websites built on Next.js 14 with integrated AI
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+                Intelligent, high-performance websites built on Next.js 16 with integrated AI
                 chatbots, automated lead capture, and technical SEO precision. Starting from{' '}
-                <span className="text-[#F5F7FB] font-semibold">₹15,000</span>, delivered in 2–6
+                <span className="text-slate-900 font-semibold">₹15,000</span>, delivered in 2–6
                 weeks.
               </p>
 
@@ -167,7 +170,7 @@ export default function AIWebsiteDevelopmentPage() {
                 </Link>
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-white/[0.14] bg-[#0B101C] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-slate-200/90 bg-white/90 hover:border-sky-300 text-slate-800 text-sm font-medium transition-colors shadow-sm"
                 >
                   View Pricing
                 </Link>
@@ -175,34 +178,34 @@ export default function AIWebsiteDevelopmentPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
+              <div className="rounded-3xl porcelain-sky overflow-hidden shadow-[0_22px_54px_-22px_rgba(15,23,42,0.18)]">
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <Image
-                    src="/services/web_dev_3d.webp"
+                    src="/services/web_dev_porcelain_v2.webp"
                     alt="AI Website Development"
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 42vw"
-                    className="object-cover saturate-[0.82]"
+                    className="object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B101C] via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-white/25 via-transparent to-transparent" />
                 </div>
-                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-white/[0.07]">
+                <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-slate-200/70">
                   <div>
-                    <div className="text-base font-bold text-[#F5F7FB]">₹15K+</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                    <div className="text-base font-bold text-slate-900">₹15K+</div>
+                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">
                       Starting
                     </div>
                   </div>
-                  <div className="border-x border-white/[0.08]">
-                    <div className="text-base font-bold text-[#60A5FA]">2–6 wks</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
+                  <div className="border-x border-slate-200/70">
+                    <div className="text-base font-bold text-sky-700">2–6 wks</div>
+                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">
                       Timeline
                     </div>
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#93C5FD]">Next.js 14</div>
-                    <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">Stack</div>
+                    <div className="text-base font-bold text-emerald-700">Next.js 16</div>
+                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">Stack</div>
                   </div>
                 </div>
               </div>
@@ -211,13 +214,13 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* What We Build */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-200/70">
           <div className="max-w-7xl mx-auto">
             <div className="mb-12 max-w-2xl">
-              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
                 01 · Capabilities
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold text-[#F5F7FB] tracking-[-0.03em]">
+              <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em]">
                 What We Build
               </h2>
             </div>
@@ -254,37 +257,58 @@ export default function AIWebsiteDevelopmentPage() {
                   desc: 'Single pages engineered with strict A/B guidelines focused squarely on product conversion and lead capture.',
                   price: 'From ₹8,000',
                 },
-              ].map((item) => (
-                <div
-                  key={item.title}
-                  className="group flex flex-col justify-between p-7 rounded-[22px] bg-[#0B101C] border border-white/[0.08] hover:border-[#3B82F6]/45 transition-all duration-300"
-                >
-                  <div>
-                    <h3 className="text-lg font-bold text-[#F5F7FB] mb-3">{item.title}</h3>
-                    <p className="text-[#94A3B8] text-sm leading-relaxed mb-6">{item.desc}</p>
+              ].map((item, idx) => {
+                const cardVariant =
+                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                const pillTone =
+                  idx % 3 === 0
+                    ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
+                    : idx % 3 === 1
+                      ? 'bg-emerald-100/90 text-emerald-700 border-emerald-200/80'
+                      : 'bg-amber-100/90 text-amber-800 border-amber-200/80';
+                const linkTone =
+                  idx % 3 === 0
+                    ? 'text-sky-700'
+                    : idx % 3 === 1
+                      ? 'text-emerald-700'
+                      : 'text-amber-700';
+                return (
+                  <div
+                    key={item.title}
+                    className={`group flex flex-col justify-between p-7 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
+                  >
+                    <div>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold mb-4 ${pillTone}`}>
+                        {item.price}
+                      </span>
+                      <h3 className="text-lg font-bold text-slate-900 mb-3">{item.title}</h3>
+                      <p className="text-slate-600 text-sm leading-relaxed mb-6">{item.desc}</p>
+                    </div>
+                    <div className="flex items-center justify-between pt-4 border-t border-slate-200/70">
+                      <span className={`text-xs font-semibold font-mono ${linkTone}`}>
+                        {String(idx + 1).padStart(2, '0')} · Build
+                      </span>
+                      <Link
+                        href="/contact"
+                        className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
+                      >
+                        Request <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </Link>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between pt-4 border-t border-white/[0.07]">
-                    <span className="text-[#60A5FA] font-semibold text-sm">{item.price}</span>
-                    <Link
-                      href="/contact"
-                      className="text-xs font-semibold text-[#CBD5E1] group-hover:text-[#60A5FA] flex items-center gap-1 transition-colors"
-                    >
-                      Request <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Process */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-200/70">
           <div className="max-w-7xl mx-auto">
-            <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+            <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
               02 · Delivery Process
             </p>
-            <h2 className="text-3xl sm:text-5xl font-bold text-[#F5F7FB] tracking-[-0.03em] mb-12">
+            <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em] mb-12">
               From Kickoff to Launch
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -309,32 +333,42 @@ export default function AIWebsiteDevelopmentPage() {
                   title: 'Deploy & Audit',
                   desc: 'Core Web Vitals tuning, sitemap sync, and technical SEO launch.',
                 },
-              ].map((s) => (
-                <div
-                  key={s.step}
-                  className="p-6 rounded-[22px] border border-white/[0.08] bg-[#0B101C]"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/35 text-[#60A5FA] font-mono text-xs font-bold flex items-center justify-center mb-4">
-                    {s.step}
+              ].map((s, idx) => {
+                const cardVariant =
+                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                const numTone =
+                  idx % 3 === 0
+                    ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
+                    : idx % 3 === 1
+                      ? 'bg-emerald-100/90 border-emerald-200/80 text-emerald-700'
+                      : 'bg-amber-100/90 border-amber-200/80 text-amber-800';
+                return (
+                  <div
+                    key={s.step}
+                    className={`p-6 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
+                  >
+                    <div className={`w-9 h-9 rounded-xl border font-mono text-xs font-bold flex items-center justify-center mb-4 ${numTone}`}>
+                      {s.step}
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 mb-2">{s.title}</h3>
+                    <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">{s.desc}</p>
                   </div>
-                  <h3 className="text-base font-bold text-[#F5F7FB] mb-2">{s.title}</h3>
-                  <p className="text-[#94A3B8] text-xs sm:text-sm leading-relaxed">{s.desc}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Tech Stack */}
-        <section className="relative py-16 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-16 px-5 md:px-8 z-10 border-t border-slate-200/70">
           <div className="max-w-5xl mx-auto text-center">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight mb-6">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#07212B] tracking-tight mb-6">
               Technology Blueprint
             </h2>
             <div className="flex flex-wrap justify-center gap-2.5">
               {[
-                'Next.js 14',
-                'React 18',
+                'Next.js 16',
+                'React 19',
                 'TypeScript',
                 'Tailwind CSS',
                 'Framer Motion',
@@ -346,7 +380,7 @@ export default function AIWebsiteDevelopmentPage() {
               ].map((tech) => (
                 <span
                   key={tech}
-                  className="px-4 py-1.5 rounded-full border border-white/[0.1] bg-[#0B101C] text-[#CBD5E1] text-xs font-medium"
+                  className="px-4 py-1.5 rounded-full border border-slate-200/90 bg-white/90 text-slate-700 text-xs font-medium shadow-sm"
                 >
                   {tech}
                 </span>
@@ -356,13 +390,13 @@ export default function AIWebsiteDevelopmentPage() {
         </section>
 
         {/* FAQ */}
-        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-white/[0.07]">
+        <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-200/70">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
-              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#60A5FA] mb-3">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
                 FAQ
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-[#F5F7FB] tracking-[-0.03em]">
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#07212B] tracking-[-0.03em]">
                 Common Questions
               </h2>
             </div>
@@ -370,13 +404,15 @@ export default function AIWebsiteDevelopmentPage() {
               {faqSchema.mainEntity.map((item, i) => (
                 <details
                   key={i}
-                  className="group border border-white/[0.08] rounded-2xl bg-[#0B101C] overflow-hidden open:border-[#3B82F6]/45 transition-colors"
+                  className={`group rounded-2xl overflow-hidden transition-colors ${
+                    i % 3 === 0 ? 'porcelain-sky' : i % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber'
+                  }`}
                 >
-                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#F5F7FB]">
+                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-slate-900">
                     <span className="pr-4 text-sm sm:text-base">{item.name}</span>
-                    <ChevronDown className="w-4 h-4 text-[#60A5FA] shrink-0 group-open:rotate-180 transition-transform" />
+                    <ChevronDown className="w-4 h-4 text-sky-700 shrink-0 group-open:rotate-180 transition-transform" />
                   </summary>
-                  <div className="px-6 pb-6 text-[#94A3B8] text-sm leading-relaxed border-t border-white/[0.06] pt-4">
+                  <div className="px-6 pb-6 text-slate-600 text-sm leading-relaxed border-t border-slate-200/70 pt-4">
                     {item.acceptedAnswer.text}
                   </div>
                 </details>
@@ -387,11 +423,11 @@ export default function AIWebsiteDevelopmentPage() {
 
         {/* CTA */}
         <section className="relative py-20 px-5 md:px-8 z-10">
-          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-[28px] border border-white/[0.1] bg-[#0B101C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-4xl font-bold text-[#F5F7FB] mb-4">
+          <div className="max-w-3xl mx-auto text-center p-10 sm:p-14 rounded-3xl porcelain-sky">
+            <h2 className="text-2xl sm:text-4xl font-bold text-[#07212B] mb-4">
               Ready to Launch Your Platform?
             </h2>
-            <p className="text-[#94A3B8] mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
+            <p className="text-slate-600 mb-8 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
               Book a free consultation. Receive a transparent timeline, technical architecture, and
               custom quote within 24 hours.
             </p>
@@ -401,15 +437,15 @@ export default function AIWebsiteDevelopmentPage() {
             >
               Start Project Development <ArrowRight className="w-4 h-4" />
             </Link>
-            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
+            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-slate-600">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Starting ₹15,000
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Starting ₹15,000
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> Delivered in 2–6 weeks
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" /> Delivered in 2–6 weeks
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" /> 30 days free support
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" /> 30 days free support
               </span>
             </div>
           </div>

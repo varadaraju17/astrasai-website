@@ -77,12 +77,25 @@ export default function VoiceStudioView() {
   useEffect(() => {
     return () => {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
+    };
+  }, [audioUrl]);
+
+  useEffect(() => {
+    return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stream.getTracks().forEach((t) => t.stop());
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop errors on unmount
+        }
+      }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, [audioUrl]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -286,14 +299,14 @@ export default function VoiceStudioView() {
   return (
     <div className="space-y-6">
       {/* Studio Mode Switcher */}
-      <div className="inline-flex p-1.5 rounded-2xl border border-white/[0.1] bg-[#0B101C]">
+      <div className="inline-flex p-1 rounded-xl border border-[#07212B]/10 bg-white">
         <button
           type="button"
           onClick={() => setTab('stt')}
-          className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-all ${
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all ${
             tab === 'stt'
-              ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.3)]'
-              : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+              ? 'bg-[#07212B] text-white shadow-sm'
+              : 'text-[#385763] hover:text-[#07212B]'
           }`}
         >
           <Mic className="w-4 h-4" />
@@ -302,10 +315,10 @@ export default function VoiceStudioView() {
         <button
           type="button"
           onClick={() => setTab('tts')}
-          className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-all ${
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all ${
             tab === 'tts'
-              ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.3)]'
-              : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+              ? 'bg-[#07212B] text-white shadow-sm'
+              : 'text-[#385763] hover:text-[#07212B]'
           }`}
         >
           <Volume2 className="w-4 h-4" />
@@ -316,14 +329,14 @@ export default function VoiceStudioView() {
       {tab === 'stt' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Audio Input */}
-          <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-5">
+          <section className="lg:col-span-5 rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300 mb-1">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-700 mb-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Private Audio Workspace
               </span>
-              <h2 className="text-xl font-bold text-[#F5F7FB]">Audio Input</h2>
-              <p className="text-xs text-[#94A3B8] mt-1">
+              <h2 className="text-xl font-bold text-[#0F172A]">Audio Input</h2>
+              <p className="text-xs text-[#475569] mt-1">
                 Record directly from your microphone or upload a short clip for transcription and
                 optional action items.
               </p>
@@ -338,11 +351,11 @@ export default function VoiceStudioView() {
             />
 
             {audioFile && audioUrl ? (
-              <div className="rounded-2xl border border-white/[0.12] bg-[#05070E] p-4 space-y-3">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#F5F7FB] truncate">{audioFile.name}</p>
-                    <p className="text-[11px] font-mono text-[#94A3B8]">
+                    <p className="text-xs font-semibold text-[#0F172A] truncate">{audioFile.name}</p>
+                    <p className="text-[11px] font-mono text-[#475569]">
                       {formatBytes(audioFile.size)}
                     </p>
                   </div>
@@ -350,7 +363,7 @@ export default function VoiceStudioView() {
                     type="button"
                     aria-label="Remove audio"
                     onClick={clearAudio}
-                    className="p-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                    className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -380,15 +393,15 @@ export default function VoiceStudioView() {
                 }}
                 className={`rounded-2xl border border-dashed p-7 text-center cursor-pointer transition-all ${
                   isDragging
-                    ? 'border-cyan-400 bg-cyan-500/10'
-                    : 'border-white/[0.16] bg-[#05070E] hover:border-cyan-400/50'
+                    ? 'border-cyan-400 bg-cyan-50'
+                    : 'border-slate-200 bg-slate-50 hover:border-cyan-400/50'
                 }`}
               >
-                <div className="w-11 h-11 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 flex items-center justify-center mx-auto mb-3">
-                  <Upload className="w-5 h-5 text-cyan-300" />
+                <div className="w-11 h-11 rounded-2xl border border-cyan-200 bg-cyan-50 flex items-center justify-center mx-auto mb-3">
+                  <Upload className="w-5 h-5 text-cyan-700" />
                 </div>
-                <p className="text-sm font-semibold text-[#F5F7FB]">Drop audio or click to browse</p>
-                <p className="text-xs text-[#94A3B8] mt-1">MP3, WAV, M4A, WebM, or OGG (up to 3.5 MB)</p>
+                <p className="text-sm font-semibold text-[#0F172A]">Drop audio or click to browse</p>
+                <p className="text-xs text-[#475569] mt-1">MP3, WAV, M4A, WebM, or OGG (up to 3.5 MB)</p>
               </div>
             )}
 
@@ -397,8 +410,8 @@ export default function VoiceStudioView() {
               onClick={() => void toggleRecording()}
               className={`w-full px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
                 isRecording
-                  ? 'border-rose-400/50 bg-rose-500/20 text-rose-200'
-                  : 'border-white/[0.12] bg-[#05070E] text-[#E2E8F0] hover:border-cyan-400/45'
+                  ? 'border-rose-400/50 bg-rose-50 text-rose-800'
+                  : 'border-slate-200 bg-slate-50 text-[#1E293B] hover:border-cyan-400/45'
               }`}
             >
               {isRecording ? (
@@ -408,28 +421,28 @@ export default function VoiceStudioView() {
                 </>
               ) : (
                 <>
-                  <Mic className="w-3.5 h-3.5 text-rose-400" />
+                  <Mic className="w-3.5 h-3.5 text-rose-600" />
                   Record from Microphone
                 </>
               )}
             </button>
 
-            <label className="flex items-center gap-2.5 text-xs text-[#CBD5E1] cursor-pointer">
+            <label className="flex items-center gap-2.5 text-xs text-[#334155] cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeSummary}
                 onChange={(e) => setIncludeSummary(e.target.checked)}
-                className="rounded border-white/20 bg-[#05070E] text-blue-500"
+                className="rounded border-slate-300 bg-slate-50 text-blue-500"
               />
               <span>Include executive summary &amp; action items</span>
             </label>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-white/[0.08] bg-[#05070E] text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-[#334155] cursor-pointer leading-relaxed">
               <input
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+                className="mt-0.5 rounded border-slate-300 bg-white text-blue-500"
               />
               <span>
                 I agree to secure cloud AI processing to transcribe and summarize this audio clip.
@@ -440,7 +453,7 @@ export default function VoiceStudioView() {
             {sttError && (
               <div
                 role="alert"
-                className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+                className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{sttError}</span>
@@ -451,7 +464,7 @@ export default function VoiceStudioView() {
               type="button"
               disabled={transcribing || !audioFile}
               onClick={() => void handleTranscribe()}
-              className="aurora-btn w-full px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45"
+              className="w-full px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
             >
               {transcribing ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -463,50 +476,50 @@ export default function VoiceStudioView() {
           </section>
 
           {/* Right: Transcript & Summary */}
-          <section className="lg:col-span-7 ent-panel rounded-[26px] p-6 sm:p-7 space-y-5 min-h-[460px] flex flex-col">
+          <section className="lg:col-span-7 rounded-xl border border-[#07212B]/10 bg-white p-5 sm:p-6 space-y-4 min-h-[440px] flex flex-col">
             {!transcript ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-12 space-y-3">
-                <div className="w-14 h-14 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 flex items-center justify-center">
-                  <AudioWaveform className="w-7 h-7 text-indigo-300" />
+                <div className="w-14 h-14 rounded-2xl border border-sky-200 bg-sky-50 flex items-center justify-center">
+                  <AudioWaveform className="w-7 h-7 text-sky-700" />
                 </div>
-                <h3 className="text-lg font-bold text-[#F5F7FB]">Transcript &amp; Notes</h3>
-                <p className="text-xs text-[#94A3B8] max-w-sm leading-relaxed">
+                <h3 className="text-lg font-bold text-[#0F172A]">Transcript &amp; Notes</h3>
+                <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
                   Your verbatim transcript, key takeaways, and action items will appear here once
                   processed. Audio files are never saved to our database.
                 </p>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-                  <h3 className="text-lg font-bold text-[#F5F7FB]">Transcript</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                  <h3 className="text-lg font-bold text-[#0F172A]">Transcript</h3>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => void copyTranscript()}
-                      className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied ? 'Copied' : 'Copy'}
                     </button>
                     <button
                       type="button"
                       onClick={downloadTranscript}
-                      className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5 text-cyan-300" />
+                      <Download className="w-3.5 h-3.5 text-cyan-700" />
                       .TXT
                     </button>
                   </div>
                 </div>
 
                 {summary && (
-                  <div className="p-4 rounded-2xl border border-indigo-400/25 bg-indigo-500/10 space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-indigo-300">
+                  <div className="p-4 rounded-2xl porcelain-sky space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-sky-700">
                       Executive Summary
                     </p>
-                    <p className="text-sm text-[#E2E8F0] leading-relaxed">{summary}</p>
+                    <p className="text-sm text-[#1E293B] leading-relaxed">{summary}</p>
                     {actionItems.length > 0 && (
-                      <ul className="list-disc pl-5 text-xs text-[#CBD5E1] space-y-1 pt-1">
+                      <ul className="list-disc pl-5 text-xs text-[#334155] space-y-1 pt-1">
                         {actionItems.map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
@@ -515,13 +528,13 @@ export default function VoiceStudioView() {
                   </div>
                 )}
 
-                <div className="p-4 rounded-2xl border border-white/[0.08] bg-[#05070E] text-sm text-[#CBD5E1] whitespace-pre-wrap leading-relaxed flex-1 max-h-[360px] overflow-y-auto">
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-sm text-[#334155] whitespace-pre-wrap leading-relaxed flex-1 max-h-[360px] overflow-y-auto">
                   {transcript}
                 </div>
 
                 <Link
                   href="/tools/doc-studio"
-                  className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 self-end"
+                  className="text-xs font-semibold text-cyan-700 hover:text-cyan-800 inline-flex items-center gap-1 self-end"
                 >
                   Format into PDF or Word in Document Studio <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -530,15 +543,15 @@ export default function VoiceStudioView() {
           </section>
         </div>
       ) : (
-        <section className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-6 max-w-4xl">
+        <section className="rounded-xl border border-[#07212B]/10 bg-white p-5 sm:p-6 space-y-5 max-w-4xl">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-2xl font-bold text-[#F5F7FB]">Natural Text to Speech</h2>
-              <p className="text-sm text-[#94A3B8] mt-1">
+              <h2 className="text-2xl font-bold text-[#0F172A]">Natural Text to Speech</h2>
+              <p className="text-sm text-[#475569] mt-1">
                 Preview scripts instantly in your browser or export downloadable neural voice MP3s.
               </p>
             </div>
-            <span className="text-xs font-mono text-[#94A3B8]">{ttsText.length} / 1,500</span>
+            <span className="text-xs font-mono text-[#475569]">{ttsText.length} / 1,500</span>
           </div>
 
           <textarea
@@ -547,20 +560,20 @@ export default function VoiceStudioView() {
             placeholder="Type or paste your narration script here..."
             value={ttsText}
             onChange={(e) => setTtsText(e.target.value)}
-            className="w-full px-4 py-3.5 rounded-2xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6] leading-relaxed"
+            className="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-[#0F172A] placeholder-slate-500/60 focus:outline-none focus:border-[#3B82F6] leading-relaxed"
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Browser Instant Playback */}
-            <div className="p-4 rounded-2xl border border-white/[0.08] bg-[#05070E] space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-cyan-300">
+            <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-cyan-700">
                 Instant Browser Preview
               </p>
               <select
                 value={selectedSystemVoice}
                 onChange={(e) => setSelectedSystemVoice(e.target.value)}
                 aria-label="Browser voice"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B101C] border border-white/[0.12] text-xs text-[#F5F7FB]"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-[#0F172A]"
               >
                 {systemVoices.length === 0 ? (
                   <option value="">Default System Voice</option>
@@ -572,9 +585,9 @@ export default function VoiceStudioView() {
                   ))
                 )}
               </select>
-              <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+              <div className="flex items-center justify-between text-xs text-[#475569]">
                 <label htmlFor="tts-rate">Speed</label>
-                <span className="font-mono text-[#E2E8F0]">{rate.toFixed(2)}×</span>
+                <span className="font-mono text-[#1E293B]">{rate.toFixed(2)}×</span>
               </div>
               <input
                 id="tts-rate"
@@ -590,7 +603,7 @@ export default function VoiceStudioView() {
                 type="button"
                 disabled={!ttsText.trim()}
                 onClick={handleBrowserSpeak}
-                className="aurora-btn w-full px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45"
+                className="w-full px-4 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
               >
                 {speaking ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                 {speaking ? 'Stop Playback' : 'Play Preview'}
@@ -598,16 +611,16 @@ export default function VoiceStudioView() {
             </div>
 
             {/* Studio Neural MP3 Export */}
-            <div className="p-4 rounded-2xl border border-white/[0.08] bg-[#05070E] space-y-3 flex flex-col justify-between">
+            <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3 flex flex-col justify-between">
               <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-indigo-300">
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-sky-700">
                   Studio MP3 Export
                 </p>
                 <select
                   value={studioVoice}
                   onChange={(e) => setStudioVoice(e.target.value)}
                   aria-label="Studio MP3 voice"
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B101C] border border-white/[0.12] text-xs text-[#F5F7FB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-[#0F172A]"
                 >
                   {STUDIO_VOICES.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -615,7 +628,7 @@ export default function VoiceStudioView() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+                <p className="text-[11px] text-[#475569] leading-relaxed">
                   Synthesizes a crisp, downloadable MP3 file using neural voices (up to 1,500
                   characters per clip).
                 </p>
@@ -624,7 +637,7 @@ export default function VoiceStudioView() {
                 type="button"
                 disabled={exportingMp3 || !ttsText.trim()}
                 onClick={() => void handleExportMp3()}
-                className="w-full px-4 py-2.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/25 text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45"
+                className="w-full px-4 py-2.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45"
               >
                 {exportingMp3 ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -639,7 +652,7 @@ export default function VoiceStudioView() {
           {ttsError && (
             <div
               role="alert"
-              className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+              className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{ttsError}</span>

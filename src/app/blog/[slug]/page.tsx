@@ -108,14 +108,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         />
       )}
 
-      <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+      <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.16]"
+          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[520px] opacity-60"
           style={{
             background:
-              'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
-            filter: 'blur(80px)',
+              'radial-gradient(ellipse 60% 55% at 45% 15%, rgba(14,165,233,0.14), rgba(16,185,129,0.08) 45%, rgba(245,158,11,0.06) 70%, transparent 82%)',
+            filter: 'blur(60px)',
           }}
         />
 
@@ -133,19 +133,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
           {/* Header */}
           <div className="mb-12">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-wider mb-6">
-              <Sparkles className="w-3 h-3 text-[#60A5FA]" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-wider mb-6">
+              <Sparkles className="w-3 h-3 text-sky-600" />
               {post.category}
             </span>
-            <h1 className="font-bold tracking-[-0.03em] text-[#F5F7FB] leading-tight mb-6 text-3xl sm:text-4xl md:text-5xl">
+            <h1 className="font-bold tracking-[-0.03em] text-[#07212B] leading-tight mb-6 text-3xl sm:text-4xl md:text-5xl">
               {post.title}
             </h1>
-            <div className="flex flex-wrap items-center gap-3 text-[#94A3B8] text-xs font-mono uppercase tracking-wider mb-8">
+            <div className="flex flex-wrap items-center gap-3 text-slate-500 text-xs font-mono uppercase tracking-wider mb-8">
               <a
                 href={BRAND.founderLinkedIn}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#CBD5E1] font-semibold hover:text-[#60A5FA] transition-colors"
+                className="text-slate-700 font-semibold hover:text-sky-700 transition-colors"
               >
                 By {BRAND.founderName}
               </a>
@@ -154,7 +154,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               <span>·</span>
               <span>{post.readTime}</span>
             </div>
-            <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed border-l-2 border-[#3B82F6] pl-5">
+            <p className="text-base sm:text-lg text-slate-700 leading-relaxed border-l-2 border-[#0C7C92] pl-5">
               {post.excerpt}
             </p>
           </div>
@@ -168,21 +168,23 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           {/* Frequently Asked Questions */}
           {post.faq && post.faq.length > 0 && (
             <div className="mt-20 space-y-3">
-              <h3 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] mb-6 tracking-tight">
+              <h3 className="text-2xl sm:text-3xl font-bold text-[#07212B] mb-6 tracking-tight">
                 Frequently Asked Questions
               </h3>
               {post.faq.map((faq, i) => (
                 <details
                   key={i}
-                  className="group border border-white/[0.08] rounded-2xl bg-[#0B101C] open:border-[#3B82F6]/45 transition-colors overflow-hidden"
+                  className={`group rounded-2xl overflow-hidden ${
+                    i % 3 === 0 ? 'porcelain-sky' : i % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber'
+                  }`}
                 >
-                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#F5F7FB] text-sm sm:text-base">
+                  <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-slate-900 text-sm sm:text-base">
                     <span className="pr-6">{faq.question}</span>
-                    <span className="text-[#60A5FA] text-xl shrink-0 group-open:rotate-45 transition-transform duration-200 select-none">
+                    <span className="text-sky-700 text-xl shrink-0 group-open:rotate-45 transition-transform duration-200 select-none">
                       +
                     </span>
                   </summary>
-                  <div className="px-6 pb-6 text-[#94A3B8] leading-relaxed border-t border-white/[0.06] pt-4 text-sm">
+                  <div className="px-6 pb-6 text-slate-600 leading-relaxed border-t border-slate-200/70 pt-4 text-sm">
                     {faq.answer}
                   </div>
                 </details>
@@ -191,11 +193,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           )}
 
           {/* CTA Box */}
-          <div className="mt-20 p-10 rounded-[26px] border border-white/[0.1] bg-[#0B101C] text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] mb-3">
+          <div className="mt-20 p-10 rounded-3xl porcelain-sky text-center">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#07212B] mb-3">
               Get a Free Quote for Your Project
             </h2>
-            <p className="text-[#94A3B8] mb-7 max-w-lg mx-auto text-sm sm:text-base">
+            <p className="text-slate-600 mb-7 max-w-lg mx-auto text-sm sm:text-base">
               Tell us what you need and we&apos;ll give you an exact quote within 24 hours — no
               vague estimates.
             </p>
@@ -208,24 +210,30 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           </div>
 
           {/* Related Articles */}
-          <div className="mt-16 pt-10 border-t border-white/[0.08]">
-            <h3 className="text-xl font-bold text-[#F5F7FB] mb-6 tracking-tight">
+          <div className="mt-16 pt-10 border-t border-slate-200/70">
+            <h3 className="text-xl font-bold text-[#07212B] mb-6 tracking-tight">
               Related Articles
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {Object.values(blogPosts)
                 .filter((p) => p.slug !== post.slug)
                 .slice(0, 2)
-                .map((related) => (
+                .map((related, idx) => (
                   <Link
                     key={related.slug}
                     href={`/blog/${related.slug}`}
-                    className="group p-6 rounded-2xl border border-white/[0.08] bg-[#0B101C] hover:border-[#3B82F6]/45 transition-all block"
+                    className={`group p-6 rounded-2xl block hover:-translate-y-0.5 ${
+                      idx % 2 === 0 ? 'porcelain-mint' : 'porcelain-amber'
+                    }`}
                   >
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#60A5FA] block mb-2">
+                    <span
+                      className={`text-[10px] font-mono uppercase tracking-wider font-semibold block mb-2 ${
+                        idx % 2 === 0 ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
                       {related.category}
                     </span>
-                    <p className="text-[#F5F7FB] group-hover:text-[#93C5FD] transition-colors font-semibold text-sm leading-snug">
+                    <p className="text-slate-900 group-hover:text-sky-700 transition-colors font-semibold text-sm leading-snug">
                       {related.title} →
                     </p>
                   </Link>

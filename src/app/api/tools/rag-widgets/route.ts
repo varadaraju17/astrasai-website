@@ -80,11 +80,12 @@ export async function GET(req: Request) {
 
   const widgets = snap.docs.map((doc) => {
     const d = doc.data();
+    const rawColor = String(d.primaryColor || '').trim();
     return {
       id: doc.id,
       workspaceId: String(d.workspaceId || ''),
       name: String(d.name || 'Support Widget'),
-      primaryColor: String(d.primaryColor || '#3B82F6'),
+      primaryColor: /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : '#0C7C92',
       greeting: String(d.greeting || 'Hi! How can I help you today?'),
       allowedOrigins: Array.isArray(d.allowedOrigins) ? d.allowedOrigins.map(String) : [],
       active: d.active !== false,

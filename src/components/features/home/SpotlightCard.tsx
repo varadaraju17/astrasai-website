@@ -23,13 +23,13 @@ export default function SpotlightCard({
       }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className={`relative overflow-hidden transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_50px_-18px_rgba(0,0,0,0.65)] hover:border-white/[0.22] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_26px_70px_-20px_rgba(59,130,246,0.22)] ${className}`}
+      className={`relative overflow-hidden transition-all duration-300 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] hover:border-sky-300 hover:shadow-[0_18px_38px_-20px_rgba(14,165,233,0.25)] ${className}`}
     >
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-500"
         style={{
           opacity: hover ? 1 : 0,
-          background: `radial-gradient(440px circle at ${pos.x}% ${pos.y}%, rgba(99, 102, 241, 0.16), rgba(34, 211, 238, 0.10) 35%, rgba(236, 72, 153, 0.08) 55%, transparent 72%)`,
+          background: `radial-gradient(440px circle at ${pos.x}% ${pos.y}%, rgba(14, 165, 233, 0.12), rgba(16, 185, 129, 0.08) 40%, rgba(245, 158, 11, 0.06) 62%, transparent 76%)`,
         }}
       />
       <div

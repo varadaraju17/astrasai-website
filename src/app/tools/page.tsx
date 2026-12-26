@@ -19,7 +19,6 @@ const TOOLS: Array<{
   href: string;
   desc: string;
   kind: 'agent' | 'builder' | 'seo' | 'invoice' | 'docs' | 'evidence' | 'voice' | 'brand' | 'rag';
-  accent: string;
   preview: string[];
 }> = [
   {
@@ -29,7 +28,6 @@ const TOOLS: Array<{
     href: '/agent',
     desc: 'One intelligent command center routing requests to the right workspace with structured cards and execution traces.',
     kind: 'agent',
-    accent: 'text-indigo-300',
     preview: ['Smart intent routing', 'Structured cards', 'Execution trace'],
   },
   {
@@ -39,7 +37,6 @@ const TOOLS: Array<{
     href: '/demo-preview',
     desc: 'Generate responsive single-page HTML5 websites with logo upload, brand reference import, and instant export.',
     kind: 'builder',
-    accent: 'text-cyan-300',
     preview: ['Logo upload', 'Brand import', 'HTML5 export'],
   },
   {
@@ -49,7 +46,6 @@ const TOOLS: Array<{
     href: '/tools/doc-studio',
     desc: 'Transform notes, CSVs, or uploaded images into watermark-free PDF, Excel, Word, PowerPoint, and Markdown files.',
     kind: 'docs',
-    accent: 'text-pink-300',
     preview: ['Image preview', 'PDF & XLSX', 'DOCX & PPTX'],
   },
   {
@@ -59,7 +55,6 @@ const TOOLS: Array<{
     href: '/tools/image-studio',
     desc: 'Generate studio-quality ad visuals, product photography, and Story backdrops — then send straight to Poster Designer.',
     kind: 'brand',
-    accent: 'text-indigo-300',
     preview: ['Auto-enhance', '4 ratios', 'Poster handoff'],
   },
   {
@@ -69,7 +64,6 @@ const TOOLS: Array<{
     href: '/tools/marketing-studio',
     desc: 'Design Instagram posters, feed ads, Stories, and banners — plus build campaigns, funnels, ad copy, and 30-day calendars.',
     kind: 'brand',
-    accent: 'text-cyan-300',
     preview: ['Poster designer', '30-day calendar', 'PDF & XLSX'],
   },
   {
@@ -79,7 +73,6 @@ const TOOLS: Array<{
     href: '/tools/seo-snapshot',
     desc: 'Run a 10-check technical SEO audit with score diagnostics and inspect how leading AI assistants mention your brand.',
     kind: 'seo',
-    accent: 'text-emerald-300',
     preview: ['Score ring', '10 checks', 'AI visibility'],
   },
   {
@@ -89,7 +82,6 @@ const TOOLS: Array<{
     href: '/tools/voice-studio',
     desc: 'Record or upload audio for clean transcripts and action items, or convert scripts into neural MP3 narration.',
     kind: 'voice',
-    accent: 'text-violet-300',
     preview: ['Mic record', 'Summaries', 'Neural MP3'],
   },
   {
@@ -99,7 +91,6 @@ const TOOLS: Array<{
     href: '/tools/invoice-auditor',
     desc: 'Detect duplicate charges, price spikes, and recurring subscriptions privately inside your browser.',
     kind: 'invoice',
-    accent: 'text-emerald-300',
     preview: ['On-device only', 'Spike alerts', 'Inquiry draft'],
   },
   {
@@ -109,7 +100,6 @@ const TOOLS: Array<{
     href: '/tools/claim-evidence',
     desc: 'Isolate verbatim checkable statements, framing signals, and direct primary-source verification links.',
     kind: 'evidence',
-    accent: 'text-amber-300',
     preview: ['Exact quotes', 'Risk framing', 'Source links'],
   },
   {
@@ -119,7 +109,6 @@ const TOOLS: Array<{
     href: '/tools/url-inspector',
     desc: 'Extract title, meta description, heading outline, navigation links, and brand hex colors from any public URL.',
     kind: 'brand',
-    accent: 'text-cyan-300',
     preview: ['SERP preview', 'Color palette', 'Nav outline'],
   },
   {
@@ -129,7 +118,6 @@ const TOOLS: Array<{
     href: '/tools/rag-sandbox',
     desc: 'Upload FAQs or product docs in your browser to test a grounded AI support agent with exact source citations.',
     kind: 'rag',
-    accent: 'text-blue-300',
     preview: ['Private index', 'Source chunks', 'Citations'],
   },
 ];
@@ -147,10 +135,11 @@ export default function ToolsPage() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-4">
             <EnterpriseEyebrow label="Astras Product Suite" tone="indigo" />
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC] leading-[1.06]">
-              Purpose-built AI workspaces for <span className="aurora-text">modern teams</span>
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#07212B] leading-[1.06]">
+              Purpose-built AI workspaces for{' '}
+              <span className="font-editorial italic font-normal text-[#0C7C92]">modern</span> teams
             </h1>
-            <p className="text-base text-[#94A3B8] leading-relaxed">
+            <p className="text-base text-[#385763] leading-relaxed">
               Launch any studio directly or orchestrate them together inside the unified Agent Hub.
             </p>
           </div>
@@ -165,70 +154,68 @@ export default function ToolsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {TOOLS.map((tool) => {
+          {TOOLS.map((tool, idx) => {
             const isLive = tool.status === 'Live';
+            const cardVariant =
+              idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+            const badgeStyle =
+              idx % 3 === 0
+                ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
+                : idx % 3 === 1
+                  ? 'bg-emerald-100/90 text-emerald-700 border-emerald-200/80'
+                  : 'bg-amber-100/90 text-amber-800 border-amber-200/80';
+            const linkTone =
+              idx % 3 === 0
+                ? 'text-sky-600 group-hover:text-sky-700'
+                : idx % 3 === 1
+                  ? 'text-emerald-600 group-hover:text-emerald-700'
+                  : 'text-amber-600 group-hover:text-amber-700';
             return (
               <Link
                 key={tool.name}
                 href={tool.href}
-                className={`group relative rounded-[24px] overflow-hidden flex transition-all duration-300 hover:-translate-y-1 ${
-                  isLive
-                    ? 'p-[1.5px] aurora-card-frame shadow-[0_24px_65px_-16px_rgba(79,70,229,0.3)]'
-                    : 'ent-panel-interactive'
-                }`}
+                className={`group relative rounded-2xl p-6 flex flex-col justify-between gap-5 hover:-translate-y-0.5 ${cardVariant}`}
               >
-                <div
-                  className={`relative w-full p-6 flex flex-col justify-between gap-5 ${
-                    isLive ? 'rounded-[22.5px] bg-[#080C18]' : ''
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="w-12 h-12 rounded-2xl border border-white/[0.1] bg-[#050812] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <StudioMark kind={tool.kind} className="w-7 h-7" />
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.08em] ${
-                          isLive
-                            ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30'
-                            : tool.status === 'Ready'
-                              ? 'bg-blue-500/15 text-blue-200 border border-blue-400/25'
-                              : 'bg-white/[0.05] text-[#94A3B8] border border-white/[0.09]'
-                        }`}
-                      >
-                        {isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-                        {tool.status}
-                      </span>
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-11 h-11 rounded-xl border border-slate-200/80 bg-white shadow-sm flex items-center justify-center">
+                      <StudioMark kind={tool.kind} className="w-6 h-6" />
                     </div>
-
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#94A3B8]">
-                        {tool.category}
-                      </p>
-                      <h2 className="text-lg font-bold text-[#F8FAFC] group-hover:text-white tracking-tight">
-                        {tool.name}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">{tool.desc}</p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {tool.preview.map((chip) => (
-                        <span
-                          key={chip}
-                          className="px-2 py-0.5 rounded-md border border-white/[0.07] bg-[#04060C]/80 text-[10px] font-medium text-[#CBD5E1]"
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-white/[0.07] flex items-center justify-between">
-                    <span className={`text-xs font-semibold ${tool.accent}`}>
-                      {isLive ? 'Open Workspace' : tool.status === 'Ready' ? 'Open Studio' : 'Learn More'}
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-[0.08em] border ${badgeStyle}`}
+                    >
+                      {isLive && <span className="w-1.5 h-1.5 rounded-full bg-current" />}
+                      {tool.status}
                     </span>
-                    <ArrowUpRight className={`w-4 h-4 ${tool.accent} group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform`} />
                   </div>
+
+                  <div className="space-y-1.5">
+                    <p className={`text-[10px] font-mono uppercase tracking-[0.14em] font-semibold ${linkTone}`}>
+                      {tool.category}
+                    </p>
+                    <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+                      {tool.name}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{tool.desc}</p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {tool.preview.map((chip) => (
+                      <span
+                        key={chip}
+                        className="px-2 py-0.5 rounded-md border border-slate-200/80 bg-white/90 text-[10px] font-medium text-slate-700"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between">
+                  <span className={`text-xs font-semibold ${linkTone}`}>
+                    {isLive ? 'Open Workspace' : tool.status === 'Ready' ? 'Open Studio' : 'Learn More'}
+                  </span>
+                  <ArrowUpRight className={`w-4 h-4 ${linkTone} group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform`} />
                 </div>
               </Link>
             );

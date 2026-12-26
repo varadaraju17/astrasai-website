@@ -50,14 +50,18 @@ export default function InvoiceAuditorStudio() {
   const formatAmount = (amount: number, code: string) =>
     `${code} ${amount.toLocaleString(code === 'INR' ? 'en-IN' : 'en-US')}`;
 
+  const [resultWarning, setResultWarning] = useState('');
+
   const runAudit = (source: string, fallbackCurrency: 'INR' | 'USD' = currency) => {
     setError('');
+    setResultWarning('');
     const extracted = extractLineItemsFromCsv(source, fallbackCurrency);
     if (extracted.error) {
       setResult(null);
       setError(extracted.error);
       return;
     }
+    if (extracted.warning) setResultWarning(extracted.warning);
     setResult(auditInvoiceLineItems(extracted.items));
   };
 
@@ -237,15 +241,15 @@ export default function InvoiceAuditorStudio() {
 
   return (
     <div className="space-y-6">
-      <div className="ent-panel rounded-[26px] p-6 sm:p-8 space-y-5">
+      <div className="rounded-xl border border-[#07212B]/10 bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-300 mb-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 mb-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Private Workspace
             </span>
-            <h2 className="text-2xl font-bold text-[#F5F7FB]">Invoice &amp; Spend Auditor</h2>
-            <p className="text-sm text-[#94A3B8] mt-1">
+            <h2 className="text-2xl font-bold text-[#0F172A]">Invoice &amp; Spend Auditor</h2>
+            <p className="text-sm text-[#475569] mt-1">
               CSV files stay entirely in your browser. Excel, Word, and PDF files are parsed in
               memory without storage; receipt images use optional consent-gated extraction.
             </p>
@@ -254,7 +258,7 @@ export default function InvoiceAuditorStudio() {
             <div
               role="group"
               aria-label="Default currency"
-              className="inline-flex rounded-xl border border-white/[0.12] bg-[#05070E] p-0.5 text-xs font-semibold"
+              className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold"
             >
               {(['INR', 'USD'] as const).map((code) => (
                 <button
@@ -263,8 +267,8 @@ export default function InvoiceAuditorStudio() {
                   onClick={() => handleCurrencyChange(code)}
                   className={`px-3 py-1.5 rounded-lg transition-colors ${
                     currency === code
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
-                      : 'text-[#94A3B8] hover:text-white'
+                      ? 'bg-[#07212B] text-white'
+                      : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {code === 'INR' ? 'INR ₹' : 'USD $'}
@@ -279,7 +283,7 @@ export default function InvoiceAuditorStudio() {
                 setSourceLabel('Sample Expense Sheet');
                 runAudit(SAMPLE_CSV);
               }}
-              className="text-xs font-medium px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#05070E] text-[#93C5FD] hover:text-white hover:border-cyan-400/40 transition-colors"
+              className="text-xs font-medium px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-[#1D4ED8] hover:text-[#0F172A] hover:border-cyan-200 transition-colors"
             >
               Load Sample Data
             </button>
@@ -298,12 +302,12 @@ export default function InvoiceAuditorStudio() {
           type="button"
           disabled={importing}
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-4 rounded-2xl border border-dashed border-white/[0.16] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-cyan-400/50 transition-colors disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2 px-4 py-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:border-cyan-400/50 transition-colors disabled:opacity-60"
         >
           {importing ? (
-            <Loader2 className="w-4 h-4 text-cyan-300 animate-spin" />
+            <Loader2 className="w-4 h-4 text-cyan-700 animate-spin" />
           ) : (
-            <Upload className="w-4 h-4 text-cyan-300" />
+            <Upload className="w-4 h-4 text-cyan-700" />
           )}
           <span>
             {importing
@@ -313,22 +317,22 @@ export default function InvoiceAuditorStudio() {
         </button>
 
         {pendingImage && (
-          <div className="p-4 rounded-2xl border border-white/[0.12] bg-[#05070E] space-y-3">
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
             <div className="flex items-center gap-3">
               {pendingImageUrl ? (
                 <img
                   src={pendingImageUrl}
                   alt={pendingImage.name}
-                  className="w-14 h-14 rounded-xl object-cover border border-white/[0.1] shrink-0"
+                  className="w-14 h-14 rounded-xl object-cover border border-[#07212B]/10 shrink-0"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-xl bg-[#0B101C] border border-white/[0.1] flex items-center justify-center shrink-0">
-                  <ImageIcon className="w-6 h-6 text-cyan-300" />
+                <div className="w-14 h-14 rounded-xl bg-white border border-[#07212B]/10 flex items-center justify-center shrink-0">
+                  <ImageIcon className="w-6 h-6 text-cyan-700" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-[#F5F7FB] truncate">{pendingImage.name}</p>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-sm font-medium text-[#0F172A] truncate">{pendingImage.name}</p>
+                <p className="text-xs text-[#475569]">
                   {(pendingImage.size / 1024).toFixed(0)} KB · Extract invoice rows into CSV and
                   audit immediately
                 </p>
@@ -337,17 +341,17 @@ export default function InvoiceAuditorStudio() {
                 type="button"
                 aria-label="Remove image"
                 onClick={clearPendingImage}
-                className="p-2 rounded-lg text-[#94A3B8] hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                className="p-2 rounded-lg text-[#475569] hover:text-rose-700 hover:bg-rose-50 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
-            <label className="flex items-start gap-2.5 text-xs text-[#CBD5E1] cursor-pointer leading-relaxed">
+            <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer leading-relaxed">
               <input
                 type="checkbox"
                 checked={imageConsent}
                 onChange={(e) => setImageConsent(e.target.checked)}
-                className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+                className="mt-0.5 rounded border-slate-300 bg-white text-blue-500"
               />
               <span>
                 I agree to secure cloud AI processing to extract line items from this image. Avoid
@@ -358,7 +362,7 @@ export default function InvoiceAuditorStudio() {
               type="button"
               disabled={importing || !imageConsent}
               onClick={() => void handleExtractImage()}
-              className="aurora-btn px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="px-4 py-2 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 transition-colors"
             >
               {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               Extract &amp; Audit Image
@@ -374,13 +378,13 @@ export default function InvoiceAuditorStudio() {
             setCsvText(e.target.value);
             if (!e.target.value.trim()) setSourceLabel('');
           }}
-          className="w-full px-3.5 py-3 rounded-xl bg-[#05070E] border border-white/[0.12] text-xs font-mono text-[#F5F7FB] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#3B82F6]"
+          className="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-[#0F172A] placeholder-slate-500/60 focus:outline-none focus:border-[#3B82F6]"
         />
 
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -392,13 +396,13 @@ export default function InvoiceAuditorStudio() {
             type="button"
             onClick={() => runAudit(csvText)}
             disabled={!csvText.trim() || importing}
-            className="aurora-btn px-6 py-3 rounded-xl text-sm font-semibold disabled:opacity-45"
+            className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium disabled:opacity-40 transition-colors"
           >
             Run Audit
           </button>
           {sourceLabel && (
-            <span className="text-xs text-[#94A3B8] truncate max-w-xs">
-              Source: <span className="text-[#CBD5E1] font-medium">{sourceLabel}</span>
+            <span className="text-xs text-[#475569] truncate max-w-xs">
+              Source: <span className="text-[#334155] font-medium">{sourceLabel}</span>
             </span>
           )}
         </div>
@@ -406,46 +410,114 @@ export default function InvoiceAuditorStudio() {
 
       {result && (
         <div className="space-y-5">
+          {resultWarning && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>{resultWarning}</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Rows Scanned', value: String(result.rowCount), accent: 'text-[#F5F7FB]' },
+              { label: 'Rows Scanned', value: String(result.rowCount), accent: 'text-slate-900', card: 'porcelain-sky' },
               {
                 label: 'Total Spend',
-                value: formatAmount(result.totalAmount, result.currency),
-                accent: 'text-cyan-300',
+                value: result.mixedCurrencies && result.currencyTotals
+                  ? Object.entries(result.currencyTotals)
+                      .map(([ccy, amt]) => formatAmount(amt, ccy))
+                      .join(' · ')
+                  : formatAmount(result.totalAmount, result.currency),
+                accent: 'text-sky-700',
+                card: 'porcelain-mint',
               },
               {
                 label: 'Flagged Amount',
-                value: formatAmount(result.flaggedAmount, result.currency),
-                accent: 'text-amber-300',
+                value: result.mixedCurrencies && result.flaggedByCurrency
+                  ? Object.keys(result.flaggedByCurrency).length > 0
+                    ? Object.entries(result.flaggedByCurrency)
+                        .map(([ccy, amt]) => formatAmount(amt, ccy))
+                        .join(' · ')
+                    : '0'
+                  : formatAmount(result.flaggedAmount, result.currency),
+                accent: 'text-amber-700',
+                card: 'porcelain-amber',
               },
               {
                 label: 'Duplicates / Spikes',
                 value: `${result.duplicateCount} / ${result.spikeCount}`,
-                accent: 'text-rose-300',
+                accent: 'text-rose-700',
+                card: 'porcelain-sky',
               },
             ].map((card) => (
               <div
                 key={card.label}
-                className="rounded-2xl border border-white/[0.08] bg-[#0B101C] p-4"
+                className={`rounded-2xl p-4 ${card.card}`}
               >
-                <p className="text-[11px] text-[#94A3B8]">{card.label}</p>
-                <p className={`text-xl font-bold mt-1 ${card.accent}`}>{card.value}</p>
+                <p className="text-[11px] text-slate-600">{card.label}</p>
+                <p className={`text-lg sm:text-xl font-bold mt-1 break-words ${card.accent}`}>{card.value}</p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 space-y-4">
+          {result.mixedCurrencies && result.currencyTotals && (
+            <div className="rounded-2xl porcelain-sky p-5 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Mixed-Currency Breakdown
+              </h3>
+              <p className="text-xs text-slate-600">
+                Multiple currencies were detected, so totals are grouped separately rather than summed together.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {Object.entries(result.currencyTotals).map(([ccy, amt]) => (
+                  <div key={ccy} className="rounded-xl border border-slate-200/80 bg-white/90 px-4 py-3">
+                    <p className="text-[11px] font-mono font-semibold text-slate-500">{ccy}</p>
+                    <p className="text-base font-bold text-slate-900 mt-0.5">
+                      {formatAmount(amt, ccy)}
+                    </p>
+                    {result.flaggedByCurrency?.[ccy] ? (
+                      <p className="text-[11px] text-amber-700 mt-0.5">
+                        Flagged: {formatAmount(result.flaggedByCurrency[ccy], ccy)}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {result.recurringVendors.length > 0 && (
+            <div className="rounded-2xl porcelain-mint p-5 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Recurring Vendors ({result.recurringVendors.length})
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {result.recurringVendors.map((rv) => (
+                  <div key={rv.vendor} className="rounded-xl border border-slate-200/80 bg-white/90 p-3.5">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{rv.vendor}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{rv.count} charges detected</p>
+                    <p className="text-xs font-mono font-semibold text-emerald-700 mt-1">
+                      Est. {rv.estimatedAnnual.toLocaleString('en-US')}/yr
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-bold text-[#F5F7FB] flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <h3 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
                 Flagged Findings ({result.findings.length})
               </h3>
               {result.findings.length > 0 && (
                 <button
                   type="button"
                   onClick={downloadFindingsCsv}
-                  className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export Findings CSV
@@ -454,14 +526,14 @@ export default function InvoiceAuditorStudio() {
             </div>
 
             {result.findings.length === 0 ? (
-              <p className="text-sm text-emerald-300">
+              <p className="text-sm text-emerald-700">
                 No duplicate charges or price spikes were detected.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[#94A3B8]">
+                    <tr className="border-b border-slate-200 text-[#475569]">
                       <th className="py-2 pr-3">Row</th>
                       <th className="py-2 pr-3">Type</th>
                       <th className="py-2 pr-3">Vendor</th>
@@ -469,18 +541,18 @@ export default function InvoiceAuditorStudio() {
                       <th className="py-2">Reason</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
+                  <tbody className="divide-y divide-slate-200 text-[#1E293B]">
                     {result.findings.map((f, idx) => (
                       <tr key={`${f.rowIndex}-${f.kind}-${idx}`}>
                         <td className="py-2.5 pr-3 font-mono">{f.rowIndex}</td>
-                        <td className="py-2.5 pr-3 uppercase text-[10px] font-semibold text-amber-300">
+                        <td className="py-2.5 pr-3 uppercase text-[10px] font-semibold text-amber-700">
                           {f.kind.replace('_', ' ')}
                         </td>
                         <td className="py-2.5 pr-3 font-medium">{f.vendor}</td>
                         <td className="py-2.5 pr-3 font-mono">
                           {f.currency} {f.amount.toFixed(2)}
                         </td>
-                        <td className="py-2.5 text-[#CBD5E1]">{f.reason}</td>
+                        <td className="py-2.5 text-[#334155]">{f.reason}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -489,19 +561,19 @@ export default function InvoiceAuditorStudio() {
             )}
           </div>
 
-          <div className="rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-6 space-y-3">
+          <div className="rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-[#F5F7FB]">Billing Inquiry Email Draft</h3>
+              <h3 className="text-base font-bold text-[#0F172A]">Billing Inquiry Email Draft</h3>
               <button
                 type="button"
                 onClick={() => void copyDraft()}
-                className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? 'Copied' : 'Copy Draft'}
               </button>
             </div>
-            <pre className="p-4 rounded-xl bg-[#05070E] border border-white/[0.08] text-xs text-[#CBD5E1] whitespace-pre-wrap font-sans leading-relaxed">
+            <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#334155] whitespace-pre-wrap font-sans leading-relaxed">
               {result.claimEmailDraft}
             </pre>
           </div>

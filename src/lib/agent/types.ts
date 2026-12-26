@@ -126,6 +126,9 @@ export interface InvoiceAuditResult {
   currency: string;
   totalAmount: number;
   flaggedAmount: number;
+  currencyTotals?: Record<string, number>;
+  flaggedByCurrency?: Record<string, number>;
+  mixedCurrencies?: boolean;
   duplicateCount: number;
   spikeCount: number;
   recurringVendors: Array<{ vendor: string; count: number; estimatedAnnual: number }>;

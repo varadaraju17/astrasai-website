@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
+import { blogPosts as blogPostMap } from '@/content/blogPosts';
 
-const UPDATED_CORE = '2026-12-21';
-const UPDATED_BLOG = '2026-12-21';
+const UPDATED_CORE = '2026-12-26';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://astrasai.in';
@@ -21,14 +21,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     'career-mentorship',
   ];
 
-  const blogPosts = [
-    'ai-website-cost-india',
-    'what-is-an-ai-agent',
-    'best-ai-agencies-bangalore',
-    'nextjs-vs-wordpress-ai-websites',
-    'startup-mvp-with-ai-30-days',
-    'flutter-vs-react-native-ai-apps',
-  ];
+  const blogEntries = Object.values(blogPostMap);
+  const latestBlogDate = blogEntries
+    .map((p) => p.dateIso)
+    .sort()
+    .at(-1) ?? UPDATED_CORE;
 
   return [
     { url: baseUrl, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 1.0 },
@@ -76,6 +73,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/agent`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/image-studio`,
+      lastModified: UPDATED_CORE,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/tools/marketing-studio`,
       lastModified: UPDATED_CORE,
       changeFrequency: 'weekly',
       priority: 0.9,
@@ -136,7 +145,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/blog`,
-      lastModified: UPDATED_BLOG,
+      lastModified: latestBlogDate,
       changeFrequency: 'weekly',
       priority: 0.85,
     },
@@ -148,9 +157,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     })),
 
-    ...blogPosts.map((slug) => ({
-      url: `${baseUrl}/blog/${slug}`,
-      lastModified: UPDATED_BLOG,
+    ...blogEntries.map((post) => ({
+      url: `${baseUrl}/blog/${post.slug}`,
+      lastModified: post.dateIso,
       changeFrequency: 'monthly' as const,
       priority: 0.75,
     })),

@@ -43,12 +43,12 @@ export default function ChatWelcome({
       className="flex flex-col items-center text-center pt-4 pb-2 space-y-6"
     >
       <div className="w-16 h-16 rounded-3xl bg-[#3B82F6]/15 border border-[#60A5FA]/35 flex items-center justify-center">
-        <Sparkles className="w-7 h-7 text-[#93C5FD]" />
+        <Sparkles className="w-7 h-7 text-[#1D4ED8]" />
       </div>
 
       <div className="space-y-2 max-w-md">
-        <h3 className="text-xl font-display font-bold text-white">How can I help you today?</h3>
-        <p className="text-[13.5px] text-slate-400 leading-relaxed">
+        <h3 className="text-xl font-display font-bold text-[#0F172A]">How can I help you today?</h3>
+        <p className="text-[13.5px] text-slate-600 leading-relaxed">
           Ask about Astras AI services, pricing, and timelines—or ask any coding, strategy, or
           general question.
         </p>
@@ -62,16 +62,16 @@ export default function ChatWelcome({
               key={card.title}
               type="button"
               onClick={() => onSelectPrompt(card.prompt)}
-              className="group/card p-3.5 rounded-2xl bg-[#05070E]/60 hover:bg-[#121A30] border border-white/[0.07] hover:border-[#3B82F6]/40 transition-all duration-200 flex items-start gap-3"
+              className="group/card p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-[#3B82F6]/40 transition-all duration-200 flex items-start gap-3"
             >
-              <div className="p-2 rounded-xl bg-white/[0.05] border border-white/[0.06] group-hover/card:border-white/15 transition-colors">
-                <Icon className="w-4 h-4 text-[#60A5FA]" />
+              <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 group-hover/card:border-slate-200 transition-colors">
+                <Icon className="w-4 h-4 text-[#2563EB]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-[#F5F7FB] group-hover/card:text-[#93C5FD] transition-colors">
+                <p className="text-[13px] font-semibold text-[#0F172A] group-hover/card:text-[#1D4ED8] transition-colors">
                   {card.title}
                 </p>
-                <p className="text-[11.5px] text-slate-400 truncate">{card.subtitle}</p>
+                <p className="text-[11.5px] text-slate-600 truncate">{card.subtitle}</p>
               </div>
             </button>
           );

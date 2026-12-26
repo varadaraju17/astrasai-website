@@ -60,8 +60,12 @@ const widgetCsp = defaultCsp.replace("frame-ancestors 'self'", 'frame-ancestors 
 
 const nextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    qualities: [70, 75],
+  },
   experimental: {
-    optimizePackageImports: ['lucide-react', 'clsx'],
+    optimizePackageImports: ['lucide-react', 'clsx', 'framer-motion'],
   },
   async redirects() {
     return [

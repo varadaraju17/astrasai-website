@@ -8,7 +8,7 @@ export const individualServices: ServiceData[] = [
     desc: 'Build state-of-the-art final year projects. Complete guide from deep learning models to comprehensive project reports and confident viva defenses.',
     benefit: 'Distinction Grade Results',
     example: 'High-scoring BE/BTech computer vision and generative AI applications.',
-    image: '/services/ai_academic_projects_3d.webp',
+    image: '/services/ai_academic_porcelain_v2.webp',
     details: {
       extendedDesc:
         "Don't just submit a project; understand it. We help students build cutting-edge AI projects that impress professors and recruiters alike. We provide the complete source code, a detailed project report, and personalized explanation sessions so you can defend your work with confidence.",
@@ -70,7 +70,7 @@ export const individualServices: ServiceData[] = [
     desc: 'Bypass screening algorithms with advanced AI-optimized resumes and high-visibility LinkedIn profiles designed to attract elite corporate recruiters.',
     benefit: 'Recruiter Visibility Multiplier',
     example: 'Resumes engineered to achieve 98% compatibility with top ATS platforms.',
-    image: '/services/ai_profile_makeover_3d.webp',
+    image: '/services/ai_profile_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Most resumes are rejected by bots before a human ever sees them. We use the same AI technology as recruiters to optimize your profile. We highlight your strengths, insert the right keywords, and format your documents to ensure you pass the screening and get the interview.',
@@ -132,7 +132,7 @@ export const individualServices: ServiceData[] = [
     desc: 'Accelerate your transition into tech with dynamic mock interview practices, personalized skill-gap roadmaps, and warm recruiter network connections.',
     benefit: 'Elite Placement Pathways',
     example: 'Securing senior developer placements with average salary hikes exceeding 45%.',
-    image: '/services/ai_career_mentorship_3d.webp',
+    image: '/services/ai_career_porcelain_v2.webp',
     details: {
       extendedDesc:
         "Career growth shouldn't be a guessing game. Our AI mentorship program analyzes your current skills and your career goals to create a step-by-step roadmap. With AI-driven mock interviews and instant feedback, you'll be ready to ace any opportunity that comes your way.",

@@ -7,53 +7,53 @@ const TONE_STYLES: Record<
   { vessel: string; icon: string; dot: string; pill: string; glow: string }
 > = {
   sapphire: {
-    vessel: 'from-blue-500/25 via-indigo-500/15 to-slate-900/80 border-blue-400/35',
-    icon: 'text-blue-300',
-    dot: 'bg-blue-400',
-    pill: 'border-blue-400/30 bg-blue-500/10 text-blue-200',
-    glow: 'shadow-[0_0_24px_rgba(59,130,246,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-blue-50 via-indigo-50/80 to-white border-blue-200/80',
+    icon: 'text-blue-600',
+    dot: 'bg-blue-600',
+    pill: 'border-blue-200 bg-blue-50 text-blue-700',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(37,99,235,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   cyan: {
-    vessel: 'from-cyan-500/25 via-sky-500/15 to-slate-900/80 border-cyan-400/35',
-    icon: 'text-cyan-200',
-    dot: 'bg-cyan-400',
-    pill: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200',
-    glow: 'shadow-[0_0_24px_rgba(34,211,238,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-cyan-50 via-sky-50/80 to-white border-cyan-200/80',
+    icon: 'text-cyan-700',
+    dot: 'bg-cyan-600',
+    pill: 'border-cyan-200 bg-cyan-50 text-cyan-800',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(8,145,178,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   indigo: {
-    vessel: 'from-indigo-500/25 via-violet-500/15 to-slate-900/80 border-indigo-400/35',
-    icon: 'text-indigo-200',
-    dot: 'bg-indigo-400',
-    pill: 'border-indigo-400/30 bg-indigo-500/10 text-indigo-200',
-    glow: 'shadow-[0_0_24px_rgba(99,102,241,0.24),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-indigo-50 via-violet-50/80 to-white border-indigo-200/80',
+    icon: 'text-indigo-600',
+    dot: 'bg-indigo-600',
+    pill: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(79,70,229,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   emerald: {
-    vessel: 'from-emerald-500/25 via-teal-500/15 to-slate-900/80 border-emerald-400/35',
-    icon: 'text-emerald-200',
-    dot: 'bg-emerald-400',
-    pill: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
-    glow: 'shadow-[0_0_24px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-emerald-50 via-teal-50/80 to-white border-emerald-200/80',
+    icon: 'text-emerald-700',
+    dot: 'bg-emerald-600',
+    pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(5,150,105,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   amber: {
-    vessel: 'from-amber-500/25 via-orange-500/15 to-slate-900/80 border-amber-400/35',
-    icon: 'text-amber-200',
-    dot: 'bg-amber-400',
-    pill: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
-    glow: 'shadow-[0_0_24px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-amber-50 via-orange-50/80 to-white border-amber-200/80',
+    icon: 'text-amber-700',
+    dot: 'bg-amber-600',
+    pill: 'border-amber-200 bg-amber-50 text-amber-800',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(217,119,6,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   rose: {
-    vessel: 'from-rose-500/25 via-pink-500/15 to-slate-900/80 border-rose-400/35',
-    icon: 'text-rose-200',
-    dot: 'bg-rose-400',
-    pill: 'border-rose-400/30 bg-rose-500/10 text-rose-200',
-    glow: 'shadow-[0_0_24px_rgba(244,63,94,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-rose-50 via-pink-50/80 to-white border-rose-200/80',
+    icon: 'text-rose-700',
+    dot: 'bg-rose-600',
+    pill: 'border-rose-200 bg-rose-50 text-rose-800',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(225,29,72,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
   violet: {
-    vessel: 'from-violet-500/25 via-fuchsia-500/15 to-slate-900/80 border-violet-400/35',
-    icon: 'text-violet-200',
-    dot: 'bg-violet-400',
-    pill: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
-    glow: 'shadow-[0_0_24px_rgba(168,85,247,0.24),inset_0_1px_0_rgba(255,255,255,0.22)]',
+    vessel: 'from-violet-50 via-fuchsia-50/80 to-white border-violet-200/80',
+    icon: 'text-violet-700',
+    dot: 'bg-violet-600',
+    pill: 'border-violet-200 bg-violet-50 text-violet-800',
+    glow: 'shadow-[0_6px_18px_-8px_rgba(124,58,237,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]',
   },
 };
 
@@ -247,19 +247,19 @@ export function WindowChrome({
   className?: string;
 }) {
   return (
-    <div className={`ent-panel rounded-[22px] overflow-hidden ${className}`}>
-      <div className="ent-window-bar px-4 py-2.5 flex items-center justify-between gap-3">
+    <div className={`porcelain-sky rounded-2xl overflow-hidden ${className}`}>
+      <div className="border-b border-slate-200/80 bg-white/80 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.14]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.1]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
           </div>
-          <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block" />
+          <div className="h-3.5 w-px bg-slate-200 hidden sm:block" />
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-medium text-[#E2E8F0] truncate">{title}</span>
+            <span className="text-xs font-medium text-slate-900 truncate">{title}</span>
             {subtitle && (
-              <span className="text-[11px] font-mono text-[#94A3B8] hidden md:inline truncate">
+              <span className="text-[11px] font-mono text-slate-500 hidden md:inline truncate">
                 {subtitle}
               </span>
             )}
@@ -267,8 +267,8 @@ export function WindowChrome({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {badge && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {badge}
             </span>
           )}
@@ -289,8 +289,8 @@ export function EnterpriseEyebrow({
 }) {
   const s = TONE_STYLES[tone];
   return (
-    <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-fuchsia-400/45">
-      <span className="inline-flex items-center gap-2 rounded-full bg-[#070B16]/95 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E2E8F0]">
+    <div className="inline-flex rounded-full p-[1px] bg-gradient-to-r from-sky-300/80 via-emerald-300/80 to-amber-300/80 shadow-[0_2px_10px_-4px_rgba(14,165,233,0.2)]">
+      <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-900">
         <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
         {label}
       </span>

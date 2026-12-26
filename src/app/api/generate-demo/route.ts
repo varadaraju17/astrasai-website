@@ -167,7 +167,7 @@ export async function POST(req: Request) {
         NextResponse.json(
           {
             error:
-              'The live demo generator is not configured yet. Please add GEMINI_API_KEY (or OPENROUTER_API_KEY) on the server.',
+              'The live demo generator is temporarily unavailable. Please try again shortly.',
           },
           { status: 503 }
         ),

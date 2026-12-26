@@ -8,7 +8,7 @@ export const growthStrategyServices: ServiceData[] = [
     desc: 'Accelerate your route to market. We build investor-ready, high-fidelity prototypes and MVP platforms integrated with core AI models in 3–6 weeks.',
     benefit: 'Rapid Launch & Investor Ready',
     example: 'Functioning AI SaaS platforms built to secure angel investment rounds.',
-    image: '/services/ai_mvp.webp',
+    image: '/services/ai_mvp_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Speed is everything for startups. We specialize in building Minimum Viable Products (MVPs) that are robust enough to impress investors and users but lean enough to launch quickly. We integrate AI features from day one, giving your product a competitive edge in the market.',
@@ -75,7 +75,7 @@ export const growthStrategyServices: ServiceData[] = [
     desc: 'Generate viral on-brand content, automate strategic schedule placements, and track competitor engagement trends to amplify brand visibility at scale.',
     benefit: 'Organic Authority & Viral Growth',
     example: 'Growth campaigns elevating corporate profiles by 300% in weeks.',
-    image: '/services/ai_social.webp',
+    image: '/services/ai_social_porcelain_v2.webp',
     details: {
       extendedDesc:
         "Consistency is key on social media, but it's hard to maintain. Our AI Social Media service handles the heavy lifting. We generate on-brand content, write catchy captions, and schedule posts for optimal engagement times. You get a vibrant social presence without the daily grind.",
@@ -137,7 +137,7 @@ export const growthStrategyServices: ServiceData[] = [
     desc: 'Eliminate manual overhead entirely. We audit operations and build custom AI middleware to sync databases and run daily operations on absolute autopilot.',
     benefit: 'Zero-Delay Syncs & Overhead Reductions',
     example: 'Streamlining lead-to-close processes to reduce work overhead by 40%.',
-    image: '/assets/3d/ai_business_automation.webp',
+    image: '/services/ai_automation_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Efficiency is the new currency. We help you identify bottlenecks in your business and replace them with smooth, AI-driven workflows. From automated reporting to intelligent resource allocation, we build the systems that allow your business to run on autopilot.',
@@ -204,7 +204,7 @@ export const growthStrategyServices: ServiceData[] = [
     desc: 'Command high-intent Google searches. Our AI engines continually audit page crawlability, target keyword patterns, and build authoritative organic authority.',
     benefit: 'Sustainable Page 1 Rankings',
     example: 'Doubling monthly high-intent organic visitors within 90 days.',
-    image: '/assets/3d/ai_driven_seo.webp',
+    image: '/services/ai_seo_porcelain_v2.webp',
     details: {
       extendedDesc:
         'SEO is a moving target. Our AI tools track algorithm changes in real-time to keep your site ahead of the curve. We optimize everything from technical site health to content relevance, ensuring Google sees your site as the authority in your niche.',

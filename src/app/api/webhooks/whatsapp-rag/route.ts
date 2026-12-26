@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { after, NextResponse } from 'next/server';
 import { logEvent } from '@/lib/observability/logger';
+import { enqueueBackgroundJob, isQStashConfigured } from '@/lib/queue/qstash';
 import { getRequestId } from '@/lib/security/http';
 import { handleWhatsAppWebhookPayload } from '@/lib/whatsapp/router';
 
@@ -68,7 +69,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true }, { status: 200 });
   }
 
-  // Acknowledge Meta immediately (<1s) and execute heavy AI/media tasks via `after()`
+  // Prefer Upstash QStash when configured (60s worker + automatic retries).
+  if (isQStashConfigured()) {
+    const dedupId = `wa-${crypto.createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`;
+    const enqueued = await enqueueBackgroundJob({
+      targetPath: '/api/jobs/whatsapp-process',
+      payload,
+      requestId,
+      dedupId,
+      timeoutSeconds: 60,
+      retries: 2,
+    });
+    if (enqueued.queued) {
+      return NextResponse.json(
+        { received: true, queued: true, requestId },
+        { status: 200, headers: { 'X-Request-Id': requestId } }
+      );
+    }
+  }
+
+  // Fallback: acknowledge Meta immediately (<1s) and execute via Next.js `after()`
   after(async () => {
     const startedAt = Date.now();
     try {

@@ -10,18 +10,19 @@ export default function NavAuthButton({ onClick }: { onClick?: () => void }) {
 
   if (loading) {
     return (
-      <span className="w-20 h-9 rounded-full bg-white/[0.05] inline-block" aria-hidden="true" />
+      <span className="w-20 h-9 rounded-xl bg-slate-100/80 inline-block" aria-hidden="true" />
     );
   }
 
   if (profile) {
+    const firstName = profile.displayName.split(' ')[0];
     return (
       <div className="flex items-center gap-1.5">
         {profile.role === 'admin' && (
           <Link
             href="/admin"
             onClick={onClick}
-            className="px-3 py-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
+            className="px-2.5 py-2 rounded-xl border border-emerald-200/90 bg-emerald-50/90 hover:bg-emerald-100/90 text-emerald-700 text-[12px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Admin</span>
@@ -30,10 +31,12 @@ export default function NavAuthButton({ onClick }: { onClick?: () => void }) {
         <Link
           href="/dashboard"
           onClick={onClick}
-          className="px-3.5 py-2 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 hover:bg-[#3B82F6]/20 text-[#93C5FD] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+          className="pl-1.5 pr-3 py-1.5 rounded-xl border border-sky-200/90 bg-sky-50/90 hover:bg-sky-100/80 hover:border-sky-300 text-slate-800 text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
         >
-          <LayoutDashboard className="w-3.5 h-3.5" />
-          <span className="max-w-[90px] truncate">{profile.displayName.split(' ')[0]}</span>
+          <span className="w-6 h-6 rounded-lg bg-white border border-sky-200/80 text-sky-700 flex items-center justify-center shrink-0">
+            <LayoutDashboard className="w-3.5 h-3.5" />
+          </span>
+          <span className="max-w-[92px] truncate">{firstName}</span>
         </Link>
       </div>
     );
@@ -43,9 +46,9 @@ export default function NavAuthButton({ onClick }: { onClick?: () => void }) {
     <Link
       href="/login"
       onClick={onClick}
-      className="px-3.5 py-2 rounded-full border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+      className="px-3.5 py-2 rounded-xl border border-slate-200/90 bg-white/90 hover:border-sky-300 text-slate-700 hover:text-slate-900 text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
     >
-      <LogIn className="w-3.5 h-3.5" />
+      <LogIn className="w-3.5 h-3.5 text-sky-600" />
       <span>Sign In</span>
     </Link>
   );

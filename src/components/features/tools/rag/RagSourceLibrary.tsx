@@ -108,15 +108,15 @@ export default function RagSourceLibrary({
   };
 
   return (
-    <section className="lg:col-span-5 ent-panel rounded-[26px] p-6 space-y-4">
+    <section className="lg:col-span-5 rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-300 mb-1">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-700 mb-1">
             <ShieldCheck className="w-3.5 h-3.5" />
             Private Local Library
           </span>
-          <h2 className="text-xl font-bold text-[#F8FAFC]">Knowledge Library</h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
+          <h2 className="text-xl font-bold text-[#0F172A]">Knowledge Library</h2>
+          <p className="text-xs text-[#475569] mt-0.5">
             Combine files and web pages privately across named workspaces.
           </p>
         </div>
@@ -138,8 +138,8 @@ export default function RagSourceLibrary({
             onClick={() => onSelectWorkspace(ws)}
             className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
               ws === activeWorkspace
-                ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
-                : 'border-white/[0.08] bg-[#050812] text-[#94A3B8] hover:text-white'
+                ? 'border-cyan-400/45 bg-cyan-50 text-cyan-800'
+                : 'border-slate-200 bg-slate-50 text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             {ws}
@@ -156,7 +156,7 @@ export default function RagSourceLibrary({
                 if (e.key === 'Escape') setAddingWs(false);
               }}
               placeholder="Workspace name"
-              className="ent-input px-2 py-1 rounded-lg text-[11px] w-28 text-[#F8FAFC]"
+              className="ent-input px-2 py-1 rounded-lg text-[11px] w-28 text-[#0F172A]"
               autoFocus
             />
             <button
@@ -171,7 +171,7 @@ export default function RagSourceLibrary({
           <button
             type="button"
             onClick={() => setAddingWs(true)}
-            className="px-2 py-1 rounded-lg border border-dashed border-white/[0.16] text-[10px] font-medium text-[#94A3B8] hover:text-cyan-200 hover:border-cyan-400/40 transition-colors"
+            className="px-2 py-1 rounded-lg border border-dashed border-slate-200 text-[10px] font-medium text-[#475569] hover:text-cyan-800 hover:border-cyan-200 transition-colors"
           >
             + Workspace
           </button>
@@ -194,12 +194,12 @@ export default function RagSourceLibrary({
         type="button"
         disabled={importing}
         onClick={() => fileInputRef.current?.click()}
-        className="w-full px-4 py-2.5 rounded-xl border border-dashed border-white/[0.16] bg-[#050812] hover:border-cyan-400/50 text-xs font-medium text-[#CBD5E1] inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+        className="w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 hover:border-cyan-400/50 text-xs font-medium text-[#334155] inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
       >
         {importing ? (
-          <Loader2 className="w-3.5 h-3.5 text-cyan-300 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 text-cyan-700 animate-spin" />
         ) : (
-          <Plus className="w-3.5 h-3.5 text-cyan-300" />
+          <Plus className="w-3.5 h-3.5 text-cyan-700" />
         )}
         {importing ? 'Importing documents...' : 'Add PDF, Excel, Word, CSV, TXT, MD, or Image'}
       </button>
@@ -207,7 +207,7 @@ export default function RagSourceLibrary({
       {/* URL Knowledge Connector */}
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Globe className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Globe className="w-3.5 h-3.5 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="url"
             value={urlInput}
@@ -219,36 +219,36 @@ export default function RagSourceLibrary({
               }
             }}
             placeholder="https://example.com/faq"
-            className="ent-input w-full pl-8 pr-3 py-2 rounded-xl text-xs text-[#F8FAFC] placeholder-[#94A3B8]/60"
+            className="ent-input w-full pl-8 pr-3 py-2 rounded-xl text-xs text-[#0F172A] placeholder-slate-500/60"
           />
         </div>
         <button
           type="button"
           disabled={importingUrl || !urlInput.trim()}
           onClick={() => void handleUrlSubmit()}
-          className="px-3 py-2 rounded-xl border border-white/[0.12] bg-[#0B1120] hover:border-cyan-400/40 text-xs font-semibold text-cyan-200 inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+          className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-cyan-200 text-xs font-semibold text-cyan-800 inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
         >
           {importingUrl ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Add URL'}
         </button>
       </div>
 
       {pendingImage && (
-        <div className="p-3 rounded-xl border border-white/[0.12] bg-[#050812] space-y-2.5">
+        <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
           <div className="flex items-center gap-3">
             {pendingImageUrl ? (
               <img
                 src={pendingImageUrl}
                 alt={pendingImage.name}
-                className="w-12 h-12 rounded-lg object-cover border border-white/[0.1] shrink-0"
+                className="w-12 h-12 rounded-lg object-cover border border-[#07212B]/10 shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-lg bg-[#0B101C] border border-white/[0.1] flex items-center justify-center shrink-0">
-                <ImageIcon className="w-5 h-5 text-cyan-300" />
+              <div className="w-12 h-12 rounded-lg bg-white border border-[#07212B]/10 flex items-center justify-center shrink-0">
+                <ImageIcon className="w-5 h-5 text-cyan-700" />
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-[#F8FAFC] truncate">{pendingImage.name}</p>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-xs font-medium text-[#0F172A] truncate">{pendingImage.name}</p>
+              <p className="text-[11px] text-[#475569]">
                 {(pendingImage.size / 1024).toFixed(0)} KB · Extract into library
               </p>
             </div>
@@ -256,17 +256,17 @@ export default function RagSourceLibrary({
               type="button"
               aria-label="Remove image"
               onClick={onClearImage}
-              className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+              className="p-1.5 rounded-lg text-[#475569] hover:text-rose-700 hover:bg-rose-50 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
-          <label className="flex items-start gap-2 text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
+          <label className="flex items-start gap-2 text-[11px] text-[#334155] cursor-pointer leading-relaxed">
             <input
               type="checkbox"
               checked={imageConsent}
               onChange={(e) => onImageConsentChange(e.target.checked)}
-              className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+              className="mt-0.5 rounded border-slate-300 bg-white text-blue-500"
             />
             <span>
               I agree to secure cloud AI processing to extract text from this image. Avoid
@@ -277,7 +277,7 @@ export default function RagSourceLibrary({
             type="button"
             disabled={importing || !imageConsent}
             onClick={onExtractImage}
-            className="aurora-btn w-full py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+            className="w-full py-2 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 transition-colors"
           >
             {importing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -292,14 +292,14 @@ export default function RagSourceLibrary({
       {/* Multi-doc list */}
       {docs.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+          <div className="flex items-center justify-between text-[11px] text-[#475569]">
             <span>
               Active in {activeWorkspace} ({enabledCount}/{docs.length})
             </span>
             <button
               type="button"
               onClick={onClearAll}
-              className="text-rose-300/80 hover:text-rose-200 transition-colors"
+              className="text-rose-700/80 hover:text-rose-800 transition-colors"
             >
               Clear workspace
             </button>
@@ -310,8 +310,8 @@ export default function RagSourceLibrary({
                 key={doc.id}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border transition-colors ${
                   doc.enabled
-                    ? 'border-cyan-400/25 bg-cyan-500/[0.06]'
-                    : 'border-white/[0.07] bg-[#050812] opacity-60'
+                    ? 'border-cyan-200 bg-cyan-500/[0.06]'
+                    : 'border-slate-200 bg-slate-50 opacity-60'
                 }`}
               >
                 <input
@@ -319,16 +319,16 @@ export default function RagSourceLibrary({
                   checked={doc.enabled}
                   onChange={() => onToggleDoc(doc.id)}
                   aria-label={`Toggle ${doc.name}`}
-                  className="rounded border-white/20 bg-[#0B101C] text-blue-500 shrink-0"
+                  className="rounded border-slate-300 bg-white text-blue-500 shrink-0"
                 />
                 {doc.format === 'url' ? (
-                  <Globe className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <Globe className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
                 ) : (
-                  <FileText className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <FileText className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-[#F8FAFC] truncate">{doc.name}</p>
-                  <p className="text-[10px] font-mono text-[#94A3B8]">
+                  <p className="text-xs font-medium text-[#0F172A] truncate">{doc.name}</p>
+                  <p className="text-[10px] font-mono text-[#475569]">
                     {doc.format.toUpperCase()} · {doc.text.length.toLocaleString()} chars
                   </p>
                 </div>
@@ -336,7 +336,7 @@ export default function RagSourceLibrary({
                   type="button"
                   aria-label={`Delete ${doc.name}`}
                   onClick={() => onRemoveDoc(doc.id)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                  className="p-1 rounded-lg text-[#475569] hover:text-rose-700 hover:bg-rose-50 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -353,25 +353,25 @@ export default function RagSourceLibrary({
           placeholder="Or paste FAQs, policies, or notes to add as a source..."
           value={pasteText}
           onChange={(e) => onPasteTextChange(e.target.value)}
-          className="ent-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-[#F8FAFC] placeholder-[#94A3B8]/60 leading-relaxed"
+          className="ent-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-[#0F172A] placeholder-slate-500/60 leading-relaxed"
         />
         {pasteText.trim() && (
           <button
             type="button"
             onClick={onAddPastedText}
-            className="w-full py-1.5 rounded-xl border border-white/[0.12] bg-[#0B1120] hover:border-cyan-400/40 text-xs font-semibold text-cyan-200 transition-colors"
+            className="w-full py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-cyan-200 text-xs font-semibold text-cyan-800 transition-colors"
           >
             + Add Pasted Note
           </button>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-xs pt-2 border-t border-white/[0.07]">
-        <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-          <BookOpen className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+      <div className="flex items-center justify-between gap-2 text-xs pt-2 border-t border-slate-200">
+        <span className="inline-flex items-center gap-1.5 text-[#334155]">
+          <BookOpen className="w-3.5 h-3.5 text-sky-700 shrink-0" />
           {totalChunks} chunk{totalChunks === 1 ? '' : 's'}
         </span>
-        <span className="text-[11px] font-mono text-[#94A3B8]">
+        <span className="text-[11px] font-mono text-[#475569]">
           {totalChars.toLocaleString()} chars
         </span>
       </div>
@@ -382,7 +382,7 @@ export default function RagSourceLibrary({
           <div
             role="group"
             aria-label="Answer mode"
-            className="inline-flex rounded-xl border border-white/[0.1] bg-[#050812] p-0.5 text-[11px] font-semibold"
+            className="inline-flex rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 p-0.5 text-[11px] font-semibold"
           >
             <button
               type="button"
@@ -392,8 +392,8 @@ export default function RagSourceLibrary({
               }}
               className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors ${
                 !useAi && !useVectors
-                  ? 'bg-white/[0.1] text-[#F8FAFC]'
-                  : 'text-[#94A3B8] hover:text-white'
+                  ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Cpu className="w-3 h-3" />
@@ -407,8 +407,8 @@ export default function RagSourceLibrary({
               }}
               className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors ${
                 useAi || useVectors
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
-                  : 'text-[#94A3B8] hover:text-white'
+                  ? 'bg-[#07212B] text-white'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               <Sparkles className="w-3 h-3" />
@@ -421,7 +421,7 @@ export default function RagSourceLibrary({
               type="button"
               disabled={indexingVectors}
               onClick={onBuildVectorIndex}
-              className="text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 shrink-0"
+              className="text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 disabled:opacity-50 shrink-0"
             >
               {indexingVectors
                 ? 'Indexing…'
@@ -433,12 +433,12 @@ export default function RagSourceLibrary({
         </div>
 
         {(useAi || useVectors) ? (
-          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-white/[0.08] bg-[#050812] text-[11px] text-[#CBD5E1] cursor-pointer leading-relaxed">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-[#334155] cursor-pointer leading-relaxed">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => onConsentChange(e.target.checked)}
-              className="mt-0.5 rounded border-white/20 bg-[#0B101C] text-blue-500"
+              className="mt-0.5 rounded border-slate-300 bg-white text-blue-500"
             />
             <span>
               I agree to secure cloud AI processing for relevant excerpts and questions. Avoid
@@ -446,7 +446,7 @@ export default function RagSourceLibrary({
             </span>
           </label>
         ) : (
-          <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+          <p className="text-[11px] text-[#475569] leading-relaxed">
             Runs 100% in your browser with exact table math and instant passage matching. Nothing
             leaves your device.
           </p>

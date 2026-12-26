@@ -25,6 +25,7 @@ export const metadata: Metadata = {
     description:
       'Common questions about AI websites, apps, agents, and digital marketing services from Astras AI in Bangalore.',
     url: `${domain}/faq`,
+    images: [{ url: `${domain}/opengraph-image`, width: 1200, height: 630, alt: 'Astras AI FAQ' }],
     locale: 'en_IN',
   },
 };
@@ -36,7 +37,7 @@ const faqs = [
   },
   {
     q: 'How much does an AI website cost in Bangalore?',
-    a: 'Astras AI builds Starter AI websites starting from ₹15,000 (1–2 weeks), Business AI websites with chatbot and advanced SEO at ₹45,000 (3–4 weeks), and Enterprise web platforms starting at ₹1,20,000+ (6–10 weeks). All websites are built on Next.js 14 and are fully responsive.',
+    a: 'Astras AI builds Starter AI websites starting from ₹15,000 (1–2 weeks), Business AI websites with chatbot and advanced SEO at ₹45,000 (3–4 weeks), and Enterprise web platforms starting at ₹1,20,000+ (6–10 weeks). All websites are built on Next.js 16 and are fully responsive.',
   },
   {
     q: 'What is an AI agent and how can it help my business?',
@@ -60,7 +61,7 @@ const faqs = [
   },
   {
     q: 'What technologies does Astras AI use?',
-    a: 'We build on Next.js 14, React, TypeScript, Tailwind CSS, Flutter, React Native, Python, LangChain, and modern cloud infrastructure—integrating Groq, OpenAI, Google Gemini, and Anthropic models depending on the use case.',
+    a: 'We build on Next.js 16, React 19, TypeScript, Tailwind CSS, Flutter, React Native, Python FastAPI, and modern cloud infrastructure—integrating leading LLM APIs depending on the use case.',
   },
   {
     q: 'Can Astras AI help with SEO and digital marketing?',
@@ -104,14 +105,14 @@ export default function FAQPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqSchema) }}
       />
 
-      <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+      <div className="min-h-screen text-[#0F172A] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
+          className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[520px] opacity-60"
           style={{
             background:
-              'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
-            filter: 'blur(80px)',
+              'radial-gradient(ellipse 60% 55% at 45% 15%, rgba(14,165,233,0.14), rgba(16,185,129,0.08) 45%, rgba(245,158,11,0.06) 70%, transparent 82%)',
+            filter: 'blur(60px)',
           }}
         />
 
@@ -121,19 +122,20 @@ export default function FAQPage() {
           </div>
 
           <div className="text-center mb-16 space-y-5">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
               Knowledge Base
             </div>
 
-            <h1 className="font-bold tracking-[-0.035em] text-[#F5F7FB] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
-              Frequently Asked <span className="aurora-text">Questions</span>
+            <h1 className="font-bold tracking-[-0.035em] text-[#07212B] leading-[1.06] text-4xl sm:text-5xl lg:text-6xl">
+              Frequently Asked{' '}
+              <span className="font-editorial italic font-normal text-[#0C7C92]">Questions</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
               Clear answers on pricing, timelines, technology, and how we deliver. Need a custom
               scope?{' '}
-              <Link href="/contact" className="text-[#60A5FA] hover:underline">
+              <Link href="/contact" className="text-sky-700 font-semibold hover:underline">
                 Contact us
               </Link>
               .
@@ -144,24 +146,26 @@ export default function FAQPage() {
             {faqs.map(({ q, a }, i) => (
               <details
                 key={i}
-                className="group border border-white/[0.08] rounded-2xl bg-[#0B101C] open:border-[#3B82F6]/45 transition-colors overflow-hidden"
+                className={`group rounded-2xl overflow-hidden ${
+                  i % 3 === 0 ? 'porcelain-sky' : i % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber'
+                }`}
               >
-                <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-[#F5F7FB] text-sm sm:text-base">
+                <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-slate-900 text-sm sm:text-base">
                   <span className="pr-6">{q}</span>
-                  <ChevronDown className="w-4 h-4 text-[#60A5FA] shrink-0 group-open:rotate-180 transition-transform duration-200" />
+                  <ChevronDown className="w-4 h-4 text-sky-700 shrink-0 group-open:rotate-180 transition-transform duration-200" />
                 </summary>
-                <div className="px-6 pb-6 text-[#94A3B8] leading-relaxed border-t border-white/[0.06] pt-4 text-sm">
+                <div className="px-6 pb-6 text-slate-600 leading-relaxed border-t border-slate-200/70 pt-4 text-sm">
                   {a}
                 </div>
               </details>
             ))}
           </div>
 
-          <div className="mt-20 text-center p-10 sm:p-14 rounded-[28px] border border-white/[0.1] bg-[#0B101C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] mb-3">
+          <div className="mt-20 text-center p-10 sm:p-14 rounded-3xl porcelain-sky">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#07212B] mb-3">
               Still Have Questions?
             </h2>
-            <p className="text-[#94A3B8] mb-7 max-w-lg mx-auto text-sm sm:text-base">
+            <p className="text-slate-600 mb-7 max-w-lg mx-auto text-sm sm:text-base">
               Our engineering team replies to project inquiries quickly with transparent guidance.
             </p>
             <div className="flex flex-wrap gap-3.5 justify-center">
@@ -175,7 +179,7 @@ export default function FAQPage() {
                 href="https://wa.me/918197489255"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-7 py-3.5 border border-white/[0.14] bg-[#05070E] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium rounded-full transition-colors"
+                className="px-7 py-3.5 border border-slate-200/90 bg-white/90 hover:border-emerald-300 text-slate-800 text-sm font-medium rounded-full transition-colors shadow-sm"
               >
                 WhatsApp Us
               </a>

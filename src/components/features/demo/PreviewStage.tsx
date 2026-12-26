@@ -51,19 +51,19 @@ export default function PreviewStage(props: PreviewStageProps) {
   } = props;
 
   return (
-    <div className="lg:col-span-8 h-full min-w-0 rounded-[26px] border border-white/[0.1] bg-[#0B101C] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#0D1426] flex flex-wrap items-center justify-between gap-3">
+    <div className="h-full w-full min-w-0 lg:rounded-xl border border-[#07212B]/10 bg-white overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col">
+      <div className="min-h-12 py-2 px-3 sm:px-4 border-b border-slate-200/80 porcelain-sidebar flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <div className="inline-flex p-1 rounded-xl border border-white/[0.08] bg-[#05070E]">
+          <div className="inline-flex p-0.5 rounded-lg border border-[#07212B]/10 bg-white">
             <button
               type="button"
               aria-label="Desktop"
               aria-pressed={viewport === 'desktop'}
               onClick={() => setViewport('desktop')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                 viewport === 'desktop'
-                  ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+                  ? 'bg-[#07212B] text-white'
+                  : 'text-[#385763] hover:text-[#07212B]'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -74,17 +74,17 @@ export default function PreviewStage(props: PreviewStageProps) {
               aria-label="Mobile"
               aria-pressed={viewport === 'mobile'}
               onClick={() => setViewport('mobile')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                 viewport === 'mobile'
-                  ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB]'
+                  ? 'bg-[#07212B] text-white'
+                  : 'text-[#385763] hover:text-[#07212B]'
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Mobile</span>
             </button>
           </div>
-          <span className="hidden md:inline-block text-[11px] font-mono text-[#94A3B8] pl-1">
+          <span className="hidden md:inline-block text-[11px] font-mono text-[#475569] pl-1">
             {viewport === 'desktop' ? '100%' : '390px'}
           </span>
         </div>
@@ -95,7 +95,7 @@ export default function PreviewStage(props: PreviewStageProps) {
             aria-label="Regenerate"
             onClick={onRegenerate}
             disabled={isLoading || !previewHtml || cooldownLeft > 0}
-            className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:border-[#60A5FA]/50 hover:text-[#0F172A] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Regenerate</span>
@@ -107,12 +107,12 @@ export default function PreviewStage(props: PreviewStageProps) {
               aria-label={isSaved ? 'Saved' : 'Save'}
               onClick={onSave}
               disabled={!previewHtml || isSaving || isSaved}
-              className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:border-[#60A5FA]/50 hover:text-[#0F172A] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : isSaved ? (
-                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
               ) : (
                 <BookmarkPlus className="w-3.5 h-3.5" />
               )}
@@ -125,7 +125,7 @@ export default function PreviewStage(props: PreviewStageProps) {
             aria-label="Download HTML"
             onClick={onDownload}
             disabled={!previewHtml}
-            className="px-3 py-1.5 rounded-xl border border-white/[0.12] bg-[#05070E] text-xs font-medium text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:border-[#60A5FA]/50 hover:text-[#0F172A] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Download HTML</span>
@@ -143,10 +143,10 @@ export default function PreviewStage(props: PreviewStageProps) {
 
       {referenceNotice && (
         <div
-          className={`px-4 sm:px-5 py-2.5 border-b text-xs flex items-center gap-2 ${
+          className={`px-4 py-2 border-b text-xs flex items-center gap-2 shrink-0 ${
             referenceNotice.status === 'used'
-              ? 'bg-[#3B82F6]/10 border-[#3B82F6]/25 text-[#BFDBFE]'
-              : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+              ? 'bg-blue-50 border-blue-200 text-blue-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
           }`}
         >
           <Info className="w-3.5 h-3.5 shrink-0" />
@@ -154,52 +154,53 @@ export default function PreviewStage(props: PreviewStageProps) {
         </div>
       )}
 
-      <div className="relative bg-[#05070E] flex-1 min-h-[640px] p-3 sm:p-5 flex justify-center items-stretch">
+      <div className="relative bg-[#EFF5F7] flex-1 min-h-0 p-3 sm:p-4 flex justify-center items-stretch overflow-hidden">
         {!previewHtml && !isLoading ? (
-          <div className="w-full rounded-2xl border border-dashed border-white/[0.12] bg-[#0B101C]/70 flex flex-col items-center justify-center p-8 sm:p-12 text-center space-y-6">
-            <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#05070E] overflow-hidden shadow-2xl">
-              <div className="px-3.5 py-2.5 border-b border-white/[0.06] flex items-center gap-1.5 bg-white/[0.02]">
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-                <span className="ml-2 h-2.5 w-36 rounded-full bg-white/[0.07]" />
+          <div className="w-full h-full rounded-xl border border-dashed border-[#0C7C92]/30 bg-white/90 flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-5">
+            <div className="w-full max-w-md rounded-xl border border-[#07212B]/10 bg-[#EFF5F7] overflow-hidden shadow-sm">
+              <div className="px-3 py-2 border-b border-[#07212B]/10 flex items-center gap-1.5 bg-white">
+                <span className="w-2 h-2 rounded-full bg-[#07212B]/20" />
+                <span className="w-2 h-2 rounded-full bg-[#0C7C92]/35" />
+                <span className="w-2 h-2 rounded-full bg-[#C97A1B]/45" />
+                <span className="ml-2 h-2 w-32 rounded-full bg-[#07212B]/10" />
               </div>
-              <div className="p-5 space-y-4">
+              <div className="p-5 space-y-3.5">
                 <div className="space-y-2 flex flex-col items-center">
                   <span
-                    className="h-3 w-20 rounded-full opacity-80"
-                    style={{ backgroundColor: accentColor }}
+                    className="h-2.5 w-16 rounded-full opacity-90"
+                    style={{ backgroundColor: accentColor || '#0C7C92' }}
                   />
-                  <span className="h-5 w-3/4 rounded-md bg-white/[0.1]" />
-                  <span className="h-3 w-2/3 rounded-md bg-white/[0.06]" />
+                  <span className="h-4 w-3/4 rounded bg-[#07212B]/15" />
+                  <span className="h-2.5 w-2/3 rounded bg-[#0C7C92]/15" />
                   <span
-                    className="mt-2 h-7 w-28 rounded-lg opacity-90"
-                    style={{ backgroundColor: primaryColor }}
+                    className="mt-1 h-7 w-28 rounded-lg"
+                    style={{ backgroundColor: primaryColor || '#07212B' }}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-2.5 pt-2">
-                  <span className="h-14 rounded-xl bg-white/[0.04] border border-white/[0.06]" />
-                  <span className="h-14 rounded-xl bg-white/[0.04] border border-white/[0.06]" />
-                  <span className="h-14 rounded-xl bg-white/[0.04] border border-white/[0.06]" />
+                <div className="grid grid-cols-3 gap-2 pt-2">
+                  <span className="h-12 rounded-lg bg-white border border-[#0C7C92]/15" />
+                  <span className="h-12 rounded-lg bg-white border border-[#0C7C92]/15" />
+                  <span className="h-12 rounded-lg bg-white border border-[#C97A1B]/20" />
                 </div>
               </div>
             </div>
-            <div className="space-y-2 max-w-md">
-              <h3 className="text-xl font-bold text-[#F5F7FB]">Your Custom Preview Appears Here</h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Enter your business name, industry, and favorite color palette on the left—or click{' '}
-                <strong className="text-[#CBD5E1]">Try Example</strong> to generate a responsive
-                HTML5 demo instantly.
+            <div className="space-y-1.5 max-w-md">
+              <h2 className="text-lg font-semibold text-[#07212B] tracking-[-0.02em]">
+                Your live preview renders here
+              </h2>
+              <p className="text-[13px] text-[#4F6E79] leading-relaxed">
+                Enter your business details on the left — or click{' '}
+                <strong className="text-[#07212B]">Try Example</strong> to generate a responsive
+                HTML5 concept right inside this frame.
               </p>
             </div>
           </div>
         ) : (
           <div
-            className="relative transition-[width] duration-300 motion-reduce:transition-none ease-out rounded-xl overflow-hidden border border-white/[0.1] shadow-2xl bg-white"
+            className="relative h-full transition-[width] duration-300 motion-reduce:transition-none ease-out rounded-xl overflow-hidden border border-[#07212B]/10 shadow-sm bg-white"
             style={{
               width: viewport === 'desktop' ? '100%' : '390px',
               maxWidth: '100%',
-              minHeight: '620px',
             }}
           >
             {previewHtml && (
@@ -209,22 +210,21 @@ export default function PreviewStage(props: PreviewStageProps) {
                 srcDoc={previewHtml}
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
-                className="w-full h-full min-h-[620px] border-0 bg-white block"
+                className="w-full h-full border-0 bg-white block"
               />
             )}
 
             {isLoading && (
-              <div className="absolute inset-0 bg-[#05070E]/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center gap-4 z-10">
+              <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center gap-3 z-10">
                 <div
-                  className="w-12 h-12 rounded-2xl border border-white/15 flex items-center justify-center"
-                  style={{ backgroundColor: `${primaryColor}28` }}
+                  className="w-11 h-11 rounded-xl border border-[#07212B]/10 bg-white flex items-center justify-center shadow-sm"
                 >
-                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: accentColor }} />
+                  <Loader2 className="w-5 h-5 animate-spin" style={{ color: primaryColor }} />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-base font-semibold text-[#F5F7FB]">Designing preview...</p>
-                  <p className="text-xs text-[#94A3B8]">
-                    Crafting layout, copy, color palette, and responsive sections
+                  <p className="text-sm font-semibold text-[#07212B]">Designing your website…</p>
+                  <p className="text-xs text-[#4F6E79]">
+                    Crafting layout, copy, palette, and responsive sections
                   </p>
                 </div>
               </div>

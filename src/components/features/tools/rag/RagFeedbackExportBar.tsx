@@ -118,7 +118,7 @@ export default function RagFeedbackExportBar({
   if (messages.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-white/[0.07] bg-[#050812]/80">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-50">
       <div className="flex items-center gap-1.5">
         {(['pdf', 'docx', 'md'] as const).map((fmt) => (
           <button
@@ -126,12 +126,12 @@ export default function RagFeedbackExportBar({
             type="button"
             disabled={exporting !== null}
             onClick={() => void handleExport(fmt)}
-            className="px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#0B1120] hover:border-cyan-400/40 text-[10px] font-semibold uppercase text-[#CBD5E1] hover:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+            className="px-2.5 py-1 rounded-lg border border-[#07212B]/10 bg-[#EFF5F7]/70 hover:border-[#0C7C92]/45 text-[10px] font-semibold uppercase text-[#385763] hover:text-[#07212B] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
           >
             {exporting === fmt ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
-              <Download className="w-3 h-3 text-cyan-300" />
+              <Download className="w-3 h-3 text-cyan-700" />
             )}
             {fmt}
           </button>
@@ -140,12 +140,12 @@ export default function RagFeedbackExportBar({
       <button
         type="button"
         onClick={() => void copyGapReport()}
-        className="px-2.5 py-1 rounded-lg border border-white/[0.1] bg-[#0B1120] hover:border-amber-400/40 text-[10px] font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+        className="px-2.5 py-1 rounded-lg border border-[#07212B]/10 bg-[#EFF5F7]/70 hover:border-amber-300 text-[10px] font-medium text-[#385763] hover:text-[#07212B] inline-flex items-center gap-1.5 transition-colors"
       >
         {copiedGap ? (
-          <Check className="w-3 h-3 text-emerald-400" />
+          <Check className="w-3 h-3 text-emerald-700" />
         ) : (
-          <ClipboardList className="w-3 h-3 text-amber-300" />
+          <ClipboardList className="w-3 h-3 text-amber-700" />
         )}
         {copiedGap ? 'Copied' : `Gap Report (${gapCount})`}
       </button>

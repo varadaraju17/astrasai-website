@@ -22,10 +22,6 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: domain,
-    languages: {
-      'en-IN': domain,
-      'en-US': domain,
-    },
   },
   openGraph: {
     title: 'Astras AI | #1 AI Agency Bangalore — Websites, Apps & AI Agents',

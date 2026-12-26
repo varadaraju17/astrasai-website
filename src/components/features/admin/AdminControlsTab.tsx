@@ -85,22 +85,22 @@ export default function AdminControlsTab({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <form
         onSubmit={(e) => void handleSave(e)}
-        className="lg:col-span-7 rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 space-y-5"
+        className="lg:col-span-7 rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#F5F7FB] flex items-center gap-2">
-              <Power className="w-4 h-4 text-[#60A5FA]" />
+            <h2 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
+              <Power className="w-4 h-4 text-[#2563EB]" />
               Global Kill Switches &amp; Limits
             </h2>
-            <p className="text-xs text-[#94A3B8]">
+            <p className="text-xs text-[#475569]">
               Applies globally within ~15 seconds without redeploying Vercel. Admins bypass pauses.
             </p>
           </div>
           {savedNotice && (
             <span
               role="status"
-              className="text-xs text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-3 py-1"
+              className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1"
             >
               Saved live
             </span>
@@ -130,11 +130,11 @@ export default function AdminControlsTab({
           ].map((sw) => (
             <div
               key={sw.label}
-              className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-white/[0.08] bg-[#05070E]"
+              className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-slate-200 bg-slate-50"
             >
               <div>
-                <p className="text-sm font-semibold text-[#F5F7FB]">{sw.label}</p>
-                <p className="text-xs text-[#94A3B8] mt-0.5">{sw.desc}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sw.label}</p>
+                <p className="text-xs text-[#475569] mt-0.5">{sw.desc}</p>
               </div>
               <button
                 type="button"
@@ -144,8 +144,8 @@ export default function AdminControlsTab({
                 onClick={sw.toggle}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors ${
                   sw.checked
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border border-rose-200'
                 }`}
               >
                 {sw.checked ? 'LIVE' : 'PAUSED'}
@@ -154,8 +154,8 @@ export default function AdminControlsTab({
           ))}
         </div>
 
-        <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
+        <div className="space-y-2.5 pt-2 border-t border-slate-200">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#475569]">
             Per-Skill Controls (new skills default OFF)
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -170,16 +170,16 @@ export default function AdminControlsTab({
                   onClick={() =>
                     setEnabledSkills((prev) => ({ ...prev, [skill.id]: !prev[skill.id] }))
                   }
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#05070E] text-left hover:border-white/[0.18] transition-colors"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-left hover:border-slate-200 transition-colors"
                 >
-                  <span className="text-xs font-medium text-[#E2E8F0] truncate">
+                  <span className="text-xs font-medium text-[#1E293B] truncate">
                     {skill.name}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
                       on
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
-                        : 'bg-white/[0.06] text-[#94A3B8] border border-white/[0.1]'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-[#E7F0F3] text-[#385763] border border-[#07212B]/10'
                     }`}
                   >
                     {on ? 'ON' : 'OFF'}
@@ -192,7 +192,7 @@ export default function AdminControlsTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="demo-cap" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="demo-cap" className="block text-xs font-medium text-[#334155]">
               Global Daily Preview Cap
             </label>
             <input
@@ -202,11 +202,11 @@ export default function AdminControlsTab({
               max={100000}
               value={demoDailyLimit}
               onChange={(e) => setDemoDailyLimit(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#0F172A]"
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="ask-cap" className="block text-xs font-medium text-[#CBD5E1]">
+            <label htmlFor="ask-cap" className="block text-xs font-medium text-[#334155]">
               Global Daily Chat Cap
             </label>
             <input
@@ -216,13 +216,13 @@ export default function AdminControlsTab({
               max={500000}
               value={askDailyLimit}
               onChange={(e) => setAskDailyLimit(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#0F172A]"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="maint-msg" className="block text-xs font-medium text-[#CBD5E1]">
+          <label htmlFor="maint-msg" className="block text-xs font-medium text-[#334155]">
             Optional Maintenance Message
           </label>
           <input
@@ -232,24 +232,24 @@ export default function AdminControlsTab({
             value={maintenanceMessage}
             onChange={(e) => setMaintenanceMessage(e.target.value)}
             placeholder="e.g., Scheduled upgrade in progress — back in 15 minutes."
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#05070E] border border-white/[0.12] text-sm text-[#F5F7FB] placeholder:text-[#94A3B8]/60"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#0F172A] placeholder:text-[#475569]/60"
           />
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="aurora-btn px-5 py-2.5 rounded-xl disabled:opacity-60 text-sm font-semibold inline-flex items-center gap-2"
+          className="px-4 py-2 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white disabled:opacity-50 text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Save System Controls
         </button>
       </form>
 
-      <div className="lg:col-span-5 rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 space-y-4">
+      <div className="lg:col-span-5 rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-[#F5F7FB]">Infrastructure Health</h2>
-          <p className="text-xs text-[#94A3B8]">
+          <h2 className="text-lg font-bold text-[#0F172A]">Infrastructure Health</h2>
+          <p className="text-xs text-[#475569]">
             Live key presence &amp; Cloud Run status (zero secrets exposed).
           </p>
         </div>
@@ -257,16 +257,16 @@ export default function AdminControlsTab({
           {healthItems.map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-white/[0.06] bg-[#05070E] text-xs"
+              className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-xs"
             >
-              <span className="text-[#E2E8F0] font-medium">{item.label}</span>
+              <span className="text-[#1E293B] font-medium">{item.label}</span>
               {item.ok ? (
-                <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   OK
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-rose-300 font-semibold">
+                <span className="inline-flex items-center gap-1 text-rose-700 font-semibold">
                   <XCircle className="w-3.5 h-3.5" />
                   Check
                 </span>
@@ -275,8 +275,8 @@ export default function AdminControlsTab({
           ))}
         </div>
         {settings.updatedBy && (
-          <p className="text-[11px] text-[#94A3B8] pt-2">
-            Last updated by <strong className="text-[#CBD5E1]">{settings.updatedBy}</strong>
+          <p className="text-[11px] text-[#475569] pt-2">
+            Last updated by <strong className="text-[#334155]">{settings.updatedBy}</strong>
           </p>
         )}
       </div>

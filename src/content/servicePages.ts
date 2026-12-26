@@ -575,14 +575,14 @@ export const serviceConfigs: ServicePageConfig[] = [
 ];
 
 export const serviceImages: Record<string, string> = {
-  'mobile-app-development': '/services/app_dev_3d.webp',
-  'digital-marketing': '/services/ai_ads_3d.webp',
-  'startup-mvp': '/services/ai_mvp.webp',
-  'seo-optimization': '/assets/3d/ai_driven_seo.webp',
-  'business-automation': '/assets/3d/ai_business_automation.webp',
-  'social-media': '/services/ai_social.webp',
-  'custom-software': '/services/software_dev_3d.webp',
-  'academic-projects': '/services/ai_academic_projects_3d.webp',
-  'career-mentorship': '/services/ai_career_mentorship_3d.webp',
-  'profile-building': '/services/ai_profile_makeover_3d.webp',
+  'mobile-app-development': '/services/app_dev_porcelain_v2.webp',
+  'digital-marketing': '/services/ai_ads_porcelain_v2.webp',
+  'startup-mvp': '/services/ai_mvp_porcelain_v2.webp',
+  'seo-optimization': '/services/ai_seo_porcelain_v2.webp',
+  'business-automation': '/services/ai_automation_porcelain_v2.webp',
+  'social-media': '/services/ai_social_porcelain_v2.webp',
+  'custom-software': '/services/software_dev_porcelain_v2.webp',
+  'academic-projects': '/services/ai_academic_porcelain_v2.webp',
+  'career-mentorship': '/services/ai_career_porcelain_v2.webp',
+  'profile-building': '/services/ai_profile_porcelain_v2.webp',
 };

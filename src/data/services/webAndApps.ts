@@ -8,7 +8,7 @@ export const webAndAppServices: ServiceData[] = [
     desc: 'We engineer ultra-fast, premium Next.js platforms optimized with integrated cognitive bots, automated lead scoring, and absolute search engine dominance.',
     benefit: 'Conversion-Driven & Speed-Optimized',
     example: 'Enterprise platforms loaded with real-time lead qualifiers.',
-    image: '/services/web_dev_3d.webp',
+    image: '/services/web_dev_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Your website is the face of your business, and in the AI era, it needs to be smarter. We create stunning, AI-integrated websites that not only look amazing but also actively engage visitors. By using AI for SEO, content personalization, and instant support, we ensure your site converts visitors into loyal customers effortlessly.',
@@ -160,7 +160,7 @@ export const webAndAppServices: ServiceData[] = [
     desc: 'High-performance iOS & Android applications engineered on Flutter and React Native, packed with predictive behavior analysis and cognitive voice models.',
     benefit: 'Native Speed & Smart Personalization',
     example: 'AI wellness networks delivering dynamic real-time progress recommendations.',
-    image: '/services/app_dev_3d.webp',
+    image: '/services/app_dev_porcelain_v2.webp',
     details: {
       extendedDesc:
         "In a mobile-first world, your app needs to stand out. We build next-gen mobile applications that leverage AI to offer personalized experiences. Whether it's iOS or Android, we ensure your app is intuitive, fast, and packed with smart features that keep users coming back.",

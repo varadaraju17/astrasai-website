@@ -1,21 +1,26 @@
 import type { Metadata } from 'next';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
-import Breadcrumb from '@/components/ui/Breadcrumb';
+import StudioShell from '@/components/features/tools/StudioShell';
 import ImageStudioView from '@/components/features/tools/ImageStudioView';
-import { EnterpriseEyebrow } from '@/components/ui/EnterpriseUI';
+import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
-const domain = 'https://astrasai.in';
-
-export const metadata: Metadata = {
+export const metadata: Metadata = generatePageMetadata({
   title: 'AI Image Studio',
   description:
     'Generate photorealistic product scenes, ad creatives, Instagram backgrounds, and Story visuals with aspect ratio presets and one-click Poster Designer handoff.',
-  alternates: { canonical: `${domain}/tools/image-studio` },
-};
+  pathname: '/tools/image-studio',
+});
 
 export default function ImageStudioPage() {
   return (
-    <div className="min-h-screen text-[#F5F7FB] pt-32 pb-24 px-5 md:px-8 relative overflow-hidden">
+    <StudioShell
+      title="AI Image Studio"
+      kind="brand"
+      subtitle="Logos, posters, product shots & Story visuals"
+      badge="HD Studio"
+      badgeTone="blue"
+      flush
+    >
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -23,29 +28,9 @@ export default function ImageStudioPage() {
           { name: 'AI Image Studio', href: '/tools/image-studio' },
         ]}
       />
-      <div className="max-w-5xl mx-auto relative z-10 space-y-8">
-        <div className="space-y-4 max-w-3xl">
-          <Breadcrumb
-            items={[
-              { label: 'Home', href: '/' },
-              { label: 'AI Tools', href: '/tools' },
-              { label: 'AI Image Studio' },
-            ]}
-          />
-          <EnterpriseEyebrow label="Visual Creation Suite" />
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08]">
-            AI{' '}
-            <span className="bg-gradient-to-r from-[#93C5FD] via-cyan-200 to-indigo-300 bg-clip-text text-transparent">
-              Image Studio
-            </span>
-          </h1>
-          <p className="text-base text-[#94A3B8] leading-relaxed">
-            Type any visual idea to create clean ad photography, Story frames, and campaign
-            backdrops — then send straight into the Poster &amp; Ad Designer.
-          </p>
-        </div>
+      <div className="flex-1 min-h-0 flex flex-col max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 overflow-hidden">
         <ImageStudioView />
       </div>
-    </div>
+    </StudioShell>
   );
 }

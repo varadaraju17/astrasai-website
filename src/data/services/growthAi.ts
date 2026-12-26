@@ -8,7 +8,7 @@ export const growthAiServices: ServiceData[] = [
     desc: 'Dominate the market with data-driven social, email, and organic campaigns optimized using real-time machine learning bidding algorithms for maximum ROI.',
     benefit: 'Maximum Ad Efficiency & High Traffic',
     example: 'Smart acquisition funnels that automatically balance spend for maximum leads.',
-    image: '/services/ai_ads_v2.webp',
+    image: '/services/ai_ads_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Stop guessing with your marketing budget. Our AI-powered marketing services analyze vast amounts of data to identify your ideal customers. We automate bid management, creative testing, and audience segmentation to ensure every dollar you spend delivers maximum results.',
@@ -120,7 +120,7 @@ export const growthAiServices: ServiceData[] = [
     desc: 'Deploy intelligent round-the-clock digital workforces trained on your unique knowledge bases to handle support, qualify leads, and close deals automatically.',
     benefit: '24/7 Autopilot Operations',
     example: 'WhatsApp bots addressing user queries and logging bookings into CRM.',
-    image: '/services/ai_agents.webp',
+    image: '/services/ai_agents_porcelain_v2.webp',
     details: {
       extendedDesc:
         'Imagine a workforce that never sleeps, never complains, and scales instantly. Our AI Agents are designed to take over repetitive, time-consuming tasks. They can interact with customers, process documents, and manage workflows, freeing up your human team to focus on strategy and creativity.',

@@ -24,6 +24,13 @@ export function useAstraChat() {
   const stopGenerating = () => {
     abortControllerRef.current?.abort();
     setIsLoading(false);
+    setMessages((prev) => {
+      const last = prev.at(-1);
+      if (last && last.role === 'assistant' && !last.content.trim()) {
+        return prev.slice(0, -1);
+      }
+      return prev;
+    });
   };
 
   const ensureWelcome = () => {
@@ -48,7 +55,29 @@ export function useAstraChat() {
       });
 
       if (controller.signal.aborted) return;
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) {
+        const errData = (await response.json().catch(() => null)) as {
+          error?: string;
+          retryAfter?: number;
+          underMaintenance?: boolean;
+        } | null;
+        const retryHeader = response.headers.get('Retry-After');
+        const waitSec =
+          typeof errData?.retryAfter === 'number'
+            ? errData.retryAfter
+            : retryHeader && Number.isFinite(Number(retryHeader))
+              ? Number(retryHeader)
+              : null;
+        const baseMsg =
+          errData?.error ||
+          (response.status === 429
+            ? 'You are sending messages too quickly.'
+            : response.status === 503
+              ? 'Astra AI is temporarily busy. Please try again shortly.'
+              : `HTTP error! status: ${response.status}`);
+        const suffix = waitSec && response.status === 429 ? ` Please wait ${waitSec}s.` : '';
+        throw new Error(`${baseMsg}${suffix}`);
+      }
       const contentType = response.headers.get('content-type') || '';
 
       if (contentType.includes('application/json')) {
@@ -78,6 +107,7 @@ export function useAstraChat() {
             return updated;
           });
         }
+        accumulated += decoder.decode();
 
         if (controller.signal.aborted) return;
         if (!accumulated.trim()) {
@@ -91,20 +121,22 @@ export function useAstraChat() {
           });
         }
       }
-    } catch {
+    } catch (err) {
       if (controller.signal.aborted) return;
+      const errMessage =
+        err instanceof Error && err.message && !err.message.startsWith('HTTP error!')
+          ? err.message
+          : 'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.';
       setMessages((prev) => {
-        const content =
-          'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.';
         const last = prev.at(-1);
-        if (!hasAssistantSlot) return [...prev, { role: 'assistant', content }];
+        if (!hasAssistantSlot) return [...prev, { role: 'assistant', content: errMessage }];
         return [
           ...prev.slice(0, -1),
           {
             role: 'assistant',
             content: last?.content
               ? `${last.content}\n\nThe response was interrupted. Please try again.`
-              : content,
+              : errMessage,
           },
         ];
       });

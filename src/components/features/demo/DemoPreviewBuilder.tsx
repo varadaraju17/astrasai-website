@@ -51,6 +51,7 @@ export default function DemoPreviewBuilder() {
   const [isFetchingRef, setIsFetchingRef] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [mobileView, setMobileView] = useState<'brief' | 'preview'>('brief');
   const [error, setError] = useState('');
   const [cooldownLeft, setCooldownLeft] = useState(0);
   const pendingGeneration = useRef<{ uid: string; body: string; key: string } | null>(null);
@@ -214,6 +215,7 @@ export default function DemoPreviewBuilder() {
       }
 
       setRawPreviewHtml(data.html);
+      setMobileView('preview');
       pendingGeneration.current = null;
       setPreviewVersion((v) => v + 1);
       setPreviewName(businessName.trim());
@@ -274,52 +276,90 @@ export default function DemoPreviewBuilder() {
   };
 
   return (
-    <div className="space-y-5">
-      {sessionError && (
-        <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
-      )}
-      {!authLoading && !profile && !sessionError ? (
-        <div className="rounded-2xl p-[1px] bg-gradient-to-r from-cyan-400/45 via-indigo-400/45 to-pink-400/45 shadow-[0_14px_40px_rgba(99,102,241,0.14)]">
-          <div className="rounded-[15px] bg-[#0B101C]/95 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Lock className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-[#F8FAFC]">
-                  Sign in to generate custom AI website previews
-                </p>
-                <p className="text-xs text-[#CBD5E1]">
-                  Create an account to generate concepts, save versions, and access all Astras AI
-                  workspaces.
-                </p>
+    <div className="flex flex-col lg:flex-row h-full w-full overflow-hidden bg-[#FCFDFF]">
+      {/* Mobile Brief | Preview Tab Toggle */}
+      <div
+        role="tablist"
+        aria-label="Builder view"
+        className="lg:hidden px-3 py-2 border-b border-slate-200/80 porcelain-sidebar shrink-0"
+      >
+        <div className="grid grid-cols-2 p-0.5 rounded-xl bg-slate-100/90 border border-slate-200/80">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === 'brief'}
+            onClick={() => setMobileView('brief')}
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              mobileView === 'brief'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600'
+            }`}
+          >
+            Design Brief
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === 'preview'}
+            onClick={() => setMobileView('preview')}
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 ${
+              mobileView === 'preview'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600'
+            }`}
+          >
+            Live Preview
+            {previewHtml && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Left Independent Scroll Rail — Aurora Porcelain */}
+      <aside
+        className={`${
+          mobileView === 'brief' ? 'flex-1 min-h-0' : 'hidden'
+        } lg:block lg:flex-none w-full lg:w-[390px] xl:w-[410px] shrink-0 lg:h-full overflow-y-auto lg:border-r porcelain-sidebar p-4 space-y-3`}
+      >
+        {sessionError && (
+          <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
+        )}
+        {!authLoading && !profile && !sessionError ? (
+          <div className="rounded-2xl porcelain-sky p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Lock className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900">Sign in to generate</p>
+                <p className="text-[11px] text-slate-500">Save &amp; export custom website demos.</p>
               </div>
             </div>
             <Link
               href={
                 sessionExpired ? '/login?next=/demo-preview&expired=1' : '/login?next=/demo-preview'
               }
-              className="aurora-btn px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
+              className="px-3 py-1.5 rounded-lg text-white text-[11px] font-semibold shrink-0 hover:brightness-110 transition-all"
+              style={{ background: 'linear-gradient(135deg, #0F172A, #1E3A5F)' }}
             >
               Sign In
             </Link>
           </div>
-        </div>
-      ) : profile && quotas ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101C] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[#CBD5E1]">
-            <Sparkles className="w-3.5 h-3.5 text-[#60A5FA]" />
-            <span>
-              <strong className="text-[#F5F7FB]">{quotas.tierLabel}</strong> —{' '}
-              {Math.max(0, quotas.previewsLimit - quotas.previewsUsed)} / {quotas.previewsLimit}{' '}
-              previews left today · {quotas.savedPreviewsCount} / {quotas.savedPreviewsLimit} saved
-            </span>
+        ) : profile && quotas ? (
+          <div className="rounded-2xl porcelain-mint px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-slate-700 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">
+                <strong className="text-slate-900">{quotas.tierLabel}</strong> ·{' '}
+                {Math.max(0, quotas.previewsLimit - quotas.previewsUsed)}/{quotas.previewsLimit}{' '}
+                left
+              </span>
+            </div>
+            <Link href="/dashboard" className="text-sky-700 hover:underline font-semibold shrink-0">
+              Saved ({quotas.savedPreviewsCount})
+            </Link>
           </div>
-          <Link href="/dashboard" className="text-[#60A5FA] hover:text-[#93C5FD] font-semibold">
-            View Saved Projects →
-          </Link>
-        </div>
-      ) : null}
+        ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <DesignBriefForm
           businessName={businessName}
           setBusinessName={setBusinessName}
@@ -361,6 +401,14 @@ export default function DemoPreviewBuilder() {
             void generatePreview();
           }}
         />
+      </aside>
+
+      {/* Right Full-Height Live Preview Stage */}
+      <div
+        className={`${
+          mobileView === 'preview' ? 'flex-1' : 'hidden'
+        } lg:block lg:flex-1 min-w-0 min-h-0 h-full overflow-hidden bg-[#F4F4F5] p-0 lg:p-3`}
+      >
         <PreviewStage
           viewport={viewport}
           setViewport={setViewport}

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import AgentWorkspace from '@/components/features/agent/AgentWorkspace';
-import { EnterpriseEyebrow, StudioMark } from '@/components/ui/EnterpriseUI';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata: Metadata = generatePageMetadata({
@@ -13,27 +12,14 @@ export const metadata: Metadata = generatePageMetadata({
 
 export default function AgentPage() {
   return (
-    <div className="pt-28 pb-24 px-5 min-h-[85vh]">
+    <div className="h-[100dvh] pt-[60px] bg-white overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
           { name: 'AI Agent Hub', href: '/agent' },
         ]}
       />
-      <div className="container-width max-w-6xl space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-              <StudioMark kind="agent" className="w-5 h-5" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.03em] text-[#F8FAFC]">
-              Astras <span className="aurora-text">AI Agent</span>
-            </h1>
-          </div>
-          <EnterpriseEyebrow label="Unified Chat & Studios" tone="indigo" />
-        </div>
-        <AgentWorkspace />
-      </div>
+      <AgentWorkspace />
     </div>
   );
 }

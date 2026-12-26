@@ -53,7 +53,7 @@ export async function ensureChunkVectors(
       if (!res.ok || !data?.vectors || data.vectors.length !== batch.length) {
         return {
           vectorsById,
-          error: data?.error || 'Could not index semantic vectors. Using local hybrid BM25.',
+          error: data?.error || 'Could not enable semantic search right now. Using instant local search instead.',
         };
       }
       const toSave = batch.map((item, idx) => {

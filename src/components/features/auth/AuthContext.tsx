@@ -1,18 +1,9 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  updateProfile,
-  type User,
-} from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import type { TierKey, UserPlan, UserQuotaStatus, UserRole } from '@/types';
-import { getFirebaseAuth, googleProvider } from '@/lib/firebase/client';
+import { isFirebaseClientConfigured, loadFirebaseAuthBundle } from '@/lib/firebase/client';
 
 export interface SessionUserProfile {
   uid: string;
@@ -91,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionError, setSessionError] = useState('');
   const [sessionExpired, setSessionExpired] = useState(false);
   const sessionRequest = useRef(0);
+  const interactiveAuthRef = useRef(false);
 
   const expireSession = useCallback(() => {
     sessionRequest.current += 1;
@@ -132,77 +124,134 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [expireSession]);
 
   useEffect(() => {
-    const auth = getFirebaseAuth();
-    if (!auth) {
-      void Promise.resolve().then(refreshSession);
-      return;
-    }
+    void Promise.resolve().then(refreshSession);
 
-    return onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      void refreshSession();
-    });
+    if (!isFirebaseClientConfigured()) return;
+    // Only attach the Firebase Auth SDK listener on routes where client auth state is active
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    const needsAuthSdk =
+      path === '/login' || path === '/dashboard' || path === '/admin';
+    if (!needsAuthSdk) return;
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void loadFirebaseAuthBundle()
+      .then((bundle) => {
+        if (cancelled || !bundle) return;
+        unsubscribe = bundle.authMod.onAuthStateChanged(bundle.auth, (user) => {
+          setFirebaseUser(user);
+          if (!interactiveAuthRef.current) {
+            void refreshSession();
+          }
+        });
+      })
+      .catch(() => {
+        // Session cookie verification still works via /api/auth/session
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [refreshSession]);
 
   const signInWithGoogle = useCallback(async () => {
-    const auth = getFirebaseAuth();
-    if (!auth) throw new Error('Firebase Auth is not configured.');
-    const cred = await signInWithPopup(auth, googleProvider);
-    await syncServerCookie(cred.user);
-    setFirebaseUser(cred.user);
-    await refreshSession();
+    const bundle = await loadFirebaseAuthBundle();
+    if (!bundle) throw new Error('Firebase Auth is not configured.');
+    interactiveAuthRef.current = true;
+    try {
+      const cred = await bundle.authMod.signInWithPopup(bundle.auth, bundle.googleProvider);
+      try {
+        await syncServerCookie(cred.user);
+      } catch (err) {
+        await bundle.authMod.signOut(bundle.auth).catch(() => {});
+        throw err;
+      }
+      setFirebaseUser(cred.user);
+      await refreshSession();
+    } finally {
+      interactiveAuthRef.current = false;
+    }
   }, [refreshSession]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
-      const auth = getFirebaseAuth();
-      if (!auth) throw new Error('Firebase Auth is not configured.');
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      await syncServerCookie(cred.user);
-      setFirebaseUser(cred.user);
-      await refreshSession();
+      const bundle = await loadFirebaseAuthBundle();
+      if (!bundle) throw new Error('Firebase Auth is not configured.');
+      interactiveAuthRef.current = true;
+      try {
+        const cred = await bundle.authMod.signInWithEmailAndPassword(bundle.auth, email, password);
+        try {
+          await syncServerCookie(cred.user);
+        } catch (err) {
+          await bundle.authMod.signOut(bundle.auth).catch(() => {});
+          throw err;
+        }
+        setFirebaseUser(cred.user);
+        await refreshSession();
+      } finally {
+        interactiveAuthRef.current = false;
+      }
     },
     [refreshSession]
   );
 
   const signUpWithEmail = useCallback(
     async (details: SignUpDetails) => {
-      const auth = getFirebaseAuth();
-      if (!auth) throw new Error('Firebase Auth is not configured.');
-      const cred = await createUserWithEmailAndPassword(auth, details.email, details.password);
-      if (details.name.trim()) {
-        await updateProfile(cred.user, { displayName: details.name.trim().slice(0, 80) });
+      const bundle = await loadFirebaseAuthBundle();
+      if (!bundle) throw new Error('Firebase Auth is not configured.');
+      interactiveAuthRef.current = true;
+      try {
+        const cred = await bundle.authMod.createUserWithEmailAndPassword(
+          bundle.auth,
+          details.email,
+          details.password
+        );
+        if (details.name.trim()) {
+          await bundle.authMod.updateProfile(cred.user, {
+            displayName: details.name.trim().slice(0, 80),
+          });
+        }
+        try {
+          await syncServerCookie(cred.user, {
+            displayName: details.name.trim(),
+            phone: details.phone?.trim() || '',
+            company: details.company?.trim() || '',
+            useCase: details.useCase?.trim() || '',
+            industry: details.industry?.trim() || '',
+          });
+        } catch (err) {
+          await bundle.authMod.signOut(bundle.auth).catch(() => {});
+          throw err;
+        }
+        setFirebaseUser(cred.user);
+        await refreshSession();
+      } finally {
+        interactiveAuthRef.current = false;
       }
-      await syncServerCookie(cred.user, {
-        displayName: details.name.trim(),
-        phone: details.phone?.trim() || '',
-        company: details.company?.trim() || '',
-        useCase: details.useCase?.trim() || '',
-        industry: details.industry?.trim() || '',
-      });
-      setFirebaseUser(cred.user);
-      await refreshSession();
     },
     [refreshSession]
   );
 
   const sendPasswordReset = useCallback(async (email: string) => {
-    const auth = getFirebaseAuth();
-    if (!auth) throw new Error('Firebase Auth is not configured.');
-    await sendPasswordResetEmail(auth, email.trim());
+    const bundle = await loadFirebaseAuthBundle();
+    if (!bundle) throw new Error('Firebase Auth is not configured.');
+    await bundle.authMod.sendPasswordResetEmail(bundle.auth, email.trim());
   }, []);
 
   const signOut = useCallback(async () => {
-    const auth = getFirebaseAuth();
     const res = await fetch('/api/auth/session', { method: 'DELETE' });
-    if (!res.ok) throw new Error('Could not sign out. Please try again.');
-    if (auth) await firebaseSignOut(auth).catch(() => {});
+    if (isFirebaseClientConfigured()) {
+      const bundle = await loadFirebaseAuthBundle().catch(() => null);
+      if (bundle) await bundle.authMod.signOut(bundle.auth).catch(() => {});
+    }
     sessionRequest.current += 1;
     setFirebaseUser(null);
     setProfile(null);
     setQuotas(null);
     setSessionError('');
     setSessionExpired(false);
+    if (!res.ok) throw new Error('Could not complete server sign-out. Please refresh.');
   }, []);
 
   return (

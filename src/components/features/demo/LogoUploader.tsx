@@ -82,10 +82,10 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label htmlFor="demo-logo-upload" className="text-xs font-medium text-[#CBD5E1]">
+        <label htmlFor="demo-logo-upload" className="text-xs font-medium text-[#334155]">
           Brand Logo (optional)
         </label>
-        <span className="text-[10px] font-mono text-[#94A3B8]">PNG / JPG / WebP</span>
+        <span className="text-[10px] font-mono text-[#475569]">PNG / JPG / WebP</span>
       </div>
 
       <input
@@ -98,9 +98,9 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
       />
 
       {logoDataUrl ? (
-        <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#05070E] border border-white/[0.12]">
+        <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg border border-white/[0.1] bg-white/[0.06] flex items-center justify-center overflow-hidden shrink-0">
+            <div className="w-10 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
               <img
                 src={logoDataUrl}
                 alt="Uploaded brand logo preview"
@@ -108,8 +108,8 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
               />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[#F5F7FB] truncate">Logo attached</p>
-              <p className="text-[10px] text-[#94A3B8]">Injected live into header</p>
+              <p className="text-xs font-medium text-[#0F172A] truncate">Logo attached</p>
+              <p className="text-[10px] text-[#475569]">Injected live into header</p>
             </div>
           </div>
 
@@ -118,7 +118,7 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
               type="button"
               onClick={() => inputRef.current?.click()}
               title="Change logo"
-              className="p-1.5 rounded-lg border border-white/[0.1] text-[#CBD5E1] hover:border-[#60A5FA]/50 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:text-slate-900 transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -129,7 +129,7 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
                 onChange('');
               }}
               title="Remove logo"
-              className="p-1.5 rounded-lg border border-white/[0.1] text-[#CBD5E1] hover:border-rose-400/50 hover:text-rose-300 transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-rose-300 hover:text-rose-700 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -139,15 +139,15 @@ export default function LogoUploader({ logoDataUrl, onChange }: LogoUploaderProp
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-white/[0.15] bg-[#05070E] text-xs text-[#94A3B8] hover:border-[#60A5FA]/50 hover:text-[#E2E8F0] transition-colors flex items-center justify-center gap-2"
+          className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-[#475569] hover:border-[#60A5FA]/50 hover:text-[#1E293B] transition-colors flex items-center justify-center gap-2"
         >
-          <ImagePlus className="w-4 h-4 text-[#60A5FA]" />
+          <ImagePlus className="w-4 h-4 text-[#2563EB]" />
           <span>Upload logo (max 2 MB, auto-resized)</span>
         </button>
       )}
 
       {localError && (
-        <p role="alert" className="text-[11px] text-rose-300 mt-1">
+        <p role="alert" className="text-[11px] text-rose-700 mt-1">
           {localError}
         </p>
       )}

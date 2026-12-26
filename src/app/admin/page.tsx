@@ -9,10 +9,8 @@ export const metadata: Metadata = {
 
 export default function AdminPage() {
   return (
-    <div className="pt-28 pb-24 px-5 min-h-[85vh]">
-      <div className="container-width max-w-6xl">
-        <AdminDashboardClient />
-      </div>
+    <div className="h-[100dvh] pt-[60px] flex flex-col canvas-teal overflow-hidden">
+      <AdminDashboardClient />
     </div>
   );
 }

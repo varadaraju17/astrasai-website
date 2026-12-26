@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { BreadcrumbJsonLd } from '@/components/seo/JsonLd';
 import ClaimEvidenceStudio from '@/components/features/tools/ClaimEvidenceStudio';
-import { EnterpriseEyebrow, StudioMark } from '@/components/ui/EnterpriseUI';
+import StudioShell from '@/components/features/tools/StudioShell';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata: Metadata = generatePageMetadata({
@@ -13,7 +13,7 @@ export const metadata: Metadata = generatePageMetadata({
 
 export default function ClaimEvidencePage() {
   return (
-    <div className="pt-28 pb-24 px-5 min-h-[85vh]">
+    <>
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },
@@ -21,24 +21,15 @@ export default function ClaimEvidencePage() {
           { name: 'Claim Evidence Kit', href: '/tools/claim-evidence' },
         ]}
       />
-      <div className="container-width max-w-5xl space-y-8">
-        <div className="max-w-2xl space-y-3.5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl border border-white/[0.1] bg-[#090D19] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-              <StudioMark kind="evidence" className="w-6 h-6" />
-            </div>
-            <EnterpriseEyebrow label="Research & Verification" tone="amber" />
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.04em] text-[#F8FAFC]">
-            Claim <span className="aurora-text">Evidence Kit</span>
-          </h1>
-          <p className="text-sm sm:text-base text-[#94A3B8]">
-            Pull verbatim checkable quotes and primary-source verification links locally — keeping
-            observations strictly separate from factual conclusions.
-          </p>
-        </div>
+      <StudioShell
+        title="Claim Evidence Kit"
+        kind="evidence"
+        badge="Citations"
+        badgeTone="zinc"
+        subtitle="Verbatim quotes & source links"
+      >
         <ClaimEvidenceStudio />
-      </div>
-    </div>
+      </StudioShell>
+    </>
   );
 }

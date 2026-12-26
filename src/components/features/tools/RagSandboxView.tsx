@@ -225,7 +225,7 @@ export default function RagSandboxView() {
 
   const handleBuildVectorIndex = async (): Promise<Map<number, number[]>> => {
     if (!profile) {
-      setError('Sign in to build semantic vectors. Hybrid BM25 + Table Analytics work without sign-in.');
+      setError('Sign in to enable semantic search. Instant keyword search + table analytics work without sign-in.');
       return vectorsMapRef.current;
     }
     if (!consent) {
@@ -571,7 +571,10 @@ export default function RagSandboxView() {
             const trimmed = line.trim();
             if (!trimmed.startsWith('data:')) continue;
             try {
-              const evt = JSON.parse(trimmed.slice(5).trim()) as { delta?: string };
+              const evt = JSON.parse(trimmed.slice(5).trim()) as {
+                delta?: string;
+                truncated?: boolean;
+              };
               if (evt.delta) {
                 streamedParts.push(evt.delta);
                 const nextContent = streamedParts.join('');
@@ -579,9 +582,21 @@ export default function RagSandboxView() {
                   prev.map((m) => (m.id === assistantId ? { ...m, content: nextContent } : m))
                 );
               }
+              if (evt.truncated) {
+                setError('Response was interrupted before finishing. Showing partial output.');
+              }
             } catch {
               // Skip incomplete SSE chunk
             }
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim().startsWith('data:')) {
+          try {
+            const evt = JSON.parse(buffer.trim().slice(5).trim()) as { delta?: string };
+            if (evt.delta) streamedParts.push(evt.delta);
+          } catch {
+            // Ignore trailing incomplete chunk
           }
         }
         const finalText = streamedParts.join('');
@@ -645,6 +660,18 @@ export default function RagSandboxView() {
       ]);
     } catch {
       setError('Connection error while querying the RAG assistant.');
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId && !m.content.trim()
+            ? {
+                ...m,
+                content: 'Could not reach the assistant right now. Please try again.',
+                badge: 'Error',
+                lowConfidence: true,
+              }
+            : m
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -678,10 +705,16 @@ export default function RagSandboxView() {
           importingUrl={importingUrl}
           onImportFiles={(files) => void handleImportFiles(files)}
           onImportUrl={handleImportUrl}
-          onToggleDoc={(id) =>
-            setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d)))
-          }
-          onRemoveDoc={(id) => setDocs((prev) => prev.filter((d) => d.id !== id))}
+          onToggleDoc={(id) => {
+            vectorsMapRef.current = new Map();
+            setIndexedVectorCount(0);
+            setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d)));
+          }}
+          onRemoveDoc={(id) => {
+            vectorsMapRef.current = new Map();
+            setIndexedVectorCount(0);
+            setDocs((prev) => prev.filter((d) => d.id !== id));
+          }}
           onClearAll={() => {
             const remaining = docs.filter((d) => (d.workspace || 'Default') !== activeWorkspace);
             setDocs(remaining);
@@ -729,7 +762,7 @@ export default function RagSandboxView() {
             badge={sourceBadge}
           >
             {/* Enterprise Console Tabs */}
-            <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-white/[0.07] bg-[#050812]/95">
+            <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
               {(
                 [
                   { id: 'chat', label: 'Chat' },
@@ -741,10 +774,10 @@ export default function RagSandboxView() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     activeTab === tab.id
-                      ? 'bg-cyan-500/15 text-cyan-200 border border-cyan-400/35'
-                      : 'text-[#94A3B8] hover:text-white border border-transparent'
+                      ? 'bg-[#07212B] text-white border border-[#07212B]'
+                      : 'text-[#385763] hover:text-[#07212B] border border-transparent'
                   }`}
                 >
                   {tab.label}
@@ -762,7 +795,7 @@ export default function RagSandboxView() {
                 consent={consent}
               />
             ) : (
-            <div className="flex flex-col min-h-[560px] bg-[#070B15]/80">
+            <div className="flex flex-col min-h-[560px] bg-white">
               <RagFeedbackExportBar
                 messages={messages}
                 sourceNames={enabledDocs.map((d) => d.name)}
@@ -772,11 +805,11 @@ export default function RagSandboxView() {
               <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
                 {messages.length === 0 ? (
                   <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
-                    <div className="w-14 h-14 rounded-2xl border border-white/[0.1] bg-[#050812] flex items-center justify-center">
+                    <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
                       <StudioMark kind="rag" className="w-8 h-8" />
                     </div>
-                    <h3 className="text-base font-bold text-[#F8FAFC]">Test your knowledge agent</h3>
-                    <p className="text-xs text-[#94A3B8] max-w-sm leading-relaxed">
+                    <h3 className="text-base font-bold text-[#0F172A]">Test your knowledge agent</h3>
+                    <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
                       Add one or more PDF, Excel, Word, CSV, text, or image files on the left. Ask
                       questions, run exact table counts, or click any citation pill to inspect
                       highlighted quotes.
@@ -788,7 +821,7 @@ export default function RagSandboxView() {
                             key={s}
                             type="button"
                             onClick={() => void submitQuestion(s)}
-                            className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 hover:border-cyan-400/50 transition-colors"
+                            className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
                           >
                             {s}
                           </button>
@@ -800,19 +833,19 @@ export default function RagSandboxView() {
                   messages.map((m) =>
                     m.role === 'user' ? (
                       <div key={m.id} className="flex justify-end">
-                        <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-950/30">
+                        <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
                           {m.content}
                         </div>
                       </div>
                     ) : (
                       <div key={m.id} className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl border border-white/[0.1] bg-[#050812] flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
                           <StudioMark kind="rag" className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="rounded-2xl rounded-tl-sm border border-white/[0.09] bg-[#0B1120] p-4 space-y-3 shadow-lg shadow-black/20">
-                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-300">
+                          <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
                                 <Sparkles className="w-3 h-3" />
                                 {m.badge || 'Grounded Answer'}
                               </span>
@@ -827,8 +860,8 @@ export default function RagSandboxView() {
                                   }
                                   className={`p-1 rounded-md transition-colors ${
                                     m.feedback === 'up'
-                                      ? 'text-emerald-400 bg-emerald-500/15'
-                                      : 'text-[#94A3B8] hover:text-white'
+                                      ? 'text-emerald-700 bg-emerald-50'
+                                      : 'text-[#475569] hover:text-[#0F172A]'
                                   }`}
                                 >
                                   <ThumbsUp className="w-3 h-3" />
@@ -843,8 +876,8 @@ export default function RagSandboxView() {
                                   }
                                   className={`p-1 rounded-md transition-colors ${
                                     m.feedback === 'down'
-                                      ? 'text-amber-300 bg-amber-500/15'
-                                      : 'text-[#94A3B8] hover:text-white'
+                                      ? 'text-amber-700 bg-amber-50'
+                                      : 'text-[#475569] hover:text-[#0F172A]'
                                   }`}
                                 >
                                   <ThumbsDown className="w-3 h-3" />
@@ -859,10 +892,10 @@ export default function RagSandboxView() {
                                       1500
                                     );
                                   }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-white pl-1"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
                                 >
                                   {copiedId === m.id ? (
-                                    <Check className="w-3 h-3 text-emerald-400" />
+                                    <Check className="w-3 h-3 text-emerald-700" />
                                   ) : (
                                     <Copy className="w-3 h-3" />
                                   )}
@@ -878,8 +911,8 @@ export default function RagSandboxView() {
                                 }
                               />
                             ) : (
-                              <p className="text-xs text-[#94A3B8] inline-flex items-center gap-2">
-                                <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />
+                              <p className="text-xs text-[#475569] inline-flex items-center gap-2">
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
                                 Streaming grounded response…
                               </p>
                             )}
@@ -891,7 +924,7 @@ export default function RagSandboxView() {
                                     key={s}
                                     type="button"
                                     onClick={() => void submitQuestion(s)}
-                                    className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 transition-colors"
+                                    className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
                                   >
                                     {s}
                                   </button>
@@ -904,10 +937,10 @@ export default function RagSandboxView() {
                             <div
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
                                 m.verification.status === 'verified'
-                                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                   : m.verification.status === 'partial'
-                                    ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
-                                    : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                                    ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
+                                    : 'border-amber-200 bg-amber-50 text-amber-800'
                               }`}
                             >
                               <ShieldCheck className="w-3 h-3" />
@@ -923,9 +956,9 @@ export default function RagSandboxView() {
                             <button
                               type="button"
                               onClick={() => openCitation(m.queryContext || '', m.sources || [], null)}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#94A3B8] hover:text-cyan-200 transition-colors"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
                             >
-                              <FileText className="w-3 h-3 text-cyan-300" />
+                              <FileText className="w-3 h-3 text-cyan-700" />
                               Inspect {m.sources.length} highlighted source
                               {m.sources.length === 1 ? '' : 's'}
                             </button>
@@ -943,12 +976,12 @@ export default function RagSandboxView() {
                   e.preventDefault();
                   void submitQuestion(question);
                 }}
-                className="p-4 border-t border-white/[0.08] space-y-2.5 bg-[#050812]/70"
+                className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
               >
                 {error && (
                   <div
                     role="alert"
-                    className="p-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2"
+                    className="p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{error}</span>
@@ -956,7 +989,7 @@ export default function RagSandboxView() {
                 )}
                 {messages.length > 0 && starterQuestions.length > 0 && (
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8] shrink-0 mr-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
                       Suggested:
                     </span>
                     {starterQuestions.slice(0, 4).map((s) => (
@@ -965,7 +998,7 @@ export default function RagSandboxView() {
                         type="button"
                         disabled={loading}
                         onClick={() => void submitQuestion(s)}
-                        className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/[0.12] bg-[#0B1120] hover:border-cyan-400/45 text-[#CBD5E1] hover:text-cyan-200 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
                       >
                         {s}
                       </button>
@@ -978,12 +1011,12 @@ export default function RagSandboxView() {
                     placeholder="Ask across all active documents (or request counts/totals)..."
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#F8FAFC] placeholder-[#94A3B8]/60"
+                    className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
                   />
                   <button
                     type="submit"
                     disabled={loading || !question.trim()}
-                    className="aurora-btn px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+                    className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
                   >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     Ask

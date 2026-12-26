@@ -43,4 +43,9 @@ jobs:
             --project "${{ secrets.GCP_PROJECT_ID }}" \
             --region "${{ secrets.CLOUD_RUN_REGION }}" \
             --allow-unauthenticated \
+            --memory 512Mi \
+            --timeout 60 \
+            --min-instances 0 \
+            --max-instances 5 \
+            --concurrency 64 \
             --quiet

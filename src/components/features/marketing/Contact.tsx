@@ -27,15 +27,15 @@ export default function Contact() {
   return (
     <section
       id="contact"
-      className="min-h-screen text-[#F5F7FB] pt-32 pb-24 relative overflow-hidden"
+      className="min-h-screen text-[#0F172A] pt-32 pb-24 relative overflow-hidden"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[540px] opacity-[0.17]"
+        className="pointer-events-none absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[520px] opacity-60"
         style={{
           background:
-            'radial-gradient(ellipse 60% 55% at 50% 10%, rgba(59,130,246,0.55), transparent 78%)',
-          filter: 'blur(80px)',
+            'radial-gradient(ellipse 60% 55% at 45% 15%, rgba(14,165,233,0.14), rgba(16,185,129,0.08) 45%, rgba(245,158,11,0.06) 70%, transparent 82%)',
+          filter: 'blur(60px)',
         }}
       />
 
@@ -47,31 +47,32 @@ export default function Contact() {
         <div className="grid lg:grid-cols-12 gap-12 items-start">
           {/* Left Column */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.4 }}
             className="lg:col-span-5 space-y-6"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#3B82F6]/30 bg-[#0B101C] text-[#93C5FD] text-xs font-mono uppercase tracking-[0.16em]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA]" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
               Get In Touch
             </div>
 
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F7FB]">
-              Let&apos;s Build <span className="aurora-text">The Future</span>
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.06] text-[#07212B]">
+              Let&apos;s Build{' '}
+              <span className="font-editorial italic font-normal text-[#0C7C92]">The Future</span>
             </h1>
 
-            <p className="text-base text-[#94A3B8] leading-relaxed">
+            <p className="text-base text-slate-600 leading-relaxed">
               Ready to transform your business with AI? Reach out directly or share your project
               brief for a free 30-minute assessment and quote within 24 hours.
             </p>
 
-            <div className="space-y-4 pt-2">
+            <div className="space-y-3 pt-2">
               <a
                 href={`mailto:${BRAND.email}`}
-                className="flex items-center gap-3.5 text-sm text-[#CBD5E1] hover:text-[#60A5FA] transition-colors"
+                className="flex items-center gap-3.5 text-sm text-slate-700 hover:text-sky-700 transition-colors"
               >
-                <span className="w-10 h-10 rounded-xl bg-[#0B101C] border border-white/[0.08] flex items-center justify-center text-[#60A5FA]">
+                <span className="w-10 h-10 rounded-xl porcelain-sky flex items-center justify-center text-sky-700">
                   <Mail className="w-4 h-4" />
                 </span>
                 <span>{BRAND.email}</span>
@@ -79,9 +80,9 @@ export default function Contact() {
 
               <a
                 href="tel:+918197489255"
-                className="flex items-center gap-3.5 text-sm text-[#CBD5E1] hover:text-[#60A5FA] transition-colors"
+                className="flex items-center gap-3.5 text-sm text-slate-700 hover:text-emerald-700 transition-colors"
               >
-                <span className="w-10 h-10 rounded-xl bg-[#0B101C] border border-white/[0.08] flex items-center justify-center text-[#60A5FA]">
+                <span className="w-10 h-10 rounded-xl porcelain-mint flex items-center justify-center text-emerald-700">
                   <Phone className="w-4 h-4" />
                 </span>
                 <span>{BRAND.phone}</span>
@@ -91,24 +92,24 @@ export default function Contact() {
                 href={BRAND.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3.5 text-sm text-[#CBD5E1] hover:text-[#60A5FA] transition-colors"
+                className="flex items-center gap-3.5 text-sm text-slate-700 hover:text-emerald-700 transition-colors"
               >
-                <span className="w-10 h-10 rounded-xl bg-[#0B101C] border border-white/[0.08] flex items-center justify-center text-[#60A5FA]">
+                <span className="w-10 h-10 rounded-xl porcelain-mint flex items-center justify-center text-emerald-700">
                   <MessageCircle className="w-4 h-4" />
                 </span>
                 <span>Chat on WhatsApp</span>
               </a>
 
-              <div className="flex items-center gap-3.5 text-sm text-[#94A3B8]">
-                <span className="w-10 h-10 rounded-xl bg-[#0B101C] border border-white/[0.08] flex items-center justify-center text-[#60A5FA]">
+              <div className="flex items-center gap-3.5 text-sm text-slate-600">
+                <span className="w-10 h-10 rounded-xl porcelain-amber flex items-center justify-center text-amber-700">
                   <MapPin className="w-4 h-4" />
                 </span>
                 <span>{BRAND.location}</span>
               </div>
             </div>
 
-            <div className="pt-6 border-t border-white/[0.08]">
-              <p className="text-xs font-mono uppercase tracking-[0.16em] text-[#94A3B8] mb-3">
+            <div className="pt-6 border-t border-slate-200/70">
+              <p className="text-xs font-mono uppercase tracking-[0.16em] text-slate-500 mb-3">
                 Connect
               </p>
               <div className="flex flex-wrap gap-2.5">
@@ -121,7 +122,7 @@ export default function Contact() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={s.name}
-                      className="p-2.5 rounded-xl bg-[#0B101C] border border-white/[0.08] text-[#94A3B8] hover:text-[#60A5FA] hover:border-[#3B82F6]/40 transition-colors"
+                      className="p-2.5 rounded-xl bg-white/90 border border-slate-200/90 text-slate-600 hover:text-sky-700 hover:border-sky-300 transition-colors shadow-sm"
                     >
                       <Icon className="w-4 h-4" />
                     </a>
@@ -132,7 +133,7 @@ export default function Contact() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="X (Twitter)"
-                  className="p-2.5 rounded-xl bg-[#0B101C] border border-white/[0.08] text-[#94A3B8] hover:text-[#60A5FA] hover:border-[#3B82F6]/40 transition-colors"
+                  className="p-2.5 rounded-xl bg-white/90 border border-slate-200/90 text-slate-600 hover:text-sky-700 hover:border-sky-300 transition-colors shadow-sm"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -149,12 +150,12 @@ export default function Contact() {
 
           {/* Right Column Form */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.1 }}
-            className="lg:col-span-7 rounded-[26px] border border-white/[0.1] bg-[#0B101C] p-7 sm:p-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+            transition={{ duration: 0.45 }}
+            className="lg:col-span-7 rounded-3xl porcelain-sky p-7 sm:p-10"
           >
-            <h2 className="text-2xl font-bold text-[#F5F7FB] mb-6">Send a Project Brief</h2>
+            <h2 className="text-2xl font-bold text-[#07212B] mb-6">Send a Project Brief</h2>
             <WorkingContactForm />
           </motion.div>
         </div>

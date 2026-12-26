@@ -1,5 +1,5 @@
-import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth, GoogleAuthProvider } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || '',
@@ -14,16 +14,35 @@ export function isFirebaseClientConfigured(): boolean {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
 }
 
-export function getFirebaseApp(): FirebaseApp | null {
+let cachedBundlePromise: Promise<{
+  app: FirebaseApp;
+  auth: Auth;
+  googleProvider: GoogleAuthProvider;
+  authMod: typeof import('firebase/auth');
+} | null> | null = null;
+
+/**
+ * Lazily loads `firebase/app` and `firebase/auth` only when authentication is actually needed
+ * so public marketing pages do not download or initialize the Firebase Auth SDK eagerly.
+ */
+export async function loadFirebaseAuthBundle() {
   if (!isFirebaseClientConfigured()) return null;
-  return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+  if (!cachedBundlePromise) {
+    cachedBundlePromise = (async () => {
+      const [appMod, authMod] = await Promise.all([
+        import('firebase/app'),
+        import('firebase/auth'),
+      ]);
+      const app =
+        appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+      const auth = authMod.getAuth(app);
+      const googleProvider = new authMod.GoogleAuthProvider();
+      googleProvider.setCustomParameters({ prompt: 'select_account' });
+      return { app, auth, googleProvider, authMod };
+    })().catch((err) => {
+      cachedBundlePromise = null;
+      throw err;
+    });
+  }
+  return cachedBundlePromise;
 }
-
-export function getFirebaseAuth(): Auth | null {
-  const app = getFirebaseApp();
-  if (!app) return null;
-  return getAuth(app);
-}
-
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });

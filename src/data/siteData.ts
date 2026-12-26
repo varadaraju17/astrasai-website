@@ -100,7 +100,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Conversion-Driven & Speed-Optimized',
     desc: 'We engineer ultra-fast Next.js platforms optimized with integrated cognitive bots, automated lead scoring, and absolute search engine dominance.',
     meta: 'From ₹15,000 · 1–4 wks',
-    image: '/services/web_dev_3d.webp',
+    image: '/services/web_dev_porcelain_v2.webp',
     href: '/services/ai-website-development',
   },
   {
@@ -110,7 +110,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Native Speed & Smart Personalization',
     desc: 'High-performance iOS & Android applications engineered on Flutter and React Native, packed with predictive behavior analysis and cognitive voice models.',
     meta: 'From ₹50,000 · 6–12 wks',
-    image: '/services/app_dev_3d.webp',
+    image: '/services/app_dev_porcelain_v2.webp',
     href: '/services/mobile-app-development',
   },
   {
@@ -120,7 +120,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Automated Systems & Predictive Analytics',
     desc: 'Bespoke scalable platforms and unified dashboards engineered to automate complex data processing and predict operational trends with 99.9% precision.',
     meta: 'From ₹1,00,000',
-    image: '/services/software_dev_3d.webp',
+    image: '/services/software_dev_porcelain_v2.webp',
     href: '/services/custom-software',
   },
   {
@@ -130,7 +130,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Maximum Ad Efficiency & High Traffic',
     desc: 'Dominate the market with data-driven social, email, and organic campaigns optimized using real-time machine learning bidding algorithms for maximum ROI.',
     meta: 'From ₹12,000/mo',
-    image: '/services/ai_ads_3d.webp',
+    image: '/services/ai_ads_porcelain_v2.webp',
     href: '/services/digital-marketing',
   },
   {
@@ -140,7 +140,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: '24/7 Autopilot Operations',
     desc: 'Deploy intelligent round-the-clock digital workforces trained on your unique knowledge bases to handle support, qualify leads, and close deals automatically.',
     meta: 'From ₹25,000 · 60% Savings',
-    image: '/services/ai_agents.webp',
+    image: '/services/ai_agents_porcelain_v2.webp',
     href: '/services/ai-agents',
   },
   {
@@ -150,7 +150,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Rapid Launch & Investor Ready',
     desc: 'Accelerate your route to market. We build investor-ready, high-fidelity prototypes and MVP platforms integrated with core AI models in 3–6 weeks.',
     meta: 'From ₹50,000 · 3–6 wks',
-    image: '/services/ai_mvp.webp',
+    image: '/services/ai_mvp_porcelain_v2.webp',
     href: '/services/startup-mvp',
   },
   {
@@ -160,7 +160,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Organic Authority & Viral Growth',
     desc: 'Generate viral on-brand content, automate strategic schedule placements, and track competitor engagement trends to amplify brand visibility at scale.',
     meta: 'From ₹15,000/mo',
-    image: '/services/ai_social.webp',
+    image: '/services/ai_social_porcelain_v2.webp',
     href: '/services/social-media',
   },
   {
@@ -170,7 +170,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Zero-Delay Syncs & Overhead Reductions',
     desc: 'Eliminate manual overhead entirely. We audit operations and build custom AI middleware to sync databases and run daily operations on absolute autopilot.',
     meta: 'From ₹40,000',
-    image: '/assets/3d/ai_business_automation.webp',
+    image: '/services/ai_automation_porcelain_v2.webp',
     href: '/services/business-automation',
   },
   {
@@ -180,7 +180,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     benefit: 'Sustainable Page 1 Rankings',
     desc: 'Command high-intent Google searches. Our AI engines continually audit page crawlability, target keyword patterns, and build authoritative organic authority.',
     meta: 'From ₹12,000/mo',
-    image: '/assets/3d/ai_driven_seo.webp',
+    image: '/services/ai_seo_porcelain_v2.webp',
     href: '/services/seo-optimization',
   },
 ];
@@ -193,7 +193,7 @@ export const INDIVIDUAL_SERVICES: ServiceItem[] = [
     benefit: 'Distinction Grade Results',
     desc: 'Build state-of-the-art final year projects. Complete guidance from deep learning models to IEEE/Springer reports and confident viva defenses.',
     meta: 'From ₹3,000',
-    image: '/services/ai_academic_projects_3d.webp',
+    image: '/services/ai_academic_porcelain_v2.webp',
     href: '/services/academic-projects',
   },
   {
@@ -203,7 +203,7 @@ export const INDIVIDUAL_SERVICES: ServiceItem[] = [
     benefit: 'Recruiter Visibility Multiplier',
     desc: 'Bypass screening algorithms with advanced AI-optimized resumes and high-visibility LinkedIn profiles designed to attract elite corporate recruiters.',
     meta: 'From ₹3,000',
-    image: '/services/ai_profile_makeover_3d.webp',
+    image: '/services/ai_profile_porcelain_v2.webp',
     href: '/services/profile-building',
   },
   {
@@ -213,7 +213,7 @@ export const INDIVIDUAL_SERVICES: ServiceItem[] = [
     benefit: 'Elite Placement Pathways',
     desc: 'Accelerate your transition into tech with dynamic mock interview practices, personalized skill-gap roadmaps, and warm recruiter network connections.',
     meta: 'From ₹2,500',
-    image: '/services/ai_career_mentorship_3d.webp',
+    image: '/services/ai_career_porcelain_v2.webp',
     href: '/services/career-mentorship',
   },
 ];
@@ -317,12 +317,12 @@ export const CONTACT_SERVICES = [
 ];
 
 export const TECH_ECOSYSTEM = [
-  'Next.js 14',
+  'Next.js 16',
+  'React 19',
   'Flutter',
   'React Native',
-  'LangChain',
+  'FastAPI',
   'Autonomous Agents',
-  '256-bit Encryption',
   'Technical SEO',
   'Cloud Auto-Scale',
 ];
@@ -338,7 +338,7 @@ export const PROCESS_STEPS = [
     step: '02',
     title: 'Design & AI Engineering',
     duration: 'Weeks 2–4',
-    desc: 'High-fidelity interfaces paired with Next.js 14, Flutter, or custom LangChain AI agent pipelines engineered for speed.',
+    desc: 'High-fidelity interfaces paired with Next.js 16, Flutter, and custom Python AI agent pipelines engineered for speed.',
   },
   {
     step: '03',

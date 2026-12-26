@@ -12,13 +12,13 @@ interface AuthSignedInCardProps {
 
 export default function AuthSignedInCard({ displayName, email, isAdmin }: AuthSignedInCardProps) {
   return (
-    <div className="max-w-lg mx-auto rounded-[28px] border border-white/[0.1] bg-[#0B101C] p-10 text-center space-y-6 shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
-      <div className="w-14 h-14 rounded-2xl bg-[#3B82F6]/15 border border-[#60A5FA]/30 mx-auto flex items-center justify-center">
-        <Sparkles className="w-7 h-7 text-[#60A5FA]" />
+    <div className="max-w-lg mx-auto rounded-3xl porcelain-sky p-10 text-center space-y-6 shadow-[0_22px_54px_-22px_rgba(15,23,42,0.14)]">
+      <div className="w-14 h-14 rounded-2xl bg-sky-100/90 border border-sky-200/80 mx-auto flex items-center justify-center">
+        <Sparkles className="w-7 h-7 text-sky-700" />
       </div>
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-bold text-[#F5F7FB]">Welcome back, {displayName}</h1>
-        <p className="text-sm text-[#94A3B8]">{email}</p>
+        <h1 className="text-2xl font-bold text-slate-900">Welcome back, {displayName}</h1>
+        <p className="text-sm text-slate-600">{email}</p>
       </div>
       <div className="flex flex-wrap gap-3 justify-center pt-1">
         <Link
@@ -30,14 +30,14 @@ export default function AuthSignedInCard({ displayName, email, isAdmin }: AuthSi
         </Link>
         <Link
           href="/demo-preview"
-          className="px-5 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#F5F7FB] text-sm font-medium"
+          className="px-5 py-2.5 rounded-xl border border-slate-200/90 bg-white/90 hover:border-sky-300 text-slate-800 text-sm font-medium shadow-sm"
         >
           Live Demo
         </Link>
         {isAdmin && (
           <Link
             href="/admin"
-            className="px-5 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 text-sm font-semibold"
+            className="px-5 py-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700 text-sm font-semibold"
           >
             Admin Console
           </Link>

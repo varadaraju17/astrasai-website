@@ -15,7 +15,7 @@ export default function LoginPage() {
       <div className="w-full max-w-5xl">
         <Suspense
           fallback={
-            <div className="max-w-md mx-auto rounded-[28px] border border-white/[0.1] bg-[#0B101C] p-12 text-center text-sm text-[#94A3B8]">
+            <div className="max-w-md mx-auto rounded-3xl porcelain-sky p-12 text-center text-sm text-slate-600">
               Loading sign-in...
             </div>
           }

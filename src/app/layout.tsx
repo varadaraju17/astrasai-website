@@ -78,6 +78,7 @@ export const metadata: Metadata = {
     url: domain,
     siteName: companyName,
     locale: 'en_IN',
+    alternateLocale: ['en_US'],
     type: 'website',
     countryName: 'India',
   },
@@ -99,7 +100,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'Astras AI',
   },
   manifest: '/manifest.json',
@@ -111,12 +112,11 @@ export const metadata: Metadata = {
     'geo.placename': 'Bangalore',
     'geo.position': '12.9716;77.5946',
     ICBM: '12.9716, 77.5946',
-    'og:locale:alternate': 'en_US',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#05070E',
+  themeColor: '#EFF5F7',
   width: 'device-width',
   initialScale: 1,
 };
@@ -129,11 +129,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const isProdAnalytics = process.env.NODE_ENV === 'production' && Boolean(GTM_ID || GA4_ID);
 
   return (
-    <html lang="en-IN" className="scroll-smooth">
-      <body className="font-body bg-[#05070E] text-[#F5F7FB] antialiased selection:bg-[#3B82F6]/30 selection:text-white">
+    <html lang="en-IN" data-scroll-behavior="smooth" className="scroll-smooth">
+      <body className="font-body bg-[#EFF5F7] text-[#07212B] antialiased selection:bg-[#0C7C92]/20 selection:text-[#07212B]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#3B82F6] focus:text-white focus:text-sm focus:font-semibold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#07212B] focus:text-white focus:text-sm focus:font-semibold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#18C4D8]"
         >
           Skip to main content
         </a>

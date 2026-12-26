@@ -146,7 +146,7 @@ export async function POST(req: Request) {
         {
           error:
             res.status === 404
-              ? 'MP3 export activates after the next backend release. Instant browser playback works right now.'
+              ? 'MP3 export is temporarily unavailable. Instant browser playback works right now.'
               : 'MP3 synthesis failed. Try instant browser playback or shorten your text.',
         },
         { status: res.status === 404 ? 503 : 502 }

@@ -1,44 +1,52 @@
-import type { Config } from "tailwindcss";
+import type { Config } from 'tailwindcss';
 
 const config: Config = {
-    content: [
-        "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-        "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-        "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    ],
-    theme: {
-        extend: {
-            colors: {
-                void: "#05070E",
-                obsidian: "#05070E",
-                "obsidian-surface": "#0B101C",
-                "obsidian-elevated": "#121A30",
-                sapphire: "#3B82F6",
-                "sapphire-light": "#60A5FA",
-                "sapphire-ice": "#93C5FD",
-                // Harmonized aliases for existing sub-pages
-                "nebula-cyan": "#60A5FA",
-                "nebula-purple": "#3B82F6",
-                "hologram-cyan": "#60A5FA",
-                "hologram-purple": "#3B82F6",
-                "hologram-pink": "#93C5FD",
-                "neon-cyan": "#60A5FA",
-                "neon-purple": "#3B82F6",
-                "laser-cyan": "#60A5FA",
-                "laser-purple": "#3B82F6",
-            },
-            fontFamily: {
-                display: ["'Inter'", "system-ui", "sans-serif"],
-                body: ["'Inter'", "system-ui", "sans-serif"],
-                mono: ["'JetBrains Mono'", "ui-monospace", "monospace"],
-            },
-            backgroundImage: {
-                "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-                "gradient-conic":
-                    "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
-            },
+  content: [
+    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/content/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+  theme: {
+    extend: {
+      colors: {
+        void: '#EFF5F7',
+        obsidian: '#07212B',
+        'obsidian-surface': '#E7F0F3',
+        'obsidian-elevated': '#FFFFFF',
+        petrol: '#07212B',
+        'petrol-deep': '#051A22',
+        teal: {
+          brand: '#0C7C92',
+          bright: '#18C4D8',
         },
+        brass: '#C97A1B',
+        sapphire: '#0C7C92',
+        'sapphire-light': '#0A6B7E',
+        'sapphire-ice': '#18C4D8',
+        // Harmonized aliases for existing sub-pages
+        'nebula-cyan': '#0C7C92',
+        'nebula-purple': '#07212B',
+        'hologram-cyan': '#0C7C92',
+        'hologram-purple': '#0A6B7E',
+        'hologram-pink': '#C97A1B',
+        'neon-cyan': '#18C4D8',
+        'neon-purple': '#0C7C92',
+        'laser-cyan': '#18C4D8',
+        'laser-purple': '#0C7C92',
+      },
+      fontFamily: {
+        display: ["'Inter'", 'system-ui', 'sans-serif'],
+        body: ["'Inter'", 'system-ui', 'sans-serif'],
+        editorial: ["'Iowan Old Style'", "'Palatino Linotype'", 'Georgia', 'serif'],
+        mono: ["'JetBrains Mono'", 'ui-monospace', 'monospace'],
+      },
+      backgroundImage: {
+        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+        'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+      },
     },
-    plugins: [],
+  },
+  plugins: [],
 };
 export default config;

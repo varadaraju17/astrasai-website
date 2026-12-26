@@ -52,25 +52,25 @@ export default function AdminUsersTab({
   };
 
   return (
-    <div className="rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-5 sm:p-6 space-y-5">
+    <div className="rounded-xl border border-[#07212B]/10 bg-white p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#F5F7FB]">Users &amp; Access Control</h2>
-          <p className="text-xs text-[#94A3B8]">
+          <h2 className="text-lg font-bold text-[#0F172A]">Users &amp; Access Control</h2>
+          <p className="text-xs text-[#475569]">
             Showing {filtered.length} of {users.length} accounts. Changes apply immediately and are
             logged.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search users"
               placeholder="Search name, email, company..."
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-[#05070E] border border-white/[0.1] text-xs text-[#F5F7FB] placeholder:text-[#94A3B8]/60 focus:outline-none focus:border-[#60A5FA]"
+              className="pl-8 pr-3 py-1.5 rounded-lg bg-[#EFF5F7]/70 border border-[#07212B]/10 text-xs text-[#07212B] placeholder:text-[#5B7883] focus:outline-none focus:border-[#0C7C92]/45"
             />
           </div>
           {(['all', 'user', 'client', 'admin'] as const).map((r) => (
@@ -78,10 +78,10 @@ export default function AdminUsersTab({
               key={r}
               type="button"
               onClick={() => setRoleFilter(r)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium capitalize border transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize border transition-colors ${
                 roleFilter === r
-                  ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white border-indigo-400/60'
-                  : 'bg-[#05070E] text-[#94A3B8] border-white/[0.1] hover:text-white'
+                  ? 'bg-[#07212B] text-white border-[#07212B]'
+                  : 'bg-white text-[#385763] border-[#07212B]/10 hover:text-[#07212B] hover:border-[#07212B]/15'
               }`}
             >
               {r}
@@ -93,7 +93,7 @@ export default function AdminUsersTab({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-white/[0.08] text-[#94A3B8] uppercase tracking-wider text-[10px]">
+            <tr className="border-b border-slate-200 text-[#475569] uppercase tracking-wider text-[10px]">
               <th className="py-3 pr-4">User</th>
               <th className="py-3 pr-4">Details</th>
               <th className="py-3 pr-4">Role</th>
@@ -102,24 +102,24 @@ export default function AdminUsersTab({
               <th className="py-3 text-right">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06]">
+          <tbody className="divide-y divide-slate-200">
             {filtered.map((u) => {
               const isSelf = u.uid === currentAdminUid;
               const isBusy = busyUid === u.uid;
               return (
-                <tr key={u.uid} className="hover:bg-white/[0.02]">
+                <tr key={u.uid} className="hover:bg-slate-50">
                   <td className="py-3.5 pr-4">
-                    <p className="font-semibold text-[#F5F7FB]">{u.displayName || 'Unnamed'}</p>
-                    <p className="text-[#94A3B8]">{u.email}</p>
+                    <p className="font-semibold text-[#0F172A]">{u.displayName || 'Unnamed'}</p>
+                    <p className="text-[#475569]">{u.email}</p>
                     {isSelf && (
-                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-300">
+                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-50 text-emerald-700">
                         You
                       </span>
                     )}
                   </td>
-                  <td className="py-3.5 pr-4 text-[#CBD5E1] space-y-0.5">
+                  <td className="py-3.5 pr-4 text-[#334155] space-y-0.5">
                     <p>{u.company || '—'}</p>
-                    <p className="text-[#94A3B8]">
+                    <p className="text-[#475569]">
                       {[u.useCase, u.industry, u.phone].filter(Boolean).join(' · ') ||
                         'No extra details'}
                     </p>
@@ -132,7 +132,7 @@ export default function AdminUsersTab({
                       onChange={(e) =>
                         void mutate({ uid: u.uid, role: e.target.value as UserRole })
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-[#05070E] border border-white/[0.12] text-xs text-[#F5F7FB] disabled:opacity-50"
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-[#0F172A] disabled:opacity-50"
                     >
                       <option value="user">user</option>
                       <option value="client">client</option>
@@ -147,7 +147,7 @@ export default function AdminUsersTab({
                       onChange={(e) =>
                         void mutate({ uid: u.uid, plan: e.target.value as UserPlan })
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-[#05070E] border border-white/[0.12] text-xs text-[#F5F7FB] disabled:opacity-50"
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-[#0F172A] disabled:opacity-50"
                     >
                       <option value="free">free</option>
                       <option value="pro">pro</option>
@@ -157,8 +157,8 @@ export default function AdminUsersTab({
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                         u.disabled
-                          ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                          : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       }`}
                     >
                       {u.disabled ? 'Suspended' : 'Active'}
@@ -171,8 +171,8 @@ export default function AdminUsersTab({
                       onClick={() => void mutate({ uid: u.uid, disabled: !u.disabled })}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 border disabled:opacity-40 transition-colors ${
                         u.disabled
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50'
+                          : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-50'
                       }`}
                     >
                       {isBusy ? (

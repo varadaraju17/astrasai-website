@@ -63,7 +63,7 @@ export function GlobalJsonLd() {
           sameAs: [BRAND.founderLinkedIn],
         },
         description,
-        foundingDate: '2024',
+        foundingDate: '2025',
         areaServed: [
           { '@type': 'Country', name: 'India' },
           { '@type': 'Country', name: 'United States' },
@@ -170,7 +170,7 @@ export default function HomeJsonLd() {
         '@type': 'Service',
         name: 'AI-Powered Website Development',
         description:
-          'Intelligent, high-performance Next.js 14 websites with AI chatbots, lead capture, and technical SEO automation.',
+          'Intelligent, high-performance Next.js 16 websites with AI chatbots, lead capture, and technical SEO automation.',
         provider: { '@id': `${domain}/#organization` },
         serviceType: 'Web Development',
         areaServed: { '@type': 'Country', name: 'India' },

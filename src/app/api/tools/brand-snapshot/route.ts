@@ -88,8 +88,8 @@ async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandM
         .trim() ?? '';
     if (!text) return null;
     return {
-      provider: 'Gemini',
-      modelNote: 'gemini-3.5-flash-lite (sampled reply)',
+      provider: 'AI Assistant A',
+      modelNote: 'Live sampled response',
       prompt,
       mentioned: false,
       sentiment: 'absent',
@@ -125,8 +125,8 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
-      provider: 'Groq',
-      modelNote: 'openai/gpt-oss-20b (sampled reply)',
+      provider: 'AI Assistant B',
+      modelNote: 'Live sampled response',
       prompt,
       mentioned: false,
       sentiment: 'absent',
@@ -171,8 +171,8 @@ async function queryOpenRouterSample(
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
-      provider: 'OpenRouter',
-      modelNote: `${data?.model || 'openrouter/free'} (auto-routed model)`,
+      provider: 'AI Assistant C',
+      modelNote: 'Live sampled response',
       prompt,
       mentioned: false,
       sentiment: 'absent',

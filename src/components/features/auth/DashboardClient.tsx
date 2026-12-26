@@ -151,7 +151,7 @@ export default function DashboardClient() {
 
   if (loading || !profile) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-[#94A3B8] text-sm gap-2">
+      <div className="flex-1 flex items-center justify-center text-[#4F6E79] text-sm gap-2">
         <Loader2 className="w-4 h-4 animate-spin" />
         Loading your workspace...
       </div>
@@ -175,195 +175,211 @@ export default function DashboardClient() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="rounded-[26px] p-[1px] bg-gradient-to-r from-cyan-400/35 via-indigo-400/35 to-pink-400/35 shadow-[0_24px_70px_rgba(99,102,241,0.14)]">
-        <div className="rounded-[25px] bg-gradient-to-br from-[#0B101C] via-[#0E1328] to-[#0B0F1F] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(168,85,247,0.22), rgba(34,211,238,0.12) 45%, transparent 72%)',
-            }}
-          />
-          <div className="relative flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl border border-[#60A5FA]/35 bg-[#3B82F6]/15 flex items-center justify-center text-xl font-bold text-[#93C5FD] shrink-0">
-              {profile.displayName.charAt(0).toUpperCase()}
-            </div>
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      {/* Crisp 48px Aurora Porcelain workspace bar */}
+      <div className="h-12 px-4 sm:px-5 border-b border-slate-200/80 porcelain-sidebar flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-6 h-6 rounded-md bg-[#07212B] text-white flex items-center justify-center text-[11px] font-semibold shrink-0">
+            {profile.displayName.charAt(0).toUpperCase()}
+          </div>
+          <h1 className="text-[13px] font-semibold text-[#07212B] truncate">
+            {profile.displayName}
+          </h1>
+          <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#07212B]/10 bg-[#EFF5F7]/70 text-[10px] font-medium text-[#31525E] shrink-0">
+            <Shield className="w-2.5 h-2.5" />
+            {quotas?.tierLabel || 'Member'}
+          </span>
+          <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-[#5B7883] shrink-0">
+            <Clock className="w-3 h-3" />
+            Resets in {resetIn}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {profile.role === 'admin' && (
+            <Link
+              href="/admin"
+              className="px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Admin Console</span>
+            </Link>
+          )}
+          <Link
+            href="/demo-preview"
+            className="px-3 py-1.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New Preview</span>
+          </Link>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void handleSignOut()}
+            className="px-2.5 py-1.5 rounded-lg border border-[#07212B]/10 bg-white hover:border-[#0C7C92]/45 text-[#385763] hover:text-[#07212B] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            aria-label="Sign Out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Pinned hairline tab bar */}
+      <div className="px-4 sm:px-5 border-b border-[#07212B]/10 bg-white shrink-0">
+        <div
+          role="tablist"
+          aria-label="Dashboard sections"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative px-3 py-2.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                  active
+                    ? 'border-[#07212B] text-[#07212B]'
+                    : 'border-transparent text-[#4F6E79] hover:text-[#07212B]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Scrollable workspace content */}
+      <div className="flex-1 min-h-0 overflow-y-auto bg-[#EFF5F7]/70">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+          {/* Petrol Welcome Banner matching Teal Architectural Glass */}
+          <div className="petrol-panel rounded-2xl p-6 text-white flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#60A5FA]/35 bg-[#3B82F6]/10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
-                  <Shield className="w-3 h-3" />
-                  {quotas?.tierLabel || 'Member'}
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#E3A148]">
+                {quotas?.tierLabel || 'Member'} · Resets in {resetIn}
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight truncate">
+                Welcome back,{' '}
+                <span className="font-editorial italic font-normal text-[#6DE4F2]">
+                  {profile.displayName}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
-                  <Clock className="w-3 h-3" />
-                  Quotas reset in {resetIn}
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F7FB] tracking-tight truncate">
-                Welcome, {profile.displayName}
-              </h1>
-              <p className="text-xs text-[#94A3B8] truncate">
+              </h2>
+              <p className="text-xs text-[#BDD6DF] truncate">
                 {profile.email}
                 {profile.company ? ` · ${profile.company}` : ''}
                 {profile.useCase ? ` · ${profile.useCase}` : ''}
               </p>
             </div>
-          </div>
-
-          <div className="relative flex flex-wrap gap-2.5">
-            {profile.role === 'admin' && (
-              <Link
-                href="/admin"
-                className="px-4 py-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-sm font-semibold inline-flex items-center gap-1.5"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                Admin Console
-              </Link>
-            )}
             <Link
               href="/demo-preview"
-              className="aurora-btn px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-[#07212B] hover:bg-[#EFF5F7] transition-colors shrink-0 inline-flex items-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4" />
-              New Preview
+              <Sparkles className="w-3.5 h-3.5 text-[#0C7C92]" />
+              New Website Preview
             </Link>
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={() => void handleSignOut()}
-              className="px-3.5 py-2.5 rounded-xl border border-white/[0.12] hover:border-[#60A5FA]/50 text-[#CBD5E1] hover:text-white text-sm font-medium inline-flex items-center gap-1.5"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </button>
           </div>
-        </div>
-      </div>
 
-      {/* Onboarding Prompt for Google users missing details */}
-      {!profile.onboardingCompleted && activeTab !== 'profile' && (
-        <div className="rounded-2xl border border-[#60A5FA]/30 bg-[#3B82F6]/10 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-[#BFDBFE]">
-            Finish setting up your profile (company, phone, and role) to personalize your workspace.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className="aurora-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold"
-          >
-            Complete Profile →
-          </button>
-        </div>
-      )}
-
-      {actionError && <WorkspaceError message={actionError} />}
-      {sessionError && (
-        <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
-      )}
-
-      {/* Navigation Tabs */}
-      <div
-        role="tablist"
-        aria-label="Dashboard sections"
-        className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-white/[0.08] bg-[#0B101C]"
-      >
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
-                active
-                  ? 'bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)]'
-                  : 'text-[#94A3B8] hover:text-[#F5F7FB] hover:bg-white/[0.04]'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Overview Tab */}
-      {activeTab === 'overview' && <DashboardOverviewTab quotas={quotas} />}
-
-      {/* Saved Previews Tab */}
-      {activeTab === 'previews' && (
-        <SavedPreviewsTab
-          previews={previews}
-          loading={loadingPreviews}
-          error={previewsError}
-          onRetry={retry}
-          onOpenPreview={openPreview}
-          onDownloadPreview={handleDownloadPreview}
-          onDeletePreview={handleDeletePreview}
-        />
-      )}
-
-      {/* Activity Tab */}
-      {activeTab === 'activity' && (
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#0B101C] p-6 sm:p-7 space-y-4">
-          <h2 className="text-xl font-bold text-[#F5F7FB]">Recent Activity</h2>
-          {loadingActivity ? (
-            <p role="status" className="text-sm text-[#94A3B8] py-8 text-center">
-              Loading recent activity...
-            </p>
-          ) : activityError ? (
-            <WorkspaceError message={activityError} onRetry={retry} />
-          ) : events.length === 0 ? (
-            <p className="text-sm text-[#94A3B8] py-8 text-center">No activity logged yet.</p>
-          ) : (
-            <div className="divide-y divide-white/[0.06]">
-              {events.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`w-2 h-2 rounded-full ${ev.ok ? 'bg-emerald-400' : 'bg-rose-400'}`}
-                    />
-                    <span className="font-semibold text-[#F5F7FB]">{ev.tool}</span>
-                    <span className="text-[#94A3B8] font-mono">{ev.provider}</span>
-                  </div>
-                  <span className="text-[#94A3B8]">
-                    {new Date(ev.createdAt).toLocaleString('en-IN')}
-                  </span>
-                </div>
-              ))}
+          {/* Onboarding Prompt for Google users missing details */}
+          {!profile.onboardingCompleted && activeTab !== 'profile' && (
+            <div className="rounded-xl porcelain-sky px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-sky-900">
+                Finish setting up your profile (company, phone, and role) to personalize your workspace.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="px-3 py-1.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium transition-colors"
+              >
+                Complete Profile →
+              </button>
             </div>
           )}
-        </div>
-      )}
 
-      {/* Profile Tab */}
-      {activeTab === 'profile' && (
-        <ProfileSettingsTab
-          profile={profile}
-          onSaved={refreshSession}
-          onResetPassword={sendPasswordReset}
-          onSessionExpired={expireSession}
-          onAccountDeleted={async () => {
-            setSigningOut(true);
-            try {
-              await signOut();
-              navigateWithDocumentPolicy('/');
-            } catch {
-              setSigningOut(false);
-              throw new Error('Account deleted, but sign-out could not finish. Please try again.');
-            }
-          }}
-        />
-      )}
+          {actionError && <WorkspaceError message={actionError} />}
+          {sessionError && (
+            <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
+          )}
+
+          {/* Overview Tab */}
+          {activeTab === 'overview' && <DashboardOverviewTab quotas={quotas} />}
+
+          {/* Saved Previews Tab */}
+          {activeTab === 'previews' && (
+            <SavedPreviewsTab
+              previews={previews}
+              loading={loadingPreviews}
+              error={previewsError}
+              onRetry={retry}
+              onOpenPreview={openPreview}
+              onDownloadPreview={handleDownloadPreview}
+              onDeletePreview={handleDeletePreview}
+            />
+          )}
+
+          {/* Activity Tab */}
+          {activeTab === 'activity' && (
+            <div className="rounded-2xl porcelain-sky p-5 space-y-4">
+              <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
+              {loadingActivity ? (
+                <p role="status" className="text-sm text-[#4F6E79] py-8 text-center">
+                  Loading recent activity...
+                </p>
+              ) : activityError ? (
+                <WorkspaceError message={activityError} onRetry={retry} />
+              ) : events.length === 0 ? (
+                <p className="text-sm text-[#4F6E79] py-8 text-center">No activity logged yet.</p>
+              ) : (
+                <div className="divide-y divide-[#07212B]/10">
+                  {events.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-2 h-2 rounded-full ${ev.ok ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                        />
+                        <span className="font-semibold text-[#07212B]">{ev.tool}</span>
+                        <span className="text-[#4F6E79] font-mono">{ev.provider}</span>
+                      </div>
+                      <span className="text-[#4F6E79]">
+                        {new Date(ev.createdAt).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Profile Tab */}
+          {activeTab === 'profile' && (
+            <ProfileSettingsTab
+              profile={profile}
+              onSaved={refreshSession}
+              onResetPassword={sendPasswordReset}
+              onSessionExpired={expireSession}
+              onAccountDeleted={async () => {
+                setSigningOut(true);
+                try {
+                  await signOut();
+                  navigateWithDocumentPolicy('/');
+                } catch {
+                  setSigningOut(false);
+                  throw new Error('Account deleted, but sign-out could not finish. Please try again.');
+                }
+              }}
+            />
+          )}
+        </div>
+      </div>
 
       {modalPreview && (
         <PreviewModal

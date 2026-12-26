@@ -62,7 +62,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`fixed inset-x-0 bottom-0 top-auto m-auto w-full max-w-none overflow-hidden rounded-t-3xl border border-white/[0.1] bg-[#0B101C] p-0 text-[#F5F7FB] shadow-[0_24px_80px_rgba(0,0,0,0.85)] transition-[max-width,height] duration-300 motion-reduce:transition-none backdrop:bg-black/75 backdrop:backdrop-blur-md sm:inset-y-0 sm:max-h-[calc(100dvh-3rem)] sm:rounded-[26px] ${
+      className={`fixed inset-x-0 bottom-0 top-auto m-auto w-full max-w-none overflow-hidden rounded-t-3xl border border-slate-200/90 bg-white p-0 text-slate-900 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.28)] transition-[max-width,height] duration-300 motion-reduce:transition-none backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm sm:inset-y-0 sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl ${
         isExpanded
           ? 'h-[92dvh] sm:h-[86dvh] sm:max-w-[820px]'
           : 'h-[88dvh] sm:h-[720px] sm:max-w-[540px]'
@@ -73,28 +73,28 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
           <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-[#3B82F6]/[0.14] blur-3xl" />
           <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#60A5FA]/50 to-transparent" />
 
-          <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between bg-white/[0.02] relative z-10">
+          <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between porcelain-sidebar relative z-10">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="relative">
-                <div className="w-10 h-10 rounded-2xl bg-[#3B82F6]/15 border border-[#60A5FA]/35 flex items-center justify-center">
-                  <Bot className="w-5 h-5 text-[#93C5FD]" />
+                <div className="w-10 h-10 rounded-2xl bg-sky-100/90 border border-sky-200/80 flex items-center justify-center">
+                  <Bot className="w-5 h-5 text-sky-700" />
                 </div>
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0B101C] ${
-                    isLoading ? 'bg-[#60A5FA]' : 'bg-emerald-400'
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                    isLoading ? 'bg-sky-500' : 'bg-emerald-500'
                   }`}
                 />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-display font-bold text-white tracking-tight">
+                  <h2 className="text-[15px] font-display font-bold text-[#0F172A] tracking-tight">
                     Astra AI
                   </h2>
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#3B82F6]/15 border border-[#60A5FA]/30 text-[#93C5FD]">
-                    {isLoading ? 'Responding…' : 'Pro'}
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700">
+                    {isLoading ? 'Responding…' : 'Live'}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400">Astras AI Assistant • Instant Answers</p>
+                <p className="text-[11px] text-slate-600">Astras AI Assistant • Instant Answers</p>
               </div>
             </div>
 
@@ -104,7 +104,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   type="button"
                   onClick={resetChat}
                   aria-label="New chat"
-                  className="p-2 rounded-xl hover:bg-white/[0.07] text-slate-400 hover:text-white transition-colors"
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -113,7 +113,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 type="button"
                 onClick={() => setIsExpanded((prev) => !prev)}
                 aria-label={isExpanded ? 'Compact view' : 'Expand view'}
-                className="hidden sm:flex p-2 rounded-xl hover:bg-white/[0.07] text-slate-400 hover:text-white transition-colors"
+                className="hidden sm:flex p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
               >
                 {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
               </button>
@@ -121,7 +121,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 type="button"
                 onClick={() => onClose()}
                 aria-label="Close chat"
-                className="p-2 rounded-xl hover:bg-white/[0.07] text-slate-400 hover:text-white transition-colors"
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -152,7 +152,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
             {isLoading && messages[messages.length - 1]?.role === 'user' && (
               <div className="flex items-start gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#3B82F6]/15 border border-[#60A5FA]/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Bot className="w-4 h-4 text-[#93C5FD] animate-pulse" />
+                  <Bot className="w-4 h-4 text-[#1D4ED8] animate-pulse" />
                 </div>
                 <div className="flex items-center gap-1.5 py-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA] animate-bounce [animation-delay:0ms]" />
@@ -163,14 +163,14 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
             )}
           </div>
 
-          <div className="px-4 pt-3 pb-4 bg-[#05070E]/95 border-t border-white/[0.08] relative z-10">
+          <div className="px-4 pt-3 pb-4 bg-slate-50 border-t border-slate-200 relative z-10">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSend(query);
               }}
             >
-              <div className="relative flex items-end gap-2 bg-[#0B101C] focus-within:bg-[#0E1424] rounded-2xl border border-white/[0.1] focus-within:border-[#3B82F6]/60 px-3.5 py-2.5 transition-all">
+              <div className="relative flex items-end gap-2 bg-white focus-within:bg-sky-50/30 rounded-2xl border border-slate-200/90 focus-within:border-sky-400 px-3.5 py-2.5 transition-all shadow-sm">
                 <textarea
                   ref={textareaRef}
                   data-initial-focus
@@ -185,14 +185,14 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     }
                   }}
                   placeholder="Ask Astra anything..."
-                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-[13.5px] sm:text-[14px] text-white placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
+                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-[13.5px] sm:text-[14px] text-[#0F172A] placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
                 />
                 {isLoading ? (
                   <button
                     type="button"
                     onClick={stopGenerating}
                     aria-label="Stop generating"
-                    className="w-8 h-8 rounded-xl bg-pink-500/20 border border-pink-400/30 text-pink-300 hover:bg-pink-500/30 flex items-center justify-center flex-shrink-0 transition-colors"
+                    className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 flex items-center justify-center flex-shrink-0 transition-colors"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                   </button>

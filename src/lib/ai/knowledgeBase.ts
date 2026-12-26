@@ -6,7 +6,7 @@ import {
   formatCurrencyAmount,
 } from '@/data/pricingData';
 
-const STARTUP_MVP_INR = ESTIMATOR_SERVICES.mobile.tiers[0]?.baseInr ?? 50_000;
+const STARTUP_MVP_INR = 50_000;
 const ACADEMIC_MENTORSHIP_INR = 3_000;
 const ATS_MAKEOVER_INR = 3_000;
 const CAREER_MENTORSHIP_INR = 2_500;
