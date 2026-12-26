@@ -30,3 +30,11 @@ flowchart LR
 |---|---|---|
 | `GET /api/gateway/models` | Public (no secrets) | Returns `freeOnlyMode`, capability flags, privacy flags, nominal RPD, and `configured` booleans. |
 | `POST /api/gateway/chat` | Active user + Origin + `playground` flag (or Admin) + RL + PII redaction | Runs free-only completion with `temperature`, `topP`, `maxTokens`, `jsonMode`, `isConfidential`, latency, tokens, shadow USD value, and `actualCostUsd: 0`. |
+
+## Phase 3 — MCP & Multi-Agent Orchestrator APIs
+
+| Method & Path | Auth / Guard | Purpose |
+|---|---|---|
+| `GET /api/mcp` | Public | Returns stateless MCP `2026-07-28` server metadata & public zero-cost tool catalog. |
+| `POST /api/mcp` | IP RL (30/min) + 256 KB cap + optional session | JSON-RPC 2.0 dispatcher (`initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`). Unauthenticated callers may only run zero-cost read-only tools. |
+| `POST /api/orchestrator/run` | Active user + Origin + `agent_studio` flag (or Admin) + RL | Runs bounded orchestrator-worker pipeline (0-token workers → compaction → HITL gate → free-only synthesis → 0-token verifier + checkpoint). |

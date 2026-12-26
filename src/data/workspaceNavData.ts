@@ -39,10 +39,10 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       {
         id: 'agent-studio',
         label: 'Agent Studio',
-        href: '/agent',
-        status: 'planned',
+        href: '/workspace/agents',
+        status: 'beta',
         phase: 'Phase 3',
-        description: 'Custom agents, memory, tool allowlists, checkpoints, and HITL approvals.',
+        description: '10 templates, tool allowlists, compaction, checkpoints & HITL approvals.',
       },
       {
         id: 'workflow-studio',
@@ -85,10 +85,10 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       {
         id: 'mcp-integrations',
         label: 'MCP Integrations',
-        href: '/workspace#mcp',
-        status: 'planned',
+        href: '/workspace/agents#mcp',
+        status: 'beta',
         phase: 'Phase 3',
-        description: 'Stateless MCP server (/api/mcp) built on the shared Zod tool registry.',
+        description: 'Stateless MCP server (/api/mcp) & SSRF-guarded allowlisted client.',
       },
       {
         id: 'evaluation-studio',

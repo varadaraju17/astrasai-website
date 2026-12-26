@@ -49,4 +49,14 @@ Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 worki
 | 119 | Cost per Request | VERIFIED (shadow USD) | `estimateShadowCostUsd()` + `actualCostUsd: 0` |
 | 128 | Confidential Routing Gate | VERIFIED (unit-tested) | `selectGatewayCandidates({ isConfidential: true })` excludes `trainsOnData` tiers |
 
+## Phase 3 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 62–64, 73 | Agent Loop, Planning, Orchestrator-Worker | VERIFIED (unit-tested) | `src/lib/agent/orchestrator/{engine,templates,types}.ts` + `/api/orchestrator/run` |
+| 68–69 | MCP Servers & Clients | VERIFIED (unit-tested) | `/api/mcp`, `src/lib/agent/mcp/{server,client}.ts` (stateless 2026-07-28 + SSRF allowlist) |
+| 71 | Context Compaction | VERIFIED (unit-tested) | `src/lib/agent/orchestrator/compaction.ts` |
+| 74–76 | Checkpoints, HITL & Stop Conditions | VERIFIED (unit-tested) | `engine.ts` (`maxSteps`, `tokenBudget`, `awaiting_approval` pause/resume) |
+| 129, 135 | Least-Privilege Tools & MCP Trust | VERIFIED (unit-tested) | Per-agent `allowedTools` + `validateRemoteMcpEndpoint()` |
+
 *Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*
