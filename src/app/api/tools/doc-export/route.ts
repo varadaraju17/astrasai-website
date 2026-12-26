@@ -88,7 +88,10 @@ export async function POST(req: Request) {
     failClosed: true,
   });
   if (!quota.ok) {
-    return rateLimitedResponse('Too many document exports. Please wait a moment.', quota.retryAfter);
+    return rateLimitedResponse(
+      'Too many document exports. Please wait a moment.',
+      quota.retryAfter
+    );
   }
 
   const bodyResult = await readJsonWithLimit(req, 1_500_000);

@@ -55,10 +55,7 @@ function stripWrappingStars(line: string): string {
  * Renders headings, key-value fact rows, bullets, and interactive [Source #N]
  * pills with zero raw markdown asterisks and zero dangerouslySetInnerHTML.
  */
-export default function RagAnswerContent({
-  content,
-  onCitationClick,
-}: RagAnswerContentProps) {
+export default function RagAnswerContent({ content, onCitationClick }: RagAnswerContentProps) {
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
   let kvRows: Array<{ label: string; value: string }> = [];
@@ -118,7 +115,10 @@ export default function RagAnswerContent({
     }
 
     // Markdown heading (#, ##, ###) or standalone bold title line
-    if (/^#{1,3}\s+/.test(trimmed) || (/^\*\*[^*]+\*\*:?$/.test(trimmed) && !trimmed.includes(' - '))) {
+    if (
+      /^#{1,3}\s+/.test(trimmed) ||
+      (/^\*\*[^*]+\*\*:?$/.test(trimmed) && !trimmed.includes(' - '))
+    ) {
       flushKv(idx);
       flushBullets(idx);
       const headingText = stripWrappingStars(trimmed.replace(/^#{1,3}\s+/, '').replace(/:$/, ''));
@@ -151,7 +151,10 @@ export default function RagAnswerContent({
     flushKv(idx);
     flushBullets(idx);
     blocks.push(
-      <p key={`p-${idx}`} className="text-xs sm:text-[13px] text-[#1E293B] leading-relaxed break-words">
+      <p
+        key={`p-${idx}`}
+        className="text-xs sm:text-[13px] text-[#1E293B] leading-relaxed break-words"
+      >
         {renderInline(trimmed, `p-${idx}`, onCitationClick)}
       </p>
     );

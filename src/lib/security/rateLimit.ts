@@ -147,12 +147,15 @@ export async function checkRateLimit(
           Authorization: `Bearer ${redis.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify([['EVAL', CHECK_RATE_LIMIT_LUA, 1, redisKey, maxRequests, safeWindow, units]]),
+        body: JSON.stringify([
+          ['EVAL', CHECK_RATE_LIMIT_LUA, 1, redisKey, maxRequests, safeWindow, units],
+        ]),
         signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(2500)]),
       });
       if (res.ok) {
         const data = (await res.json()) as Array<{ result?: unknown; error?: unknown }> | null;
-        const result = Array.isArray(data) && data.length === 1 && !data[0]?.error ? data[0]?.result : undefined;
+        const result =
+          Array.isArray(data) && data.length === 1 && !data[0]?.error ? data[0]?.result : undefined;
         if (Array.isArray(result) && result.length === 2) {
           const [allowed, ttl] = result;
           if (
@@ -276,7 +279,9 @@ export async function reserveIdempotencyKey(
       }
     } catch (err) {
       signal?.throwIfAborted();
-      reportRedisDegradation(err instanceof Error ? `idempotency ${err.name}` : 'idempotency error');
+      reportRedisDegradation(
+        err instanceof Error ? `idempotency ${err.name}` : 'idempotency error'
+      );
     }
     return 'unavailable';
   }

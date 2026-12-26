@@ -25,7 +25,10 @@ async function processSingleMessage(msg: ParsedWhatsAppMessage): Promise<boolean
     generateWhatsAppReply(msg),
     new Promise<string>((resolve) =>
       setTimeout(
-        () => resolve('Thanks for messaging Astras AI! Processing took a bit longer than usual — please try again shortly.'),
+        () =>
+          resolve(
+            'Thanks for messaging Astras AI! Processing took a bit longer than usual — please try again shortly.'
+          ),
         PER_MESSAGE_TIMEOUT_MS
       )
     ),

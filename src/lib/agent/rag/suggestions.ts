@@ -8,7 +8,8 @@ export interface SuggestionDocInput {
 const HEADING_SKIP_RE =
   /^(?:table\s+of\s+contents|page\s+\d+|section\s+\d+|index|from|to|bill\s+to|ship\s+to|suite\b|street\b|road\b|address\b|demo\s*[-–]|---+|===+|\|)/i;
 
-const ADDRESS_LINE_RE = /\b(?:\d{1,5}[a-z]?-\d{2,6}|\d{5,6}|ave|blvd|road|rd|street|st|suite|floor)\b/i;
+const ADDRESS_LINE_RE =
+  /\b(?:\d{1,5}[a-z]?-\d{2,6}|\d{5,6}|ave|blvd|road|rd|street|st|suite|floor)\b/i;
 
 function cleanCandidateLine(raw: string): string {
   return raw
@@ -26,7 +27,11 @@ function toNaturalQuestion(heading: string): string {
   if (lower.includes('summary') || lower.includes('overview')) {
     return `Give me the ${heading}`;
   }
-  if (/\b(?:elements|features|steps|options|items|terms|policies|sections|components|metrics|benefits|requirements|risks)\b/.test(lower)) {
+  if (
+    /\b(?:elements|features|steps|options|items|terms|policies|sections|components|metrics|benefits|requirements|risks)\b/.test(
+      lower
+    )
+  ) {
     return `What are the ${heading}?`;
   }
   if (/\b(?:pricing|cost|fees|budget|payment|schedule|timeline|deadline)\b/.test(lower)) {

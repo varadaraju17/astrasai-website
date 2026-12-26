@@ -86,7 +86,9 @@ export function routeDeterministically(
     };
   }
 
-  if (/\b(seo|meta\s+tag|audit\s+(?:my\s+)?(?:site|website|url)|lighthouse|canonical)\b/i.test(lower)) {
+  if (
+    /\b(seo|meta\s+tag|audit\s+(?:my\s+)?(?:site|website|url)|lighthouse|canonical)\b/i.test(lower)
+  ) {
     if (!extractedUrl) {
       return {
         skillId: 'seo_snapshot',
@@ -106,7 +108,11 @@ export function routeDeterministically(
     return { skillId: 'seo_snapshot', reason: 'keyword:seo', extractedUrl, extractedText: message };
   }
 
-  if (/\b(invoice|duplicate\s+charge|overcharge|hidden\s+money|spend\s+audit|expense\s+csv)\b/i.test(lower)) {
+  if (
+    /\b(invoice|duplicate\s+charge|overcharge|hidden\s+money|spend\s+audit|expense\s+csv)\b/i.test(
+      lower
+    )
+  ) {
     return {
       skillId: 'invoice_auditor',
       reason: 'keyword:audit',
@@ -131,15 +137,27 @@ export function routeDeterministically(
     return { skillId: 'doc_studio', reason: 'keyword:doc', extractedText: message };
   }
 
-  if (/\b(transcribe|voice\s+to\s+text|speech\s+to\s+text|text\s+to\s+speech|tts|audio\s+summary|mp3\s+voice)\b/i.test(lower)) {
+  if (
+    /\b(transcribe|voice\s+to\s+text|speech\s+to\s+text|text\s+to\s+speech|tts|audio\s+summary|mp3\s+voice)\b/i.test(
+      lower
+    )
+  ) {
     return { skillId: 'voice_studio', reason: 'keyword:voice', extractedText: message };
   }
 
-  if (/\b(rag|knowledge\s+base|chat\s+with\s+(?:my\s+)?docs?|faq\s+bot|support\s+sandbox)\b/i.test(lower)) {
+  if (
+    /\b(rag|knowledge\s+base|chat\s+with\s+(?:my\s+)?docs?|faq\s+bot|support\s+sandbox)\b/i.test(
+      lower
+    )
+  ) {
     return { skillId: 'rag_sandbox', reason: 'keyword:rag', extractedText: message };
   }
 
-  if (/\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:[a-z]+\s+){0,2}(?:website|landing\s+page|homepage)\b/i.test(lower)) {
+  if (
+    /\b(build|create|design|generate)\s+(?:me\s+)?(?:a\s+)?(?:[a-z]+\s+){0,2}(?:website|landing\s+page|homepage)\b/i.test(
+      lower
+    )
+  ) {
     return {
       skillId: 'website_builder',
       reason: 'keyword:website_missing_fields',

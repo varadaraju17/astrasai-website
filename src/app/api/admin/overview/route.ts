@@ -5,7 +5,10 @@ import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { getSystemSettings } from '@/lib/system/settings';
 import { rateLimitedResponse } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
-import { getProviderBudgetSnapshot, type ProviderBudgetStatus } from '@/lib/security/providerBudget';
+import {
+  getProviderBudgetSnapshot,
+  type ProviderBudgetStatus,
+} from '@/lib/security/providerBudget';
 import { isConfiguredValue } from '@/lib/env';
 
 export const runtime = 'nodejs';

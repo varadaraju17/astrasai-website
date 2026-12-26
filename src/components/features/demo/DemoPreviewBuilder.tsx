@@ -290,9 +290,7 @@ export default function DemoPreviewBuilder() {
             aria-selected={mobileView === 'brief'}
             onClick={() => setMobileView('brief')}
             className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              mobileView === 'brief'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600'
+              mobileView === 'brief' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
             Design Brief
@@ -303,9 +301,7 @@ export default function DemoPreviewBuilder() {
             aria-selected={mobileView === 'preview'}
             onClick={() => setMobileView('preview')}
             className={`py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 ${
-              mobileView === 'preview'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600'
+              mobileView === 'preview' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
             Live Preview
@@ -331,7 +327,9 @@ export default function DemoPreviewBuilder() {
               <Lock className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-900">Sign in to generate</p>
-                <p className="text-[11px] text-slate-500">Save &amp; export custom website demos.</p>
+                <p className="text-[11px] text-slate-500">
+                  Save &amp; export custom website demos.
+                </p>
               </div>
             </div>
             <Link

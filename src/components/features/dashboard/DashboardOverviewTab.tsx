@@ -39,13 +39,14 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
             const pct = Math.min(100, Math.round((stat.used / Math.max(1, stat.limit)) * 100));
             const remaining = Math.max(0, stat.limit - stat.used);
             return (
-              <div
-                key={stat.label}
-                className={`rounded-2xl p-5 space-y-3 ${stat.card}`}
-              >
+              <div key={stat.label} className={`rounded-2xl p-5 space-y-3 ${stat.card}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs text-slate-600 font-medium">{stat.label}</p>
-                  <span className={`px-2 py-0.5 rounded-full border text-[11px] font-mono font-semibold ${stat.chip}`}>{remaining} left</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-mono font-semibold ${stat.chip}`}
+                  >
+                    {remaining} left
+                  </span>
                 </div>
                 <p className="text-3xl font-semibold tracking-tight text-slate-900">
                   {stat.used}{' '}
@@ -92,8 +93,8 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
             <ArrowRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-1 transition-all" />
           </h3>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Launch Document Studio, SEO &amp; Brand Snapshot, Voice Studio, Invoice Auditor, and
-            the unified Agent Hub.
+            Launch Document Studio, SEO &amp; Brand Snapshot, Voice Studio, Invoice Auditor, and the
+            unified Agent Hub.
           </p>
         </Link>
       </div>

@@ -3,7 +3,11 @@ import { runPolicyGuard } from '@/lib/agent/policyGuard';
 import { routeDeterministically } from '@/lib/agent/router';
 import { validateCardPayload } from '@/lib/agent/schemas';
 import { buildClaimEvidenceKit } from '@/lib/agent/skills/claimEvidence';
-import { documentToCsv, documentToMarkdown, parseTextToDocument } from '@/lib/agent/skills/docStudio';
+import {
+  documentToCsv,
+  documentToMarkdown,
+  parseTextToDocument,
+} from '@/lib/agent/skills/docStudio';
 import {
   analyzeStructuredSnippet,
   chunkKnowledgeText,
@@ -14,7 +18,11 @@ import {
 import { auditInvoiceLineItems, extractLineItemsFromCsv } from '@/lib/agent/skills/invoiceAudit';
 import { analyzeTechnicalSeo } from '@/lib/agent/skills/seoChecks';
 import { getCandidatesForTask, TASK_MODEL_TIER } from '@/lib/ai/tieredModels';
-import { DEFAULT_ENABLED_SKILLS, isSkillEnabled, getDefaultSystemSettings } from '@/lib/system/settings';
+import {
+  DEFAULT_ENABLED_SKILLS,
+  isSkillEnabled,
+  getDefaultSystemSettings,
+} from '@/lib/system/settings';
 
 describe('tieredModels', () => {
   it('assigns low-tier free models to lightweight tasks and high-tier to complex tasks', () => {
@@ -61,9 +69,13 @@ describe('policyGuard & deterministic router', () => {
     const missing = routeDeterministically('audit my site for seo');
     expect(missing.skillId).toBe('seo_snapshot');
     expect(missing.missingFields?.length).toBeGreaterThan(0);
-    expect(routeDeterministically('/verify Exports grew 12% in 2026.').skillId).toBe('claim_evidence');
+    expect(routeDeterministically('/verify Exports grew 12% in 2026.').skillId).toBe(
+      'claim_evidence'
+    );
     expect(routeDeterministically('/voice').skillId).toBe('voice_studio');
-    expect(routeDeterministically('please transcribe my meeting audio').skillId).toBe('voice_studio');
+    expect(routeDeterministically('please transcribe my meeting audio').skillId).toBe(
+      'voice_studio'
+    );
     expect(routeDeterministically('/rag').skillId).toBe('rag_sandbox');
     expect(routeDeterministically('test a faq bot on my docs').skillId).toBe('rag_sandbox');
   });
@@ -170,14 +182,19 @@ describe('docStudio & claimEvidence', () => {
     // Semicolon CSV repeats header on every chunk without cutting rows mid-line
     const csvRows = [
       'timestamp;status;location;code',
-      ...Array.from({ length: 12 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')};bright_sync_success;Cafe ${i};200`),
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `2026-12-${String(i + 1).padStart(2, '0')};bright_sync_success;Cafe ${i};200`
+      ),
     ].join('\n');
     const tableInfo = analyzeStructuredSnippet(csvRows);
     expect(tableInfo?.delimiter).toBe(';');
     expect(tableInfo?.rowCount).toBe(12);
     const csvChunks = chunkKnowledgeText(csvRows, 180);
     expect(csvChunks.length).toBeGreaterThanOrEqual(2);
-    expect(csvChunks.every((c) => c.text.startsWith('timestamp;status;location;code\n'))).toBe(true);
+    expect(csvChunks.every((c) => c.text.startsWith('timestamp;status;location;code\n'))).toBe(
+      true
+    );
 
     // Stratified sampling covers intro, middle, and final chunk
     const tenChunks = Array.from({ length: 10 }, (_, i) => ({

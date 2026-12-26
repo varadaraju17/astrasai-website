@@ -55,12 +55,7 @@ function hasOfficeMagicBytes(bytes: Uint8Array, lowerFilename: string): boolean 
 function hasImageMagicBytes(bytes: Uint8Array, mime: string): boolean {
   if (bytes.length < 12) return false;
   if (mime === 'image/png') {
-    return (
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47
-    );
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   }
   if (mime === 'image/jpeg') {
     return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -155,20 +150,30 @@ export async function POST(req: Request) {
       failClosed: true,
     });
     if (!quota.ok) {
-      return rateLimitedResponse('Too many file imports. Please wait a minute and try again.', quota.retryAfter);
+      return rateLimitedResponse(
+        'Too many file imports. Please wait a minute and try again.',
+        quota.retryAfter
+      );
     }
 
     const fastApiUrl = process.env.FASTAPI_URL?.trim().replace(/\/+$/, '') || '';
     const secret = process.env.FASTAPI_SHARED_SECRET?.trim() || '';
     if (!fastApiUrl || !secret) {
       return NextResponse.json(
-        { error: 'Document import backend is not configured yet. CSV, TXT, and MD files still work locally.' },
+        {
+          error:
+            'Document import backend is not configured yet. CSV, TXT, and MD files still work locally.',
+        },
         { status: 503 }
       );
     }
 
     const upstreamForm = new FormData();
-    upstreamForm.append('file', new Blob([fileBytes], { type: entry.type || 'application/octet-stream' }), filename);
+    upstreamForm.append(
+      'file',
+      new Blob([fileBytes], { type: entry.type || 'application/octet-stream' }),
+      filename
+    );
 
     const requestId = getRequestId(req);
     const startedAt = Date.now();
@@ -204,7 +209,11 @@ export async function POST(req: Request) {
 
       if (!upstream.ok || !payload?.text) {
         return NextResponse.json(
-          { error: payload?.detail || 'Could not read that document. Make sure it is not password-protected or corrupted.' },
+          {
+            error:
+              payload?.detail ||
+              'Could not read that document. Make sure it is not password-protected or corrupted.',
+          },
           { status: upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502 }
         );
       }
@@ -259,18 +268,31 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
-    return NextResponse.json({ error: 'Image text extraction is not configured yet.' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'Image text extraction is not configured yet.' },
+      { status: 503 }
+    );
   }
 
   const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 30 : 10;
-  const quota = await checkRateLimit(`parse-img-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `parse-img-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily image extraction limit reached.', quota.retryAfter);
   }
@@ -278,12 +300,15 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('gemini', req.signal);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
     }
-    return rateLimitedResponse('Image extraction is temporarily busy. Please try again shortly.', budget.retryAfter);
+    return rateLimitedResponse(
+      'Image extraction is temporarily busy. Please try again shortly.',
+      budget.retryAfter
+    );
   }
 
   const base64 = Buffer.from(fileBytes).toString('base64');
@@ -312,10 +337,7 @@ Rules:
           contents: [
             {
               role: 'user',
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType: imageMime, data: base64 } },
-              ],
+              parts: [{ text: prompt }, { inlineData: { mimeType: imageMime, data: base64 } }],
             },
           ],
           generationConfig: { maxOutputTokens: 4096, temperature: 0.1 },
@@ -363,7 +385,10 @@ Rules:
 
     if (!res.ok || !extracted) {
       return NextResponse.json(
-        { error: 'Could not extract readable text from that image. Try a clearer photo or screenshot.' },
+        {
+          error:
+            'Could not extract readable text from that image. Try a clearer photo or screenshot.',
+        },
         { status: 422 }
       );
     }

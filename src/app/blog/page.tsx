@@ -129,9 +129,7 @@ export default function BlogPage() {
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#07212B]">
             AI Insights &amp;{' '}
-            <span className="font-editorial italic font-normal text-[#0C7C92]">
-              Expert Guides
-            </span>
+            <span className="font-editorial italic font-normal text-[#0C7C92]">Expert Guides</span>
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
@@ -182,7 +180,11 @@ export default function BlogPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {others.map((post, idx) => {
             const cardVariant =
-              idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+              idx % 3 === 0
+                ? 'porcelain-sky'
+                : idx % 3 === 1
+                  ? 'porcelain-mint'
+                  : 'porcelain-amber';
             const tagTone =
               idx % 3 === 0
                 ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
@@ -190,7 +192,11 @@ export default function BlogPage() {
                   ? 'bg-emerald-100/90 border-emerald-200/80 text-emerald-700'
                   : 'bg-amber-100/90 border-amber-200/80 text-amber-800';
             const linkTone =
-              idx % 3 === 0 ? 'text-sky-600' : idx % 3 === 1 ? 'text-emerald-600' : 'text-amber-600';
+              idx % 3 === 0
+                ? 'text-sky-600'
+                : idx % 3 === 1
+                  ? 'text-emerald-600'
+                  : 'text-amber-600';
             return (
               <Link
                 key={post.slug}
@@ -205,7 +211,9 @@ export default function BlogPage() {
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     className="object-cover group-hover:scale-105 transition-transform duration-700"
                   />
-                  <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border text-[10px] font-mono font-semibold shadow-sm ${tagTone}`}>
+                  <span
+                    className={`absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border text-[10px] font-mono font-semibold shadow-sm ${tagTone}`}
+                  >
                     {post.category}
                   </span>
                 </div>

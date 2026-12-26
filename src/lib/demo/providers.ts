@@ -89,7 +89,11 @@ export async function callGemini(
     return {
       html: null,
       unconfirmed: !retryable,
-      failure: isTimeout ? 'provider_timeout' : retryable ? 'retryable_error' : 'unconfirmed_response',
+      failure: isTimeout
+        ? 'provider_timeout'
+        : retryable
+          ? 'retryable_error'
+          : 'unconfirmed_response',
       ...(isTimeout ? { cooldownSeconds: 30 } : {}),
     };
   }
@@ -164,7 +168,11 @@ export async function callOpenRouter(
     return {
       html: null,
       unconfirmed: !retryable,
-      failure: isTimeout ? 'provider_timeout' : retryable ? 'retryable_error' : 'unconfirmed_response',
+      failure: isTimeout
+        ? 'provider_timeout'
+        : retryable
+          ? 'retryable_error'
+          : 'unconfirmed_response',
       ...(isTimeout ? { cooldownSeconds: 30 } : {}),
     };
   }

@@ -18,8 +18,7 @@ export default function PrivacyPolicyClient() {
             <span>Data Protection</span>
           </div>
           <h1 className="text-4xl md:text-6xl font-display font-bold text-[#07212B] mb-6 tracking-tight">
-            Privacy{' '}
-            <span className="font-editorial italic font-normal text-[#0C7C92]">Policy</span>
+            Privacy <span className="font-editorial italic font-normal text-[#0C7C92]">Policy</span>
           </h1>
           <p className="text-slate-600 text-lg">
             Last Updated: December 24, 2026 | Website: astrasai.in
@@ -158,7 +157,10 @@ export default function PrivacyPolicyClient() {
                   'Preference storage',
                   'HttpOnly session cookie (__astras_session)',
                 ].map((item, idx) => (
-                  <span key={idx} className="px-2 py-1 rounded bg-white/90 border border-slate-200/70 text-xs text-slate-600">
+                  <span
+                    key={idx}
+                    className="px-2 py-1 rounded bg-white/90 border border-slate-200/70 text-xs text-slate-600"
+                  >
                     {item}
                   </span>
                 ))}
@@ -181,11 +183,10 @@ export default function PrivacyPolicyClient() {
               <p className="text-sm text-slate-600 mb-3">We may share data with:</p>
               <ul className="space-y-2 mb-4">
                 <li className="text-sm text-slate-700 flex gap-2">
-                  <span className="text-sky-600">•</span> Trusted infrastructure providers:
-                  Firebase Auth &amp; Cloud Firestore (Mumbai, asia-south1), Vercel hosting, Google
-                  Cloud Run, Upstash Redis (rate limiting), Sentry (error diagnostics, PII
-                  disabled), and AI providers (Groq, Google Gemini, OpenRouter) to generate
-                  requested outputs
+                  <span className="text-sky-600">•</span> Trusted infrastructure providers: Firebase
+                  Auth &amp; Cloud Firestore (Mumbai, asia-south1), Vercel hosting, Google Cloud
+                  Run, Upstash Redis (rate limiting), Sentry (error diagnostics, PII disabled), and
+                  AI providers (Groq, Google Gemini, OpenRouter) to generate requested outputs
                 </li>
                 <li className="text-sm text-slate-700 flex gap-2">
                   <span className="text-sky-600">•</span> Legal authorities, when required by law
@@ -209,7 +210,9 @@ export default function PrivacyPolicyClient() {
             <div className="flex flex-col md:flex-row items-center gap-8">
               <Shield className="w-16 h-16 text-emerald-600/70" />
               <div className="flex-1">
-                <p className="text-slate-700 mb-4">We use reasonable security measures including:</p>
+                <p className="text-slate-700 mb-4">
+                  We use reasonable security measures including:
+                </p>
                 <div className="grid grid-cols-2 gap-4">
                   {['SSL encryption', 'Secure servers', 'Access controls', 'Regular audits'].map(
                     (item, idx) => (
@@ -230,7 +233,8 @@ export default function PrivacyPolicyClient() {
           <div className="grid md:grid-cols-3 gap-6">
             <section className="porcelain-sky rounded-3xl p-6">
               <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                <span className="text-sky-700 font-mono">06.</span> Data Retention &amp; Saved Previews
+                <span className="text-sky-700 font-mono">06.</span> Data Retention &amp; Saved
+                Previews
               </h2>
               <p className="text-xs text-slate-600 mb-2">
                 Account profiles, saved AI website previews, and minimal non-PII usage metadata

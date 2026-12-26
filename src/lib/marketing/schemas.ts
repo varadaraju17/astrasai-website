@@ -1,11 +1,6 @@
 import { z } from 'zod';
 
-export const marketingModeSchema = z.enum([
-  'campaign',
-  'funnel',
-  'ad_copy',
-  'calendar',
-]);
+export const marketingModeSchema = z.enum(['campaign', 'funnel', 'ad_copy', 'calendar']);
 
 export type MarketingMode = z.infer<typeof marketingModeSchema>;
 
@@ -16,7 +11,10 @@ export const marketingRequestSchema = z.object({
   audience: z.string().trim().max(180).optional().default('Small & medium business owners'),
   platform: z.string().trim().max(60).optional().default('Instagram & Meta Ads'),
   goal: z.enum(['leads', 'sales', 'awareness']).optional().default('leads'),
-  days: z.union([z.literal(7), z.literal(14), z.literal(30)]).optional().default(7),
+  days: z
+    .union([z.literal(7), z.literal(14), z.literal(30)])
+    .optional()
+    .default(7),
   websiteUrl: z.string().trim().max(300).optional().default(''),
   consent: z.literal(true),
 });

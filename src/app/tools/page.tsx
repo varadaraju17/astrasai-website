@@ -157,7 +157,11 @@ export default function ToolsPage() {
           {TOOLS.map((tool, idx) => {
             const isLive = tool.status === 'Live';
             const cardVariant =
-              idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+              idx % 3 === 0
+                ? 'porcelain-sky'
+                : idx % 3 === 1
+                  ? 'porcelain-mint'
+                  : 'porcelain-amber';
             const badgeStyle =
               idx % 3 === 0
                 ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
@@ -190,12 +194,12 @@ export default function ToolsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <p className={`text-[10px] font-mono uppercase tracking-[0.14em] font-semibold ${linkTone}`}>
+                    <p
+                      className={`text-[10px] font-mono uppercase tracking-[0.14em] font-semibold ${linkTone}`}
+                    >
                       {tool.category}
                     </p>
-                    <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                      {tool.name}
-                    </h2>
+                    <h2 className="text-lg font-bold text-slate-900 tracking-tight">{tool.name}</h2>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{tool.desc}</p>
                   </div>
 
@@ -213,9 +217,15 @@ export default function ToolsPage() {
 
                 <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between">
                   <span className={`text-xs font-semibold ${linkTone}`}>
-                    {isLive ? 'Open Workspace' : tool.status === 'Ready' ? 'Open Studio' : 'Learn More'}
+                    {isLive
+                      ? 'Open Workspace'
+                      : tool.status === 'Ready'
+                        ? 'Open Studio'
+                        : 'Learn More'}
                   </span>
-                  <ArrowUpRight className={`w-4 h-4 ${linkTone} group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform`} />
+                  <ArrowUpRight
+                    className={`w-4 h-4 ${linkTone} group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform`}
+                  />
                 </div>
               </Link>
             );

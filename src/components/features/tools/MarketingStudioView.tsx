@@ -21,7 +21,11 @@ import { buildInstantMarketingKit } from '@/lib/marketing/templates';
 
 type StudioTab = 'poster' | MarketingMode;
 
-const TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const TABS: Array<{
+  id: StudioTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: 'poster', label: 'Poster & Ad Designer', icon: ImageIcon },
   { id: 'campaign', label: 'Campaign Kit', icon: Megaphone },
   { id: 'funnel', label: 'Funnel Planner', icon: Target },
@@ -161,14 +165,23 @@ export default function MarketingStudioView() {
     }
   };
 
-  const sendToPoster = (seed: { badge: string; headline: string; subheadline: string; cta: string }) => {
+  const sendToPoster = (seed: {
+    badge: string;
+    headline: string;
+    subheadline: string;
+    cta: string;
+  }) => {
     setPosterSeed({
       brandName: businessName.trim() || 'Astras AI',
       badge: seed.badge,
       headline: seed.headline,
       subheadline: seed.subheadline,
       cta: seed.cta,
-      footer: websiteUrl.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'astrasai.in',
+      footer:
+        websiteUrl
+          .trim()
+          .replace(/^https?:\/\//i, '')
+          .replace(/\/.*$/, '') || 'astrasai.in',
     });
     setActiveTab('poster');
   };
@@ -321,7 +334,11 @@ export default function MarketingStudioView() {
                 onClick={() => void handleGenerateAi(activeTab)}
                 className="flex-1 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 transition-colors"
               >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
                 Generate with AI
               </button>
               <button
@@ -339,7 +356,9 @@ export default function MarketingStudioView() {
             {!result ? (
               <div className="h-full py-20 flex flex-col items-center justify-center text-center space-y-3">
                 <Megaphone className="w-10 h-10 text-cyan-700/70" />
-                <h3 className="text-base font-bold text-[#0F172A]">Your campaign plan appears here</h3>
+                <h3 className="text-base font-bold text-[#0F172A]">
+                  Your campaign plan appears here
+                </h3>
                 <p className="text-xs text-[#475569] max-w-sm">
                   Fill in your business &amp; offer on the left to build campaigns, funnels, ad
                   copy, or 7–30 day content calendars — then export to PDF, Excel, or PowerPoint.
@@ -361,7 +380,11 @@ export default function MarketingStudioView() {
                         onClick={() => void handleExport(fmt)}
                         className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1"
                       >
-                        {exporting === fmt ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3 text-cyan-700" />}
+                        {exporting === fmt ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Download className="w-3 h-3 text-cyan-700" />
+                        )}
                         {fmt}
                       </button>
                     ))}
@@ -382,8 +405,12 @@ export default function MarketingStudioView() {
                           onClick={() => sendToPoster(seed)}
                           className="text-left p-3 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 hover:border-[#0C7C92]/45 space-y-1 transition-colors"
                         >
-                          <p className="text-[9px] font-mono uppercase text-cyan-700">{seed.badge}</p>
-                          <p className="text-xs font-bold text-[#0F172A] line-clamp-2">{seed.headline}</p>
+                          <p className="text-[9px] font-mono uppercase text-cyan-700">
+                            {seed.badge}
+                          </p>
+                          <p className="text-xs font-bold text-[#0F172A] line-clamp-2">
+                            {seed.headline}
+                          </p>
                           <p className="text-[10px] text-sky-700 font-semibold pt-1">
                             Open in Poster Designer →
                           </p>

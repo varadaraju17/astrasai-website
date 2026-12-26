@@ -83,9 +83,7 @@ export default function ClaimEvidenceStudio() {
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.08em] border border-cyan-200 bg-cyan-50 text-cyan-700">
                       {claim.category.replace('_', ' ')}
                     </span>
-                    <span className="text-[11px] font-mono text-[#475569]">
-                      Claim #{idx + 1}
-                    </span>
+                    <span className="text-[11px] font-mono text-[#475569]">Claim #{idx + 1}</span>
                   </div>
                   <blockquote className="border-l-2 border-cyan-400/50 pl-3 text-sm text-[#0F172A] leading-relaxed">
                     &ldquo;{claim.quote}&rdquo;

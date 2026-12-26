@@ -5,11 +5,7 @@ import { Download, Image as ImageIcon, Loader2, Sparkles, Trash2, Upload } from 
 import { useAuth } from '@/components/features/auth/AuthContext';
 import { renderPosterCanvas } from '@/lib/marketing/posterRenderer';
 import { PENDING_POSTER_BG_KEY } from '@/lib/marketing/imagePresets';
-import {
-  POSTER_SIZES,
-  POSTER_THEMES,
-  type PosterSizeId,
-} from '@/lib/marketing/schemas';
+import { POSTER_SIZES, POSTER_THEMES, type PosterSizeId } from '@/lib/marketing/schemas';
 
 export interface PosterSeedInput {
   brandName: string;
@@ -36,7 +32,8 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
   const [badge, setBadge] = useState(seed?.badge || 'NEW LAUNCH');
   const [headline, setHeadline] = useState(seed?.headline || 'Turn Visitors Into Qualified Leads');
   const [subheadline, setSubheadline] = useState(
-    seed?.subheadline || 'AI-powered websites, instant chat agents, and automated workflows built for growth.'
+    seed?.subheadline ||
+      'AI-powered websites, instant chat agents, and automated workflows built for growth.'
   );
   const [cta, setCta] = useState(seed?.cta || 'Book Free Demo');
   const [footer, setFooter] = useState(seed?.footer || 'astrasai.in');
@@ -83,7 +80,19 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
       bgImage,
       logoImage,
     });
-  }, [size, theme, brandName, badge, headline, subheadline, cta, footer, customAccent, bgImage, logoImage]);
+  }, [
+    size,
+    theme,
+    brandName,
+    badge,
+    headline,
+    subheadline,
+    cta,
+    footer,
+    customAccent,
+    bgImage,
+    logoImage,
+  ]);
 
   const loadImageFile = (file: File | undefined, target: 'bg' | 'logo') => {
     if (!file) return;
@@ -108,7 +117,9 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
     if (!aiPrompt.trim() || generatingBg) return;
     setStatus('');
     if (!profile) {
-      setStatus('Sign in to generate AI backgrounds. Styled themes and photo uploads work right away.');
+      setStatus(
+        'Sign in to generate AI backgrounds. Styled themes and photo uploads work right away.'
+      );
       return;
     }
     if (!aiConsent) {
@@ -122,7 +133,10 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: aiPrompt.trim(), consent: true }),
       });
-      const data = (await res.json().catch(() => null)) as { dataUrl?: string; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as {
+        dataUrl?: string;
+        error?: string;
+      } | null;
       if (!res.ok || !data?.dataUrl) {
         setStatus(data?.error || 'Could not generate a background image right now.');
         return;

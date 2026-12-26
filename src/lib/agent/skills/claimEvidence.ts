@@ -14,17 +14,25 @@ function classifySentence(sentence: string): {
   signals: string[];
 } {
   const signals: string[] = [];
-  const hasUrgency = /\b(breaking|urgent|shocking|guaranteed|100%|share before deleted|secret)\b/i.test(sentence);
+  const hasUrgency =
+    /\b(breaking|urgent|shocking|guaranteed|100%|share before deleted|secret)\b/i.test(sentence);
   if (hasUrgency) signals.push('High-urgency / emotional framing — verify independently.');
 
-  const hasAnonSource = /\b(sources say|experts claim|people are saying|rumor|reportedly|leaked)\b/i.test(sentence);
+  const hasAnonSource =
+    /\b(sources say|experts claim|people are saying|rumor|reportedly|leaked)\b/i.test(sentence);
   if (hasAnonSource) signals.push('Anonymous or unattributed source wording.');
 
-  if (/\b\d+(?:\.\d+)?\s*(?:%|percent|million|billion|crore|lakh|usd|inr|rs\.?|₹|\$)/i.test(sentence)) {
+  if (
+    /\b\d+(?:\.\d+)?\s*(?:%|percent|million|billion|crore|lakh|usd|inr|rs\.?|₹|\$)/i.test(sentence)
+  ) {
     signals.push('Contains a quantitative figure or financial statistic.');
     return { category: 'statistic', checkable: true, signals };
   }
-  if (/\b(?:20\d{2}|19\d{2}|january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(sentence)) {
+  if (
+    /\b(?:20\d{2}|19\d{2}|january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(
+      sentence
+    )
+  ) {
     signals.push('References a specific date or time period.');
     return { category: 'date_event', checkable: true, signals };
   }
@@ -42,7 +50,10 @@ function classifySentence(sentence: string): {
 function buildVerificationLinks(quote: string): Array<{ label: string; url: string }> {
   const query = encodeURIComponent(quote.slice(0, 140));
   return [
-    { label: 'Google Fact Check Explorer', url: `https://toolbox.google.com/factcheck/explorer/search/${query}` },
+    {
+      label: 'Google Fact Check Explorer',
+      url: `https://toolbox.google.com/factcheck/explorer/search/${query}`,
+    },
     { label: 'Primary Web Search', url: `https://www.google.com/search?q=${query}` },
     { label: 'Google Scholar Check', url: `https://scholar.google.com/scholar?q=${query}` },
   ];
@@ -52,7 +63,10 @@ function buildVerificationLinks(quote: string): Array<{ label: string; url: stri
  * Deterministic zero-token Claim Evidence Kit. Extracts exact verbatim quotes
  * and verification links WITHOUT making factual truth verdicts.
  */
-export function buildClaimEvidenceKit(rawText: string, sourceLabel = 'Pasted text / transcript'): ClaimEvidenceResult {
+export function buildClaimEvidenceKit(
+  rawText: string,
+  sourceLabel = 'Pasted text / transcript'
+): ClaimEvidenceResult {
   const cleaned = rawText.trim().slice(0, 20_000);
   const sentences = splitSentences(cleaned);
 
@@ -65,7 +79,8 @@ export function buildClaimEvidenceKit(rawText: string, sourceLabel = 'Pasted tex
       category,
       checkable,
       verificationLinks: buildVerificationLinks(sentence),
-      signals: signals.length > 0 ? signals : ['General statement — confirm against primary sources.'],
+      signals:
+        signals.length > 0 ? signals : ['General statement — confirm against primary sources.'],
     });
     if (claims.length >= 12) break;
   }

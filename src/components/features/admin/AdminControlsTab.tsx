@@ -172,9 +172,7 @@ export default function AdminControlsTab({
                   }
                   className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-left hover:border-slate-200 transition-colors"
                 >
-                  <span className="text-xs font-medium text-[#1E293B] truncate">
-                    {skill.name}
-                  </span>
+                  <span className="text-xs font-medium text-[#1E293B] truncate">{skill.name}</span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
                       on

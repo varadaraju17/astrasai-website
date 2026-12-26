@@ -27,13 +27,88 @@ export interface StructuredTableInfo {
 }
 
 const STOP_WORDS = new Set([
-  'the', 'is', 'at', 'which', 'on', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'with',
-  'by', 'as', 'from', 'that', 'this', 'it', 'are', 'be', 'was', 'were', 'have', 'has', 'had',
-  'do', 'does', 'did', 'can', 'could', 'will', 'would', 'should', 'what', 'when', 'where',
-  'who', 'how', 'why', 'your', 'my', 'our', 'their', 'about', 'into', 'than', 'then', 'there',
-  'give', 'me', 'us', 'show', 'find', 'get', 'tell', 'please', 'list', 'all', 'any', 'some',
-  'much', 'many', 'document', 'file', 'doc', 'pdf', 'csv', 'excel', 'data', 'sheet', 'text',
-  'its', 'also', 'just', 'like', 'need', 'want', 'know', 'here', 'help',
+  'the',
+  'is',
+  'at',
+  'which',
+  'on',
+  'a',
+  'an',
+  'and',
+  'or',
+  'of',
+  'to',
+  'in',
+  'for',
+  'with',
+  'by',
+  'as',
+  'from',
+  'that',
+  'this',
+  'it',
+  'are',
+  'be',
+  'was',
+  'were',
+  'have',
+  'has',
+  'had',
+  'do',
+  'does',
+  'did',
+  'can',
+  'could',
+  'will',
+  'would',
+  'should',
+  'what',
+  'when',
+  'where',
+  'who',
+  'how',
+  'why',
+  'your',
+  'my',
+  'our',
+  'their',
+  'about',
+  'into',
+  'than',
+  'then',
+  'there',
+  'give',
+  'me',
+  'us',
+  'show',
+  'find',
+  'get',
+  'tell',
+  'please',
+  'list',
+  'all',
+  'any',
+  'some',
+  'much',
+  'many',
+  'document',
+  'file',
+  'doc',
+  'pdf',
+  'csv',
+  'excel',
+  'data',
+  'sheet',
+  'text',
+  'its',
+  'also',
+  'just',
+  'like',
+  'need',
+  'want',
+  'know',
+  'here',
+  'help',
 ]);
 
 const SYNONYM_GROUPS: string[][] = [
@@ -41,13 +116,39 @@ const SYNONYM_GROUPS: string[][] = [
   ['recipient', 'client', 'customer', 'buyer', 'receiver', 'billto'],
   ['email', 'mail', 'contact', 'reach', 'support'],
   ['phone', 'mobile', 'tel', 'telephone', 'whatsapp', 'call'],
-  ['price', 'cost', 'rate', 'fee', 'charge', 'amount', 'total', 'due', 'billing', 'bill', 'pay', 'payment', 'balance'],
+  [
+    'price',
+    'cost',
+    'rate',
+    'fee',
+    'charge',
+    'amount',
+    'total',
+    'due',
+    'billing',
+    'bill',
+    'pay',
+    'payment',
+    'balance',
+  ],
   ['date', 'deadline', 'due', 'issued', 'created', 'schedule', 'timeline', 'expiry', 'expiration'],
   ['address', 'location', 'office', 'city', 'street', 'suite', 'zip', 'pin'],
   ['invoice', 'inv', 'receipt', 'bill', 'order', 'reference', 'ref', 'po'],
   ['policy', 'term', 'condition', 'clause', 'rule', 'agreement', 'terms'],
   ['refund', 'return', 'cancel', 'cancellation', 'credit', 'reimbursement'],
-  ['error', 'fail', 'failed', 'failure', 'issue', 'bug', 'warning', 'problem', 'status', 'code', 'sync'],
+  [
+    'error',
+    'fail',
+    'failed',
+    'failure',
+    'issue',
+    'bug',
+    'warning',
+    'problem',
+    'status',
+    'code',
+    'sync',
+  ],
   ['success', 'passed', 'completed', 'ok', 'resolved', 'sent'],
   ['salary', 'compensation', 'ctc', 'wage', 'stipend', 'payout'],
   ['late', 'overdue', 'penalty', 'interest', 'delay'],
@@ -83,18 +184,23 @@ const ENTITY_HINTS: Array<{ queryRe: RegExp; contentRe: RegExp; tag: string }> =
     tag: 'phone',
   },
   {
-    queryRe: /\b(?:price|cost|total|due|amount|fee|fees|rate|charge|bill|pay|payment|salary|budget|balance)\b/i,
-    contentRe: /[₹$€£]\s*\d|\b\d+(?:[.,]\d{2})\b|\b(?:total|due|amount|price|cost|fee|payment|rate|inr|usd|eur|gbp)\b/i,
+    queryRe:
+      /\b(?:price|cost|total|due|amount|fee|fees|rate|charge|bill|pay|payment|salary|budget|balance)\b/i,
+    contentRe:
+      /[₹$€£]\s*\d|\b\d+(?:[.,]\d{2})\b|\b(?:total|due|amount|price|cost|fee|payment|rate|inr|usd|eur|gbp)\b/i,
     tag: 'amount',
   },
   {
     queryRe: /\b(?:date|when|deadline|due|period|schedule|year|month|day|created|issued|expiry)\b/i,
-    contentRe: /\b(?:20\d{2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|due|date|days?|weeks?|months?)\b/i,
+    contentRe:
+      /\b(?:20\d{2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|due|date|days?|weeks?|months?)\b/i,
     tag: 'date',
   },
   {
-    queryRe: /\b(?:address|location|city|office|street|zip|pin|where|country|from|sender|issuer|vendor|company|recipient|client|customer|buyer)\b/i,
-    contentRe: /\b(?:suite|street|st\.|road|rd\.|ave|avenue|floor|from:|to:|bill\s+to|city|zip|vic|az|india|belgium|usa|address|location|inc|ltd|pvt|cafe|corp)\b/i,
+    queryRe:
+      /\b(?:address|location|city|office|street|zip|pin|where|country|from|sender|issuer|vendor|company|recipient|client|customer|buyer)\b/i,
+    contentRe:
+      /\b(?:suite|street|st\.|road|rd\.|ave|avenue|floor|from:|to:|bill\s+to|city|zip|vic|az|india|belgium|usa|address|location|inc|ltd|pvt|cafe|corp)\b/i,
     tag: 'entity',
   },
   {
@@ -152,13 +258,7 @@ function editDistanceWithin(a: string, b: string, maxDist: number): boolean {
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       let val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
-      if (
-        prevPrev &&
-        i > 1 &&
-        j > 1 &&
-        a[i - 1] === b[j - 2] &&
-        a[i - 2] === b[j - 1]
-      ) {
+      if (prevPrev && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         val = Math.min(val, prevPrev[j - 2] + 1);
       }
       curr[j] = val;
@@ -202,7 +302,9 @@ export function analyzeStructuredSnippet(rawText: string): StructuredTableInfo |
     const firstCount = countDelimiter(lines[0], delim);
     if (firstCount < 1) continue;
     const sampleLines = lines.slice(1, Math.min(6, lines.length));
-    const consistent = sampleLines.filter((l) => countDelimiter(l, delim) >= Math.max(1, firstCount - 1)).length;
+    const consistent = sampleLines.filter(
+      (l) => countDelimiter(l, delim) >= Math.max(1, firstCount - 1)
+    ).length;
     if (consistent >= Math.min(sampleLines.length, 2) || (lines.length === 2 && consistent === 1)) {
       if (firstCount > bestHeaderCount) {
         bestHeaderCount = firstCount;
@@ -221,7 +323,9 @@ export function analyzeStructuredSnippet(rawText: string): StructuredTableInfo |
   const hasStatus = headers.some((h) => /status|code|result|error|sync|state/i.test(h));
   const starterQuestions = [
     `Summarize these ${rowCount} records`,
-    hasStatus ? 'Highlight any errors, warnings, or status values' : `What are the key values across ${headers.slice(0, 3).join(', ')}?`,
+    hasStatus
+      ? 'Highlight any errors, warnings, or status values'
+      : `What are the key values across ${headers.slice(0, 3).join(', ')}?`,
     'How many rows and columns are listed?',
   ];
 
@@ -247,7 +351,11 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
   };
 
   for (const block of blocks) {
-    const firstLine = block.split('\n')[0]?.replace(/^#+\s*/, '').trim() ?? '';
+    const firstLine =
+      block
+        .split('\n')[0]
+        ?.replace(/^#+\s*/, '')
+        .trim() ?? '';
     const looksLikeHeading =
       firstLine.length >= 3 &&
       firstLine.length <= 60 &&
@@ -267,8 +375,14 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
     flush();
     // Split oversized blocks cleanly by line or sentence — never mid-word or mid-email
     const segments = block.includes('\n')
-      ? block.split('\n').map((s) => s.trim()).filter(Boolean)
-      : block.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+      ? block
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : block
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
 
     let subBuf = '';
     let lastSegment = '';
@@ -409,8 +523,7 @@ export function retrieveChunksForQuery(
   const docTokens = chunks.map((c) => tokenize(c.text));
   const docTokenSets = docTokens.map((t) => new Set(t));
   const docCount = chunks.length;
-  const avgDocLen =
-    docTokens.reduce((sum, t) => sum + t.length, 0) / Math.max(1, docCount);
+  const avgDocLen = docTokens.reduce((sum, t) => sum + t.length, 0) / Math.max(1, docCount);
 
   // Build BM25 document frequency across direct terms
   const df = new Map<string, number>();
@@ -537,7 +650,15 @@ export function retrieveChunksForQuery(
       heading: item.heading,
       matchedTerms: item.matchedTerms,
       // Combine relative rank against best hit with absolute confidence cap
-      score: Math.min(99, Math.max(28, Math.round((item.rawScore / Math.max(0.5, maxRaw)) * Math.min(98, 52 + item.rawScore * 14)))),
+      score: Math.min(
+        99,
+        Math.max(
+          28,
+          Math.round(
+            (item.rawScore / Math.max(0.5, maxRaw)) * Math.min(98, 52 + item.rawScore * 14)
+          )
+        )
+      ),
     }));
 
     const signals = Array.from(usedSignals);
@@ -553,7 +674,12 @@ export function retrieveChunksForQuery(
       chunks.length >= 80
         ? 'Note: Document reached the 80-chunk cap; later sections may be omitted.'
         : undefined;
-    return { chunks: normalized, mode, signals, ...(truncatedNote ? { structuredNote: truncatedNote } : {}) };
+    return {
+      chunks: normalized,
+      mode,
+      signals,
+      ...(truncatedNote ? { structuredNote: truncatedNote } : {}),
+    };
   }
 
   // Overview / count / broad questions sample across intro, middle, and end
@@ -573,10 +699,6 @@ export function retrieveChunksForQuery(
 /**
  * Backwards-compatible wrapper for callers expecting RankedRagChunk[].
  */
-export function retrieveTopChunks(
-  chunks: RagChunk[],
-  query: string,
-  topK = 4
-): RankedRagChunk[] {
+export function retrieveTopChunks(chunks: RagChunk[], query: string, topK = 4): RankedRagChunk[] {
   return retrieveChunksForQuery(chunks, query, topK).chunks;
 }

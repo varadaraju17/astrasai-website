@@ -66,8 +66,15 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['cloudflare']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
-      { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter), 'X-Request-Id': requestId } }
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
+      {
+        status: 503,
+        headers: { 'Retry-After': String(maintenance.retryAfter), 'X-Request-Id': requestId },
+      }
     );
   }
 
@@ -87,7 +94,13 @@ export async function POST(req: Request) {
   }
 
   const dailyLimit = isAdmin ? 30 : user.plan === 'pro' ? 15 : 5;
-  const quota = await checkRateLimit(`img-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `img-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse(
       'Daily AI image generation limit reached. Try again tomorrow or use Poster Designer themes.',
@@ -110,7 +123,9 @@ export async function POST(req: Request) {
     meta: {
       aspect: parsed.data.aspect,
       quality: parsed.data.quality,
-      ...(result.ok ? { engine: result.internalProvider } : { cfErrorCode: result.cfErrorCode ?? 0 }),
+      ...(result.ok
+        ? { engine: result.internalProvider }
+        : { cfErrorCode: result.cfErrorCode ?? 0 }),
     },
   });
 

@@ -226,7 +226,10 @@ export default function CaseStudiesPage() {
         <div className="space-y-8">
           {caseStudies.map((cs, i) => {
             const anchorId = cs.liveUrl
-              ? `case-study-${cs.client.split(' — ')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+              ? `case-study-${cs.client
+                  .split(' — ')[0]
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, '-')}`
               : undefined;
             return (
               <article

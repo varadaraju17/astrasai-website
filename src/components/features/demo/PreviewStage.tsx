@@ -216,9 +216,7 @@ export default function PreviewStage(props: PreviewStageProps) {
 
             {isLoading && (
               <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center gap-3 z-10">
-                <div
-                  className="w-11 h-11 rounded-xl border border-[#07212B]/10 bg-white flex items-center justify-center shadow-sm"
-                >
+                <div className="w-11 h-11 rounded-xl border border-[#07212B]/10 bg-white flex items-center justify-center shadow-sm">
                   <Loader2 className="w-5 h-5 animate-spin" style={{ color: primaryColor }} />
                 </div>
                 <div className="space-y-1">

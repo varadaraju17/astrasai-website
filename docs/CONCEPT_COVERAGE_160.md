@@ -1,0 +1,32 @@
+# Astras AI — 160-Concept Engineering Coverage Matrix
+
+Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 working tree).
+
+**Status codes:** `VERIFIED` (code + automated/CI evidence) · `UNVERIFIED` (implemented, pending live staging check) · `LAB` (reproducible local experiment) · `SIM` (explicitly labeled simulation) · `PLANNED` (roadmap) · `BLOCKED` (hardware/free-tier limit).
+
+> Item #60 combines `MRR & nDCG` to preserve the 20-item block numbering (`1–20` … `141–160`).
+
+| Range | Domain | Summary (Sprint 1) |
+|---|---|---|
+| 1–20 | Backend Engineering | Strong base: REST, Zod/Pydantic, Firebase Auth, Firestore indexes (deploy workflow fixed), Redis cache/rate-limits/idempotency, QStash, SSE, Docker, CI (Prettier fixed). Missing: Postgres, Prometheus metrics, adaptive load balancing. |
+| 21–40 | LLM Engineering | Strong base: context caps, structured JSON, reasoning tier, streaming, citation hallucination checks, multimodal studios. Missing: Playground temp/top-p, native function calling (#30), prompt caching, token pricing, Model Lab (#21–23, #25, #37–40). |
+| 41–60 | RAG Engineering | Strong base: `gemini-embedding-001`, cosine/RRF hybrid search, BM25, parent-child, local query rewriter, multi-format parser, citations, Recall@k runner. Missing: pgvector/HNSW, reranking, HyDE, contextual retrieval, GraphRAG, Agentic RAG, MRR/nDCG. |
+| 61–80 | AI Agents | Sprint 1 added **Unified Zod Tool Registry** (`src/lib/agent/tools/`). Missing: native tool loop, ReAct, planning, reflection, long-term memory, MCP server/client, compaction, orchestrator-worker, checkpoints, A2A. Computer Use is `BLOCKED` on ₹0 cloud. |
+| 81–100 | AI Evaluations | Base: golden `rag_eval_cases`, deterministic faithfulness check, regression tests, feedback UI, `X-Request-Id` tracing. Missing: LLM-as-a-judge, pairwise, rubric, context P/R, tool/trajectory evals, CI eval gate, A/B tests, prompt versioning, red-team suite. |
+| 101–120 | AI System Design | Sprint 1 added **per-model RPD/TPD + strict free-only lock** (`providerBudget.ts`, `env.ts`). Missing: semantic/prefix cache, TTFT, percentiles, unified gateway, multi-tenant orgs, queue-based agents, live FinOps charts. |
+| 121–140 | AI Security | Base: injection scan, quarantine, input/output Zod + HTML sanitizer, PII redaction, sandboxed iframes, HMAC/QStash auth, admin audit logs, fail-closed limits, **widget CORS hardened in Sprint 1**, **confidential-data routing gate added in Sprint 1**. Missing: OWASP doc/suite, least-privilege agent RBAC, MCP trust, hash-chained audit logs, automated red teaming. |
+| 141–160 | AI Deployment | Base: Cloud Run scale-to-zero, serverless stack, fallback providers. Missing: vLLM/quant/GGUF local labs, VRAM/cost calculators, cold-start benchmarks, canary/shadow/drift/SLO automation, multi-region doc/sim, FinOps dashboard. |
+
+## Sprint 1 Concept Status Updates
+
+| # | Concept | New Status | Evidence / Files |
+|---|---|---|---|
+| 5 | Indexes | UNVERIFIED (deploy bug fixed) | `.github/workflows/deploy-firestore.yml` now deploys `firestore:rules,firestore:indexes` |
+| 17 | CI/CD | VERIFIED locally (push pending) | Prettier formatting resolved; full `tsc`, `lint`, `format:check`, `vitest`, `audit`, `build` |
+| 61 | Tool Calling (Registry foundation) | UNVERIFIED (scaffolded) | `src/lib/agent/tools/{types,zeroCostTools,registry}.ts` + `tests/sprint1-guardrails.test.ts` |
+| 105 | Token Budgets | VERIFIED (unit-tested) | `MODEL_FREE_TIER_LIMITS` + `reserveModelCall()` in `src/lib/security/providerBudget.ts` |
+| 110 | Provider Rate Limits | VERIFIED (unit-tested) | Reconciled defaults (`groq: 300`, `openrouter: 50`, `gemini: 500`, `cloudflare: 100`) |
+| 128 | Data Leakage (Confidential Gate) | VERIFIED (unit-tested) | `isApprovedFreeModel(..., { isConfidential: true })` blocks `trainsOnData` tiers |
+| 139 | Rate-Limit / CORS Abuse | VERIFIED (unit-tested) | `src/app/api/tools/rag-widget-chat/route.ts` `OPTIONS` + empty-allowlist guard |
+
+*Full row-by-row 160-concept table is maintained alongside phase updates in the audit plan and updated as each phase ships measurable evidence.*

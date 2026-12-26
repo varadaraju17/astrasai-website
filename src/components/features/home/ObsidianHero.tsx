@@ -39,7 +39,8 @@ const HERO_PRESETS: Record<
     prompt: 'Summarize Q4 SLA penalties and cite exact policy clauses',
     badge: 'Verified Sources',
     title: 'Grounded Answer [1][2]',
-    subtitle: 'Upload PDFs, spreadsheets & docs to ask questions backed by highlighted verbatim quotes.',
+    subtitle:
+      'Upload PDFs, spreadsheets & docs to ask questions backed by highlighted verbatim quotes.',
     kpi: 'Cited Q&A',
     chips: ['Private Index', 'Exact Quotes', 'Embed Widget'],
     href: '/tools/rag-sandbox',
@@ -50,7 +51,8 @@ const HERO_PRESETS: Record<
     prompt: 'Artisan cold-brew bottle on travertine stone, soft morning light',
     badge: 'HD Studio · 4:5',
     title: 'Campaign Visual Ready',
-    subtitle: 'Generate ad scenes, logos & Story frames, then hand off directly into Poster Designer.',
+    subtitle:
+      'Generate ad scenes, logos & Story frames, then hand off directly into Poster Designer.',
     kpi: '4 Aspect Ratios',
     chips: ['Auto-Enhance', 'Logo Overlay', 'Print PNG'],
     href: '/tools/image-studio',
@@ -61,7 +63,8 @@ const HERO_PRESETS: Record<
     prompt: 'Transcribe founder meeting note and extract prioritized tasks',
     badge: 'Audio · Ready',
     title: 'Executive Action Brief',
-    subtitle: 'Turn voice notes into structured summaries and action items, or generate natural MP3 speech.',
+    subtitle:
+      'Turn voice notes into structured summaries and action items, or generate natural MP3 speech.',
     kpi: 'STT + TTS',
     chips: ['Action Items', 'Summary', 'MP3 Export'],
     href: '/tools/voice-studio',
@@ -143,9 +146,7 @@ export default function ObsidianHero() {
               })}
             </div>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/95 rounded-xl px-3 py-2 border border-[#07212B]/10">
-              <span className="font-mono text-xs font-semibold text-[#0C7C92] shrink-0">
-                &gt;_
-              </span>
+              <span className="font-mono text-xs font-semibold text-[#0C7C92] shrink-0">&gt;_</span>
               <span className="flex-1 min-w-0 text-xs sm:text-[13px] truncate text-[#07212B]">
                 {hp.prompt}
               </span>

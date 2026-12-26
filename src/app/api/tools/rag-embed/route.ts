@@ -43,7 +43,10 @@ export async function POST(req: Request) {
     const settings = await getSystemSettings();
     if (!isSkillEnabled(settings, 'rag_sandbox') && !isAdmin) {
       return NextResponse.json(
-        { error: 'Smart semantic indexing is currently paused. Instant local search remains active.' },
+        {
+          error:
+            'Smart semantic indexing is currently paused. Instant local search remains active.',
+        },
         { status: 503 }
       );
     }
@@ -54,7 +57,11 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
@@ -77,7 +84,10 @@ export async function POST(req: Request) {
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
     return NextResponse.json(
-      { error: 'Smart semantic indexing is not configured yet. Instant local search remains active.' },
+      {
+        error:
+          'Smart semantic indexing is not configured yet. Instant local search remains active.',
+      },
       { status: 503 }
     );
   }
@@ -100,10 +110,10 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('gemini', req.signal, units);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
     }
     return rateLimitedResponse(
       'Semantic search is temporarily at capacity. Instant local search still works right away.',

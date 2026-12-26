@@ -217,7 +217,12 @@ export default function DocStudioView() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${doc.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'document'}.${format}`;
+      a.download = `${
+        doc.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 40) || 'document'
+      }.${format}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -245,7 +250,10 @@ export default function DocStudioView() {
 
         {/* Document Title */}
         <div className="space-y-1.5">
-          <label htmlFor="doc-title" className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
+          <label
+            htmlFor="doc-title"
+            className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]"
+          >
             Document Title
           </label>
           <input
@@ -441,7 +449,11 @@ export default function DocStudioView() {
             disabled={loading || (!hasImage && !hasText)}
             className="flex-1 px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
             <span>{loading ? 'Extracting…' : 'Extract with AI'}</span>
           </button>
           <button
@@ -514,7 +526,9 @@ export default function DocStudioView() {
                     <p className="text-[11px] text-[#475569] mt-1 font-mono">
                       {stats.sections} section{stats.sections === 1 ? '' : 's'}
                       {stats.bullets > 0 ? ` · ${stats.bullets} highlights` : ''}
-                      {stats.tables > 0 ? ` · ${stats.tables} table${stats.tables === 1 ? '' : 's'}` : ''}
+                      {stats.tables > 0
+                        ? ` · ${stats.tables} table${stats.tables === 1 ? '' : 's'}`
+                        : ''}
                     </p>
                   )}
                 </div>

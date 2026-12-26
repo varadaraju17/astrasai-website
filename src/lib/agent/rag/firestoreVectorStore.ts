@@ -98,11 +98,7 @@ export async function listUserRagWorkspaces(
 export async function countUserRagWorkspaces(userId: string): Promise<number> {
   const db = getAdminDb();
   if (!db) return 0;
-  const snap = await db
-    .collection('rag_workspaces')
-    .where('userId', '==', userId)
-    .select()
-    .get();
+  const snap = await db.collection('rag_workspaces').where('userId', '==', userId).select().get();
   return snap.size;
 }
 
@@ -305,9 +301,7 @@ export async function searchFirestoreVectors(params: {
     activeVersion = typeof rawVersion === 'string' && rawVersion ? rawVersion : undefined;
   }
 
-  let baseQuery: Query = db
-    .collection('rag_chunks')
-    .where('workspaceId', '==', params.workspaceId);
+  let baseQuery: Query = db.collection('rag_chunks').where('workspaceId', '==', params.workspaceId);
 
   if (params.aclTag) {
     baseQuery = baseQuery.where('aclTag', '==', params.aclTag);

@@ -161,9 +161,17 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
         <div className="space-y-3 pt-2 border-t border-slate-200">
           <div className="grid grid-cols-3 gap-3">
             {[
-              { label: 'Hit Rate@5', value: `${report.hitRatePercent}%`, color: 'text-emerald-700' },
+              {
+                label: 'Hit Rate@5',
+                value: `${report.hitRatePercent}%`,
+                color: 'text-emerald-700',
+              },
               { label: 'Avg Recall', value: `${report.avgRecallPercent}%`, color: 'text-cyan-700' },
-              { label: 'Passed', value: `${report.hits}/${report.totalCases}`, color: 'text-[#0F172A]' },
+              {
+                label: 'Passed',
+                value: `${report.hits}/${report.totalCases}`,
+                color: 'text-[#0F172A]',
+              },
             ].map((stat) => (
               <div key={stat.label} className="p-3 rounded-xl border border-slate-200 bg-slate-50">
                 <p className="text-[10px] text-[#475569]">{stat.label}</p>

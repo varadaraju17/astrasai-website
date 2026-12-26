@@ -17,9 +17,7 @@ export interface IndexedVectorResult {
  * Ensures all provided chunks have cached `gemini-embedding-001` (768-dim, L2-normalized)
  * vectors in IndexedDB, calling `/api/tools/rag-embed` ONLY for uncached chunks in batches of 24.
  */
-export async function ensureChunkVectors(
-  chunks: RagChunk[]
-): Promise<IndexedVectorResult> {
+export async function ensureChunkVectors(chunks: RagChunk[]): Promise<IndexedVectorResult> {
   const keys = chunks.map((c) => hashChunkContent(c.text));
   const cached = await loadCachedVectors(keys);
   const vectorsById = new Map<number, number[]>();
@@ -53,7 +51,9 @@ export async function ensureChunkVectors(
       if (!res.ok || !data?.vectors || data.vectors.length !== batch.length) {
         return {
           vectorsById,
-          error: data?.error || 'Could not enable semantic search right now. Using instant local search instead.',
+          error:
+            data?.error ||
+            'Could not enable semantic search right now. Using instant local search instead.',
         };
       }
       const toSave = batch.map((item, idx) => {

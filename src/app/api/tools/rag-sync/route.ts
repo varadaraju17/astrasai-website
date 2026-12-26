@@ -75,13 +75,23 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
 
   const dailyLimit = isAdmin ? 40 : user.plan === 'pro' ? 20 : 5;
-  const quota = await checkRateLimit(`rag-sync-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `rag-sync-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector sync limit reached.', quota.retryAfter);
   }
@@ -124,7 +134,8 @@ export async function POST(req: Request) {
     const cleanLabel = redactPiiText(sanitizeLabelText(labelScan.sanitizedText, 60));
     const cleanHeading = redactPiiText(sanitizeLabelText(headingScan.sanitizedText, 120));
     const cleanText = redactPiiText(textScan.sanitizedText);
-    redactedCount += cleanLabel.redactionCount + cleanHeading.redactionCount + cleanText.redactionCount;
+    redactedCount +=
+      cleanLabel.redactionCount + cleanHeading.redactionCount + cleanText.redactionCount;
 
     const aclTag: RagAclTag = isUnsafe ? 'quarantined' : parsed.data.aclTag;
     return {

@@ -40,7 +40,10 @@ export function runGoldenEvaluation(
 
   const outcomes: EvalCaseOutcome[] = cases.map((tc) => {
     const retrieval = retrieveChunksForQuery(chunks, tc.question, topK);
-    const contextText = retrieval.chunks.map((c) => c.text).join('\n').toLowerCase();
+    const contextText = retrieval.chunks
+      .map((c) => c.text)
+      .join('\n')
+      .toLowerCase();
     const expected = tc.expectedTerms.map((t) => t.trim().toLowerCase()).filter(Boolean);
     const matched = expected.filter((term) => contextText.includes(term));
     const missing = expected.filter((term) => !contextText.includes(term));

@@ -51,7 +51,10 @@ export async function GET(req: Request) {
 
   const limit = await checkRateLimit('rag-ws-read', auth.user.uid, 60, 60, req.signal);
   if (!limit.ok) {
-    return rateLimitedResponse('Too many workspace requests. Please wait a moment.', limit.retryAfter);
+    return rateLimitedResponse(
+      'Too many workspace requests. Please wait a moment.',
+      limit.retryAfter
+    );
   }
 
   try {
@@ -74,7 +77,10 @@ export async function POST(req: Request) {
 
   const rate = await checkRateLimit('rag-ws-write', user.uid, 20, 60, req.signal);
   if (!rate.ok) {
-    return rateLimitedResponse('Too many workspace updates. Please wait a moment.', rate.retryAfter);
+    return rateLimitedResponse(
+      'Too many workspace updates. Please wait a moment.',
+      rate.retryAfter
+    );
   }
 
   const body = await readJsonWithLimit(req, 4096);

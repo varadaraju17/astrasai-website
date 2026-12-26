@@ -16,8 +16,20 @@ describe('Enterprise RAG Phase 2 modules', () => {
   it('fuses BM25 and vector rankings with RRF so dual matches rank first', () => {
     const fused = fuseRankingsRrf(
       [
-        { name: 'bm25', items: [{ id: 1, score: 80 }, { id: 2, score: 60 }] },
-        { name: 'vector', items: [{ id: 3, score: 0.9 }, { id: 2, score: 0.85 }] },
+        {
+          name: 'bm25',
+          items: [
+            { id: 1, score: 80 },
+            { id: 2, score: 60 },
+          ],
+        },
+        {
+          name: 'vector',
+          items: [
+            { id: 3, score: 0.9 },
+            { id: 2, score: 0.85 },
+          ],
+        },
       ],
       60,
       3

@@ -158,7 +158,10 @@ export async function POST(req: Request) {
     const settings = await getSystemSettings();
     if (!isSkillEnabled(settings, 'voice_studio') && !isAdmin) {
       return NextResponse.json(
-        { error: 'Voice Studio transcription is currently paused. Browser speech playback remains available.' },
+        {
+          error:
+            'Voice Studio transcription is currently paused. Browser speech playback remains available.',
+        },
         { status: 503 }
       );
     }
@@ -169,7 +172,11 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['groq']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
@@ -213,18 +220,30 @@ export async function POST(req: Request) {
   const audioBytes = new Uint8Array(await file.arrayBuffer());
   if (!hasAudioMagicBytes(audioBytes)) {
     return NextResponse.json(
-      { error: 'Uploaded file does not appear to be a valid audio clip (MP3, WAV, M4A, WebM, or OGG).' },
+      {
+        error:
+          'Uploaded file does not appear to be a valid audio clip (MP3, WAV, M4A, WebM, or OGG).',
+      },
       { status: 400 }
     );
   }
 
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
   if (!groqKey || groqKey === 'your_groq_api_key_here') {
-    return NextResponse.json({ error: 'Transcription service is not configured yet.' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'Transcription service is not configured yet.' },
+      { status: 503 }
+    );
   }
 
   const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 25 : 5;
-  const quota = await checkRateLimit(`voice-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `voice-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily Voice Studio limit reached.', quota.retryAfter);
   }
@@ -232,12 +251,15 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('groq', req.signal);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
     }
-    return rateLimitedResponse('Transcription is temporarily at capacity. Please try again later.', budget.retryAfter);
+    return rateLimitedResponse(
+      'Transcription is temporarily at capacity. Please try again later.',
+      budget.retryAfter
+    );
   }
 
   try {

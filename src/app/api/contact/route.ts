@@ -10,11 +10,7 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import {
-  checkRateLimit,
-  getUtcDayBucket,
-  secondsUntilUtcMidnight,
-} from '@/lib/security/rateLimit';
+import { checkRateLimit, getUtcDayBucket, secondsUntilUtcMidnight } from '@/lib/security/rateLimit';
 import { contactRequestSchema } from '@/lib/security/schemas';
 
 export const runtime = 'nodejs';

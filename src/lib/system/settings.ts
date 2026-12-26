@@ -83,11 +83,7 @@ export function resetSystemSettingsCache(): void {
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {
-  if (
-    process.env.NODE_ENV !== 'test' &&
-    settingsCache &&
-    Date.now() < settingsCache.expiresAt
-  ) {
+  if (process.env.NODE_ENV !== 'test' && settingsCache && Date.now() < settingsCache.expiresAt) {
     return settingsCache.value;
   }
   try {

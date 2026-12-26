@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isAllowedMetaMediaUrl,
-  parseWhatsAppWebhookMessages,
-} from '@/lib/whatsapp/client';
+import { isAllowedMetaMediaUrl, parseWhatsAppWebhookMessages } from '@/lib/whatsapp/client';
 import { buildWelcomeMenu, parseDemoCommand } from '@/lib/whatsapp/handlers';
 
 describe('WhatsApp Cloud API handlers', () => {
@@ -16,8 +13,18 @@ describe('WhatsApp Cloud API handlers', () => {
                 contacts: [{ wa_id: '919999999999', profile: { name: 'Ravi Kumar' } }],
                 messages: [
                   { id: 'm1', from: '919999999999', type: 'text', text: { body: 'Hi' } },
-                  { id: 'm2', from: '919999999999', type: 'audio', audio: { id: 'aud1', mime_type: 'audio/ogg' } },
-                  { id: 'm3', from: '919999999999', type: 'image', image: { id: 'img1', mime_type: 'image/jpeg' } },
+                  {
+                    id: 'm2',
+                    from: '919999999999',
+                    type: 'audio',
+                    audio: { id: 'aud1', mime_type: 'audio/ogg' },
+                  },
+                  {
+                    id: 'm3',
+                    from: '919999999999',
+                    type: 'image',
+                    image: { id: 'img1', mime_type: 'image/jpeg' },
+                  },
                 ],
               },
             },
@@ -39,7 +46,9 @@ describe('WhatsApp Cloud API handlers', () => {
   });
 
   it('enforces strict HTTPS Meta host allowlist for media downloads', () => {
-    expect(isAllowedMetaMediaUrl('https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=123')).toBe(true);
+    expect(
+      isAllowedMetaMediaUrl('https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=123')
+    ).toBe(true);
     expect(isAllowedMetaMediaUrl('https://scontent.whatsapp.net/v/t61.123')).toBe(true);
     expect(isAllowedMetaMediaUrl('http://lookaside.fbsbx.com/file')).toBe(false);
     expect(isAllowedMetaMediaUrl('https://evil.example.com/fbsbx.com')).toBe(false);

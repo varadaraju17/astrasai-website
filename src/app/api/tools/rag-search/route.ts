@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isValidEmbeddingVector, searchFirestoreVectors } from '@/lib/agent/rag/firestoreVectorStore';
+import {
+  isValidEmbeddingVector,
+  searchFirestoreVectors,
+} from '@/lib/agent/rag/firestoreVectorStore';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
@@ -52,7 +55,11 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
@@ -78,7 +85,13 @@ export async function POST(req: Request) {
   }
 
   const dailyLimit = isAdmin ? 200 : user.plan === 'pro' ? 100 : 25;
-  const quota = await checkRateLimit(`rag-vsearch:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `rag-vsearch:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector search limit reached.', quota.retryAfter);
   }
@@ -91,10 +104,10 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('gemini', req.signal);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
     }
     return rateLimitedResponse('Search temporarily at capacity.', budget.retryAfter);
   }
@@ -125,7 +138,8 @@ export async function POST(req: Request) {
     }
 
     const rawActiveVersion = wsDoc.data()?.activeVersion;
-    const activeVersion = typeof rawActiveVersion === 'string' && rawActiveVersion ? rawActiveVersion : undefined;
+    const activeVersion =
+      typeof rawActiveVersion === 'string' && rawActiveVersion ? rawActiveVersion : undefined;
 
     const result = await searchFirestoreVectors({
       workspaceId: parsed.data.workspaceId,
@@ -145,10 +159,7 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json(
-      { hits: result.hits },
-      { headers: { 'Cache-Control': 'no-store' } }
-    );
+    return NextResponse.json({ hits: result.hits }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Cloud vector search failed.' }, { status: 502 });
   }

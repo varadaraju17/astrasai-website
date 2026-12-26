@@ -169,7 +169,11 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {config.what.map((w, idx) => {
               const cardVariant =
-                idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                idx % 3 === 0
+                  ? 'porcelain-sky'
+                  : idx % 3 === 1
+                    ? 'porcelain-mint'
+                    : 'porcelain-amber';
               const pillTone =
                 idx % 3 === 0
                   ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
@@ -177,14 +181,20 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
                     ? 'bg-emerald-100/90 text-emerald-700 border-emerald-200/80'
                     : 'bg-amber-100/90 text-amber-800 border-amber-200/80';
               const linkTone =
-                idx % 3 === 0 ? 'text-sky-700' : idx % 3 === 1 ? 'text-emerald-700' : 'text-amber-700';
+                idx % 3 === 0
+                  ? 'text-sky-700'
+                  : idx % 3 === 1
+                    ? 'text-emerald-700'
+                    : 'text-amber-700';
               return (
                 <div
                   key={w.title}
                   className={`group flex flex-col justify-between p-7 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
                 >
                   <div>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold mb-4 ${pillTone}`}>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold mb-4 ${pillTone}`}
+                    >
                       {w.price}
                     </span>
                     <h3 className="text-lg font-bold text-slate-900 mb-3">{w.title}</h3>
@@ -198,7 +208,8 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
                       href="/contact"
                       className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
                     >
-                      Request <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      Request{' '}
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                     </Link>
                   </div>
                 </div>

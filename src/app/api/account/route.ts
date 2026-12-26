@@ -2,11 +2,7 @@ import { NextResponse } from 'next/server';
 import { LastAdminDeletionError, deleteAccount } from '@/lib/account/deletion';
 import { SESSION_COOKIE_NAME, getOptionalAuthUser } from '@/lib/auth/session';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
-import {
-  forbiddenOriginResponse,
-  isAllowedOrigin,
-  rateLimitedResponse,
-} from '@/lib/security/http';
+import { forbiddenOriginResponse, isAllowedOrigin, rateLimitedResponse } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';
@@ -35,7 +31,10 @@ export async function DELETE(req: Request) {
 
   const limit = await checkRateLimit('account-delete', user.uid, 3, 3600);
   if (!limit.ok) {
-    return rateLimitedResponse('Too many deletion attempts. Please try again later.', limit.retryAfter);
+    return rateLimitedResponse(
+      'Too many deletion attempts. Please try again later.',
+      limit.retryAfter
+    );
   }
 
   const db = getAdminDb();

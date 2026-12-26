@@ -56,7 +56,11 @@ export function ProcessSection() {
           />
           {PROCESS_STEPS.map((item, idx) => {
             const cardVariant =
-              idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+              idx % 3 === 0
+                ? 'porcelain-sky'
+                : idx % 3 === 1
+                  ? 'porcelain-mint'
+                  : 'porcelain-amber';
             const numStyle =
               idx % 3 === 0
                 ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
@@ -132,7 +136,9 @@ export function PricingSection() {
                 )}
 
                 <div className="space-y-1.5 pt-1">
-                  <h3 className={`font-bold text-base ${tier.featured ? 'text-white' : 'text-[#07212B]'}`}>
+                  <h3
+                    className={`font-bold text-base ${tier.featured ? 'text-white' : 'text-[#07212B]'}`}
+                  >
                     {tier.name}
                   </h3>
                   <div
@@ -140,22 +146,30 @@ export function PricingSection() {
                   >
                     {tier.price}
                   </div>
-                  <div className={`text-[11px] font-mono ${tier.featured ? 'text-[#E3A148]' : 'text-[#0C7C92]'}`}>
+                  <div
+                    className={`text-[11px] font-mono ${tier.featured ? 'text-[#E3A148]' : 'text-[#0C7C92]'}`}
+                  >
                     Timeline: {tier.timeline}
                   </div>
                 </div>
 
-                <p className={`text-xs leading-relaxed ${tier.featured ? 'text-[#CBE2E9]' : 'text-[#466570]'}`}>
+                <p
+                  className={`text-xs leading-relaxed ${tier.featured ? 'text-[#CBE2E9]' : 'text-[#466570]'}`}
+                >
                   {tier.desc}
                 </p>
 
-                <ul className={`space-y-2.5 flex-1 pt-3 border-t ${tier.featured ? 'border-white/15' : 'border-[#07212B]/10'}`}>
+                <ul
+                  className={`space-y-2.5 flex-1 pt-3 border-t ${tier.featured ? 'border-white/15' : 'border-[#07212B]/10'}`}
+                >
                   {tier.highlights.map((h) => (
                     <li
                       key={h}
                       className={`flex items-start gap-2 text-xs ${tier.featured ? 'text-[#E3F2F6]' : 'text-[#31525E]'}`}
                     >
-                      <Check className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${tier.featured ? 'text-[#6DE4F2]' : 'text-[#0C7C92]'}`} />
+                      <Check
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${tier.featured ? 'text-[#6DE4F2]' : 'text-[#0C7C92]'}`}
+                      />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -164,9 +178,7 @@ export function PricingSection() {
                 <a
                   href="#contact"
                   className={`mt-2 w-full py-2.5 rounded-xl text-center text-xs font-semibold transition-all ${
-                    tier.featured
-                      ? 'bg-white text-[#07212B] hover:bg-[#EFF5F7]'
-                      : 'btn-petrol'
+                    tier.featured ? 'bg-white text-[#07212B] hover:bg-[#EFF5F7]' : 'btn-petrol'
                   }`}
                 >
                   Request Proposal

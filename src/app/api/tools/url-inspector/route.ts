@@ -41,7 +41,10 @@ export async function POST(req: Request) {
 
   const limit = await checkRateLimit('url-inspector', getClientIp(req), 12, 60, req.signal);
   if (!limit.ok) {
-    return rateLimitedResponse('Too many inspection requests. Please wait a moment.', limit.retryAfter);
+    return rateLimitedResponse(
+      'Too many inspection requests. Please wait a moment.',
+      limit.retryAfter
+    );
   }
 
   const bodyResult = await readJsonWithLimit(req, 2048);
@@ -75,8 +78,5 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json(
-    { summary },
-    { headers: { 'Cache-Control': 'no-store' } }
-  );
+  return NextResponse.json({ summary }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -286,9 +286,24 @@ export default function AdminDashboardClient() {
           {overview && !forbidden && (
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               {[
-                { label: 'Total Users', value: overview.kpis.totalUsers, tone: 'text-slate-900', variant: 'porcelain-sky' },
-                { label: 'Active Today', value: overview.kpis.activeToday, tone: 'text-sky-700', variant: 'porcelain-mint' },
-                { label: 'Saved Previews', value: overview.kpis.totalPreviews, tone: 'text-slate-900', variant: 'porcelain-amber' },
+                {
+                  label: 'Total Users',
+                  value: overview.kpis.totalUsers,
+                  tone: 'text-slate-900',
+                  variant: 'porcelain-sky',
+                },
+                {
+                  label: 'Active Today',
+                  value: overview.kpis.activeToday,
+                  tone: 'text-sky-700',
+                  variant: 'porcelain-mint',
+                },
+                {
+                  label: 'Saved Previews',
+                  value: overview.kpis.totalPreviews,
+                  tone: 'text-slate-900',
+                  variant: 'porcelain-amber',
+                },
                 {
                   label: 'AI Events (recent)',
                   value: overview.kpis.totalUsageEvents,
@@ -302,10 +317,7 @@ export default function AdminDashboardClient() {
                   variant: 'porcelain-sky',
                 },
               ].map((k) => (
-                <div
-                  key={k.label}
-                  className={`rounded-2xl px-4 py-3.5 space-y-1 ${k.variant}`}
-                >
+                <div key={k.label} className={`rounded-2xl px-4 py-3.5 space-y-1 ${k.variant}`}>
                   <p className="text-[11px] text-slate-500 font-medium">{k.label}</p>
                   <p className={`text-2xl font-semibold tracking-tight ${k.tone}`}>{k.value}</p>
                 </div>

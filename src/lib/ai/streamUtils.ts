@@ -4,7 +4,10 @@ import { BRAND } from '@/data/siteData';
 const GREETING_RE = /\b(hi|hello|hey|namaste)\b/i;
 const PRICING_RE = /\b(price|pricing|cost|how much|quote|budget|fee|rate|plans?)\b/i;
 
-function getPlanPrice(categorySubstr: string, planName: string): { inr: string; usd: string } | null {
+function getPlanPrice(
+  categorySubstr: string,
+  planName: string
+): { inr: string; usd: string } | null {
   const section = PRICING_SECTIONS.find((s) =>
     s.category.toLowerCase().includes(categorySubstr.toLowerCase())
   );

@@ -17,11 +17,41 @@ const PROVIDER_ENV_KEYS: Record<AiProviderId, string> = {
   cloudflare: 'CLOUDFLARE_PROVIDER_DAILY_LIMIT',
 };
 
+// Conservative Dec-2026 free-tier defaults (override via env only for verified quotas).
+// Groq's free plan allows 100 RPD per model across 3 free text models (~300 RPD aggregate).
 const DEFAULT_PROVIDER_LIMITS: Record<AiProviderId, number> = {
-  gemini: 800,
-  groq: 1500,
-  openrouter: 400,
-  cloudflare: 300,
+  gemini: 500,
+  groq: 300,
+  openrouter: 50,
+  cloudflare: 100,
+};
+
+export interface ModelFreeQuota {
+  rpd: number;
+  tpd: number;
+  tpm?: number;
+  rpm?: number;
+  freeTier: true;
+  trainsOnData?: boolean;
+}
+
+export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = {
+  'groq:openai/gpt-oss-120b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
+  'groq:openai/gpt-oss-20b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
+  'groq:qwen/qwen3.8-27b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
+  'gemini:gemini-3.1-flash-lite': {
+    rpd: 500,
+    tpd: 1_000_000,
+    freeTier: true,
+    trainsOnData: true,
+  },
+  'gemini:gemini-3.5-flash-lite': {
+    rpd: 500,
+    tpd: 1_000_000,
+    freeTier: true,
+    trainsOnData: true,
+  },
+  'openrouter:openrouter/free': { rpd: 50, tpd: 200_000, rpm: 20, freeTier: true },
 };
 
 export const SOFT_LIMIT_PCT = 80;
@@ -38,7 +68,13 @@ export interface ReserveProviderResult {
   retryAfterIso?: string;
   nearLimit?: boolean;
   underMaintenance?: boolean;
-  reason?: 'budget' | 'maintenance' | 'unavailable';
+  reason?:
+    | 'budget'
+    | 'token_budget'
+    | 'paid_blocked'
+    | 'confidential_blocked'
+    | 'maintenance'
+    | 'unavailable';
 }
 
 export interface ProviderBudgetStatus {
@@ -127,7 +163,13 @@ function emitThrottledWarning(alertKey: string, message: string): void {
 }
 
 function sanitizeModelKey(model: string): string {
-  return model.trim().toLowerCase().replace(/[^a-z0-9._:-]/g, '_').slice(0, 80) || 'default';
+  return (
+    model
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._:-]/g, '_')
+      .slice(0, 80) || 'default'
+  );
 }
 
 function capMap<T>(map: Map<string, T>): void {
@@ -181,10 +223,17 @@ export async function reserveProviderCall(
   const hardLimit = Math.max(1, Math.floor((limit * hardPct) / 100));
   const softLimit = Math.max(1, Math.floor((limit * softPct) / 100));
 
-  const res = await checkRateLimit(`provider:${provider}:${day}`, 'global', hardLimit, window, signal, {
-    failClosed: true,
-    units,
-  });
+  const res = await checkRateLimit(
+    `provider:${provider}:${day}`,
+    'global',
+    hardLimit,
+    window,
+    signal,
+    {
+      failClosed: true,
+      units,
+    }
+  );
 
   if (!res.ok) {
     const unavailable = res.retryAfter === 60 && window > 120;
@@ -377,7 +426,10 @@ async function getTokenCount(provider: AiProviderId, day: string): Promise<numbe
         signal: AbortSignal.timeout(2000),
       });
       if (res.ok) {
-        const data = (await res.json()) as { result?: string | number | null; error?: unknown } | null;
+        const data = (await res.json()) as {
+          result?: string | number | null;
+          error?: unknown;
+        } | null;
         if (data && !data.error) {
           if (data.result === null) return 0;
           const n = Number(data.result);
@@ -476,6 +528,104 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
       storageMode,
     };
   });
+}
+
+export function isFreeOnlyMode(): boolean {
+  return process.env.ALLOW_PAID_INFERENCE?.trim().toLowerCase() !== 'true';
+}
+
+export function getModelFreeQuota(provider: AiProviderId, model: string): ModelFreeQuota | null {
+  const key = `${provider}:${model.trim()}`;
+  return MODEL_FREE_TIER_LIMITS[key] ?? null;
+}
+
+export function isApprovedFreeModel(
+  provider: AiProviderId,
+  model: string,
+  options?: { isConfidential?: boolean }
+): { allowed: boolean; reason?: 'paid_blocked' | 'confidential_blocked' } {
+  const quota = getModelFreeQuota(provider, model);
+  if (isFreeOnlyMode() && !quota) {
+    return { allowed: false, reason: 'paid_blocked' };
+  }
+  if (options?.isConfidential && quota?.trainsOnData) {
+    return { allowed: false, reason: 'confidential_blocked' };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Reserves a call against BOTH the strict free-only policy and the per-(provider, model)
+ * UTC daily request + token budget so free-tier exhaustion never falls back to paid models.
+ */
+export async function reserveModelCall(
+  provider: AiProviderId,
+  model: string,
+  options?: {
+    signal?: AbortSignal;
+    estimatedTokens?: number;
+    isConfidential?: boolean;
+  }
+): Promise<ReserveProviderResult> {
+  const now = new Date();
+  const day = getUtcDayBucket(now);
+  const window = secondsUntilUtcMidnight(now, now.getTime());
+  const retryAfterIso = nextUtcMidnightIso(now);
+
+  const policy = isApprovedFreeModel(provider, model, {
+    isConfidential: options?.isConfidential,
+  });
+  if (!policy.allowed) {
+    return {
+      ok: false,
+      retryAfter: window,
+      retryAfterIso,
+      underMaintenance: false,
+      reason: policy.reason ?? 'paid_blocked',
+    };
+  }
+
+  const quota = getModelFreeQuota(provider, model);
+  if (quota) {
+    const { hardPct } = getThresholds();
+    const hardRpd = Math.max(1, Math.floor((quota.rpd * hardPct) / 100));
+    const hardTpd = Math.max(1, Math.floor((quota.tpd * hardPct) / 100));
+    const usedTokens = await getTokenCount(provider, day);
+    const est = Math.max(0, Math.floor(options?.estimatedTokens ?? 0));
+    if (usedTokens + est > hardTpd) {
+      return {
+        ok: false,
+        retryAfter: window,
+        retryAfterIso,
+        nearLimit: true,
+        underMaintenance: true,
+        reason: 'token_budget',
+      };
+    }
+
+    const safeModel = sanitizeModelKey(model);
+    const modelRes = await checkRateLimit(
+      `model:${provider}:${safeModel}:${day}`,
+      'global',
+      hardRpd,
+      window,
+      options?.signal,
+      { failClosed: true, units: 1 }
+    );
+    if (!modelRes.ok) {
+      const unavailable = modelRes.retryAfter === 60 && window > 120;
+      return {
+        ok: false,
+        retryAfter: Math.max(1, modelRes.retryAfter),
+        retryAfterIso,
+        nearLimit: !unavailable,
+        underMaintenance: true,
+        reason: unavailable ? 'unavailable' : 'budget',
+      };
+    }
+  }
+
+  return reserveProviderCall(provider, options?.signal, 1);
 }
 
 export function resetInMemoryProviderBudgets(): void {

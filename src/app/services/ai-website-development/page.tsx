@@ -259,7 +259,11 @@ export default function AIWebsiteDevelopmentPage() {
                 },
               ].map((item, idx) => {
                 const cardVariant =
-                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                  idx % 3 === 0
+                    ? 'porcelain-sky'
+                    : idx % 3 === 1
+                      ? 'porcelain-mint'
+                      : 'porcelain-amber';
                 const pillTone =
                   idx % 3 === 0
                     ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
@@ -278,7 +282,9 @@ export default function AIWebsiteDevelopmentPage() {
                     className={`group flex flex-col justify-between p-7 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
                   >
                     <div>
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold mb-4 ${pillTone}`}>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-semibold mb-4 ${pillTone}`}
+                      >
                         {item.price}
                       </span>
                       <h3 className="text-lg font-bold text-slate-900 mb-3">{item.title}</h3>
@@ -292,7 +298,8 @@ export default function AIWebsiteDevelopmentPage() {
                         href="/contact"
                         className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
                       >
-                        Request <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        Request{' '}
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                       </Link>
                     </div>
                   </div>
@@ -335,7 +342,11 @@ export default function AIWebsiteDevelopmentPage() {
                 },
               ].map((s, idx) => {
                 const cardVariant =
-                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                  idx % 3 === 0
+                    ? 'porcelain-sky'
+                    : idx % 3 === 1
+                      ? 'porcelain-mint'
+                      : 'porcelain-amber';
                 const numTone =
                   idx % 3 === 0
                     ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
@@ -347,7 +358,9 @@ export default function AIWebsiteDevelopmentPage() {
                     key={s.step}
                     className={`p-6 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
                   >
-                    <div className={`w-9 h-9 rounded-xl border font-mono text-xs font-bold flex items-center justify-center mb-4 ${numTone}`}>
+                    <div
+                      className={`w-9 h-9 rounded-xl border font-mono text-xs font-bold flex items-center justify-center mb-4 ${numTone}`}
+                    >
                       {s.step}
                     </div>
                     <h3 className="text-base font-bold text-slate-900 mb-2">{s.title}</h3>
@@ -405,7 +418,11 @@ export default function AIWebsiteDevelopmentPage() {
                 <details
                   key={i}
                   className={`group rounded-2xl overflow-hidden transition-colors ${
-                    i % 3 === 0 ? 'porcelain-sky' : i % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber'
+                    i % 3 === 0
+                      ? 'porcelain-sky'
+                      : i % 3 === 1
+                        ? 'porcelain-mint'
+                        : 'porcelain-amber'
                   }`}
                 >
                   <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-slate-900">

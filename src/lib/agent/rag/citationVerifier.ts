@@ -24,7 +24,10 @@ function escapeRegExp(value: string): string {
 }
 
 function normalizeTextForDigits(text: string): string {
-  return text.toLowerCase().replace(/(\d),(\d)/g, '$1$2').replace(/\s+/g, ' ');
+  return text
+    .toLowerCase()
+    .replace(/(\d),(\d)/g, '$1$2')
+    .replace(/\s+/g, ' ');
 }
 
 function containsExactNumber(haystack: string, rawNum: string): boolean {
@@ -44,7 +47,10 @@ export function verifyAnswerCitations(
   sources: Array<{ id: number; text: string }>
 ): CitationVerificationResult {
   const sourceMap = new Map(sources.map((s) => [s.id, s.text]));
-  const combinedText = sources.map((s) => s.text).join('\n').toLowerCase();
+  const combinedText = sources
+    .map((s) => s.text)
+    .join('\n')
+    .toLowerCase();
   const combinedDigits = normalizeTextForDigits(combinedText);
 
   // 1) Validate inline [Source #N] references
@@ -66,7 +72,8 @@ export function verifyAnswerCitations(
           .join('\n')
           .toLowerCase()
       : combinedText;
-  const citedDigits = verifiedCitations.size > 0 ? normalizeTextForDigits(citedTexts) : combinedDigits;
+  const citedDigits =
+    verifiedCitations.size > 0 ? normalizeTextForDigits(citedTexts) : combinedDigits;
 
   const unsupportedClaims: string[] = [];
 

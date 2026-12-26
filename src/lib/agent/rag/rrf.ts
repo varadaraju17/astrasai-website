@@ -77,7 +77,8 @@ export function fuseRankingsRrf(
   const activeLists = lists.filter((l) => l.items.length > 0);
   const theoreticalMax = activeLists.reduce((sum, l) => sum + (l.weight ?? 1) / (k + 1), 0) || 1;
   const maxObserved = results[0]?.rrfScore || 1;
-  const scaleDenom = activeLists.length > 1 ? theoreticalMax : Math.max(theoreticalMax, maxObserved);
+  const scaleDenom =
+    activeLists.length > 1 ? theoreticalMax : Math.max(theoreticalMax, maxObserved);
 
   return results.slice(0, topK).map((r) => {
     const rawPct = Math.round((r.rrfScore / scaleDenom) * 96);

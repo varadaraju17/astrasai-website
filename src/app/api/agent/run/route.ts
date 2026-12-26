@@ -29,10 +29,7 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import {
-  checkAutoMaintenance,
-  formatMaintenanceResponse,
-} from '@/lib/security/providerBudget';
+import { checkAutoMaintenance, formatMaintenanceResponse } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket, reserveAiQuota } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
@@ -218,7 +215,10 @@ export async function POST(req: Request) {
       studioHref: '/tools/marketing-studio',
     });
     if (!checked.ok) {
-      return NextResponse.json({ error: 'Skill returned an invalid card payload.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Skill returned an invalid card payload.' },
+        { status: 500 }
+      );
     }
     const db = getAdminDb();
     if (db) {
@@ -405,7 +405,10 @@ export async function POST(req: Request) {
   ) => {
     const checked = validateCardPayload(cardType, rawData);
     if (!checked.ok) {
-      return NextResponse.json({ error: 'Skill returned an invalid card payload.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Skill returned an invalid card payload.' },
+        { status: 500 }
+      );
     }
 
     // Minimal audit event ONLY — never raw user input/output
@@ -472,7 +475,10 @@ export async function POST(req: Request) {
     const urlStr = parsed.data.params?.url || decision.extractedUrl || decision.extractedText;
     const refUrl = normalizeReferenceUrl(urlStr);
     if (refUrl.invalid || !refUrl.url) {
-      return NextResponse.json({ error: 'Please provide a valid public http(s) URL.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Please provide a valid public http(s) URL.' },
+        { status: 400 }
+      );
     }
     const fetched = await fetchReferenceSummary(refUrl.url, req.signal);
     if (!fetched.summary) {
@@ -489,11 +495,17 @@ export async function POST(req: Request) {
     const urlStr = parsed.data.params?.url || decision.extractedUrl || decision.extractedText;
     const refUrl = normalizeReferenceUrl(urlStr);
     if (refUrl.invalid || !refUrl.url) {
-      return NextResponse.json({ error: 'Please provide a valid public http(s) URL.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Please provide a valid public http(s) URL.' },
+        { status: 400 }
+      );
     }
     const fetched = await fetchPublicHtml(refUrl.url, req.signal);
     if (!fetched.html) {
-      return NextResponse.json({ error: fetched.note || 'Could not fetch webpage.' }, { status: 422 });
+      return NextResponse.json(
+        { error: fetched.note || 'Could not fetch webpage.' },
+        { status: 422 }
+      );
     }
     const report = analyzeTechnicalSeo(fetched.html, fetched.finalUrl);
     trace.push({ step: 'Ran 10 deterministic SEO checks', status: 'ok' });
@@ -695,14 +707,9 @@ export async function POST(req: Request) {
     step: 'Generated response',
     status: answer.ok ? 'ok' : 'fallback',
   });
-  return respond(
-    'markdown',
-    { content: answer.text },
-    answer.provider,
-    {
-      prompt: Number(answer.usage?.promptTokens || 0),
-      completion: Number(answer.usage?.completionTokens || 0),
-      total: Number(answer.usage?.totalTokens || 0),
-    }
-  );
+  return respond('markdown', { content: answer.text }, answer.provider, {
+    prompt: Number(answer.usage?.promptTokens || 0),
+    completion: Number(answer.usage?.completionTokens || 0),
+    total: Number(answer.usage?.totalTokens || 0),
+  });
 }

@@ -61,12 +61,12 @@ const ServiceCard = ({ service, index }: { service: ServiceData; index: number }
 
       {/* Content */}
       <div className="relative z-20 p-6 flex flex-col flex-grow gap-3">
-        <span className={`inline-flex w-fit items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${badgeTone}`}>
+        <span
+          className={`inline-flex w-fit items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${badgeTone}`}
+        >
           {service.benefit}
         </span>
-        <h3 className="text-lg font-bold text-slate-900 leading-snug">
-          {service.title}
-        </h3>
+        <h3 className="text-lg font-bold text-slate-900 leading-snug">{service.title}</h3>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed flex-grow">
           {service.desc}
         </p>

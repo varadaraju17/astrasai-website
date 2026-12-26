@@ -53,7 +53,9 @@ export default function RagFeedbackExportBar({
         bullets: reply
           ? [
               `Mode: ${reply.badge || 'Grounded Answer'}`,
-              ...(reply.feedback ? [`Feedback: ${reply.feedback === 'up' ? 'Helpful' : 'Needs improvement'}`] : []),
+              ...(reply.feedback
+                ? [`Feedback: ${reply.feedback === 'up' ? 'Helpful' : 'Needs improvement'}`]
+                : []),
             ]
           : [],
       });

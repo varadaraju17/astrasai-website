@@ -143,7 +143,8 @@ export async function POST(req: Request) {
   if (allowedOrigins.length > 0) {
     const allowed =
       origin !== null &&
-      (SELF_ORIGINS.has(origin) || allowedOrigins.some((entry) => parseExactOrigin(entry) === origin));
+      (SELF_ORIGINS.has(origin) ||
+        allowedOrigins.some((entry) => parseExactOrigin(entry) === origin));
     if (!allowed) {
       return forbiddenOriginResponse('Origin not permitted for this widget.');
     }
@@ -161,7 +162,10 @@ export async function POST(req: Request) {
     req.signal
   );
   if (dedup === 'duplicate') {
-    return NextResponse.json({ saved: true, deduplicated: true }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(
+      { saved: true, deduplicated: true },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
   const ownerUid = String(widget.userId || '');

@@ -58,7 +58,10 @@ Skills:
 
 function parseJsonIntent(raw: string): z.infer<typeof intentSchema> | null {
   try {
-    const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+    const cleaned = raw
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '');
     const parsed = intentSchema.safeParse(JSON.parse(cleaned));
     return parsed.success ? parsed.data : null;
   } catch {

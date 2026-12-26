@@ -9,9 +9,7 @@ export default function NavAuthButton({ onClick }: { onClick?: () => void }) {
   const { profile, loading } = useAuth();
 
   if (loading) {
-    return (
-      <span className="w-20 h-9 rounded-xl bg-slate-100/80 inline-block" aria-hidden="true" />
-    );
+    return <span className="w-20 h-9 rounded-xl bg-slate-100/80 inline-block" aria-hidden="true" />;
   }
 
   if (profile) {

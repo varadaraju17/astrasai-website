@@ -42,7 +42,10 @@ export function parseDemoCommand(text: string): { businessName: string; url?: st
   const rest = match[1].trim();
   const urlMatch = rest.match(/https?:\/\/\S+/i);
   const url = urlMatch ? urlMatch[0] : undefined;
-  const businessName = rest.replace(/https?:\/\/\S+/i, '').trim().slice(0, 80);
+  const businessName = rest
+    .replace(/https?:\/\/\S+/i, '')
+    .trim()
+    .slice(0, 80);
   if (!businessName && !url) return null;
   return { businessName: businessName || 'Your Business', url };
 }
@@ -91,7 +94,9 @@ async function saveWhatsAppLead(params: {
     .catch(() => {});
 }
 
-async function checkWhatsAppMaintenance(providers: Array<'gemini' | 'groq'>): Promise<string | null> {
+async function checkWhatsAppMaintenance(
+  providers: Array<'gemini' | 'groq'>
+): Promise<string | null> {
   try {
     const settings = await getSystemSettings();
     if (settings.agentEnabled === false || !isSkillEnabled(settings, 'rag_sandbox')) {
@@ -103,7 +108,10 @@ async function checkWhatsAppMaintenance(providers: Array<'gemini' | 'groq'>): Pr
 
   const maintenance = await checkAutoMaintenance(providers);
   if (maintenance.underMaintenance) {
-    return maintenance.message || 'Our automated assistant is temporarily undergoing scheduled maintenance. Please try again shortly or leave your details for a human reply.';
+    return (
+      maintenance.message ||
+      'Our automated assistant is temporarily undergoing scheduled maintenance. Please try again shortly or leave your details for a human reply.'
+    );
   }
   return null;
 }
@@ -116,7 +124,10 @@ async function handleDemoCommand(
   if (cmd.url) {
     const parsed = normalizeReferenceUrl(cmd.url);
     if (!parsed.invalid && parsed.url) {
-      const ref = await fetchReferenceSummary(parsed.url).catch(() => ({ summary: null, note: '' }));
+      const ref = await fetchReferenceSummary(parsed.url).catch(() => ({
+        summary: null,
+        note: '',
+      }));
       if (ref.summary) {
         const colors = ref.summary.colorHints.slice(0, 3).join(', ');
         const lines = [
@@ -242,7 +253,11 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
           contents: [
             {
               role: 'user',
-              parts: [{ text: `<sources>\n${contextBlock}\n</sources>\n\n<question>\n${safeQuestion}\n</question>` }],
+              parts: [
+                {
+                  text: `<sources>\n${contextBlock}\n</sources>\n\n<question>\n${safeQuestion}\n</question>`,
+                },
+              ],
             },
           ],
           generationConfig: { maxOutputTokens: 320, temperature: 0.15 },
@@ -381,7 +396,8 @@ async function handleVoiceNote(msg: ParsedWhatsAppMessage): Promise<string> {
 }
 
 async function handleReceiptImage(msg: ParsedWhatsAppMessage): Promise<string> {
-  if (!msg.mediaId) return 'Could not read that image. Please send a clear photo of the receipt or invoice.';
+  if (!msg.mediaId)
+    return 'Could not read that image. Please send a clear photo of the receipt or invoice.';
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
     return 'Receipt scanning is currently unavailable. Please send your expense details as text.';
@@ -451,7 +467,9 @@ async function handleReceiptImage(msg: ParsedWhatsAppMessage): Promise<string> {
     const audit = auditInvoiceLineItems(extracted.items);
     const topFindings = audit.findings
       .slice(0, 3)
-      .map((f) => `• ${f.kind.replace('_', ' ')}: ${f.vendor} (${f.currency} ${f.amount.toFixed(2)})`)
+      .map(
+        (f) => `• ${f.kind.replace('_', ' ')}: ${f.vendor} (${f.currency} ${f.amount.toFixed(2)})`
+      )
       .join('\n');
 
     return [

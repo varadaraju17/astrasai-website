@@ -65,7 +65,10 @@ export default function AdminGovernancePanel({
                   </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
-                  <div className={`h-full rounded-full ${barColor}`} style={{ width: `${b.pct}%` }} />
+                  <div
+                    className={`h-full rounded-full ${barColor}`}
+                    style={{ width: `${b.pct}%` }}
+                  />
                 </div>
               </div>
             );

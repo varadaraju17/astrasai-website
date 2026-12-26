@@ -142,7 +142,10 @@ export default function AboutPage() {
                   ? 'bg-emerald-100/90 border-emerald-200/80 text-emerald-700'
                   : 'bg-amber-100/90 border-amber-200/80 text-amber-700';
             return (
-              <div key={stat.label} className="p-7 flex flex-col items-center text-center bg-white/95">
+              <div
+                key={stat.label}
+                className="p-7 flex flex-col items-center text-center bg-white/95"
+              >
                 <div className={`p-2.5 rounded-xl border mb-4 ${iconTone}`}>
                   <Icon className="w-4 h-4" />
                 </div>
@@ -254,7 +257,11 @@ export default function AboutPage() {
             {pillars.map((pillar, idx) => {
               const Icon = pillar.icon;
               const cardVariant =
-                idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                idx % 3 === 0
+                  ? 'porcelain-sky'
+                  : idx % 3 === 1
+                    ? 'porcelain-mint'
+                    : 'porcelain-amber';
               const tagTone =
                 idx % 3 === 0
                   ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
@@ -274,12 +281,16 @@ export default function AboutPage() {
                       sizes="(max-width: 768px) 100vw, 33vw"
                       className="object-cover saturate-[0.9] group-hover:saturate-100 group-hover:scale-105 transition-all duration-700"
                     />
-                    <span className={`absolute top-3 left-3 text-[10px] font-mono font-semibold px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border shadow-sm ${tagTone}`}>
+                    <span
+                      className={`absolute top-3 left-3 text-[10px] font-mono font-semibold px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border shadow-sm ${tagTone}`}
+                    >
                       {pillar.tag}
                     </span>
                   </div>
                   <div className="p-6 flex flex-col flex-1 gap-3">
-                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${tagTone}`}>
+                    <div
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center ${tagTone}`}
+                    >
                       <Icon className="w-5 h-5" />
                     </div>
                     <h3 className="text-lg font-bold text-slate-900">{pillar.title}</h3>

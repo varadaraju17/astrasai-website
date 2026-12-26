@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
-import {
-  forbiddenOriginResponse,
-  isAllowedOrigin,
-  rateLimitedResponse,
-} from '@/lib/security/http';
+import { forbiddenOriginResponse, isAllowedOrigin, rateLimitedResponse } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 
 export const runtime = 'nodejs';

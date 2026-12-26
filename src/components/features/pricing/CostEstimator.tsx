@@ -215,7 +215,9 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-slate-500">Est. Timeline</span>
-                <span className="text-sky-700 font-mono font-semibold text-right">{currentTier.timeline}</span>
+                <span className="text-sky-700 font-mono font-semibold text-right">
+                  {currentTier.timeline}
+                </span>
               </div>
               {!isMonthly && (
                 <div className="flex justify-between gap-3">

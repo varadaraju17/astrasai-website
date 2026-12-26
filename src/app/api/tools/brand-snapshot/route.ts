@@ -51,14 +51,22 @@ function isBrandMentioned(excerpt: string, brandName: string): boolean {
 const POSITIVE_CUE_RE =
   /\b(?:leader|leading|popular|trusted|best|top|renowned|innovative|strong|widely|recommended|known\s+for|specializ(?:es|ing)|flagship|premier)\b/i;
 
-function classifyMentionSentiment(excerpt: string, brandName: string, mentioned: boolean): 'positive' | 'neutral' | 'absent' {
+function classifyMentionSentiment(
+  excerpt: string,
+  brandName: string,
+  mentioned: boolean
+): 'positive' | 'neutral' | 'absent' {
   if (!mentioned) return 'absent';
   const idx = excerpt.toLowerCase().indexOf(brandName.toLowerCase());
-  const window = idx >= 0 ? excerpt.slice(Math.max(0, idx - 60), idx + brandName.length + 140) : excerpt;
+  const window =
+    idx >= 0 ? excerpt.slice(Math.max(0, idx - 60), idx + brandName.length + 140) : excerpt;
   return POSITIVE_CUE_RE.test(window) ? 'positive' : 'neutral';
 }
 
-async function queryGeminiSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
+async function queryGeminiSample(
+  prompt: string,
+  apiKey: string
+): Promise<BrandMentionSample | null> {
   const budget = await reserveProviderCall('gemini');
   if (!budget.ok) return null;
   try {
@@ -206,7 +214,11 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini', 'groq', 'openrouter']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
@@ -230,10 +242,7 @@ export async function POST(req: Request) {
   const industry = sanitizePromptField(parsed.data.industry);
   const region = sanitizePromptField(parsed.data.region) || 'India';
   if (brandName.length < 2 || industry.length < 2) {
-    return NextResponse.json(
-      { error: 'Enter a valid brand name and industry.' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'Enter a valid brand name and industry.' }, { status: 400 });
   }
 
   const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;

@@ -131,7 +131,9 @@ export default function InvoiceAuditorStudio() {
         error?: string;
       } | null;
       if (!res.ok || !data?.text) {
-        setError(data?.error || 'Could not read that file. Try CSV, Excel, or a clear receipt image.');
+        setError(
+          data?.error || 'Could not read that file. Try CSV, Excel, or a clear receipt image.'
+        );
         return;
       }
       const nextContent = data.csvText?.trim() || data.text;
@@ -157,7 +159,9 @@ export default function InvoiceAuditorStudio() {
     if (!pendingImage) return;
     setError('');
     if (!profile) {
-      setError('Sign in to scan invoice or receipt images. CSV, Excel, Word, and PDF work right away.');
+      setError(
+        'Sign in to scan invoice or receipt images. CSV, Excel, Word, and PDF work right away.'
+      );
       return;
     }
     if (!imageConsent) {
@@ -364,7 +368,11 @@ export default function InvoiceAuditorStudio() {
               onClick={() => void handleExtractImage()}
               className="px-4 py-2 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 transition-colors"
             >
-              {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              {importing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
               Extract &amp; Audit Image
             </button>
           </div>
@@ -422,26 +430,33 @@ export default function InvoiceAuditorStudio() {
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Rows Scanned', value: String(result.rowCount), accent: 'text-slate-900', card: 'porcelain-sky' },
+              {
+                label: 'Rows Scanned',
+                value: String(result.rowCount),
+                accent: 'text-slate-900',
+                card: 'porcelain-sky',
+              },
               {
                 label: 'Total Spend',
-                value: result.mixedCurrencies && result.currencyTotals
-                  ? Object.entries(result.currencyTotals)
-                      .map(([ccy, amt]) => formatAmount(amt, ccy))
-                      .join(' · ')
-                  : formatAmount(result.totalAmount, result.currency),
+                value:
+                  result.mixedCurrencies && result.currencyTotals
+                    ? Object.entries(result.currencyTotals)
+                        .map(([ccy, amt]) => formatAmount(amt, ccy))
+                        .join(' · ')
+                    : formatAmount(result.totalAmount, result.currency),
                 accent: 'text-sky-700',
                 card: 'porcelain-mint',
               },
               {
                 label: 'Flagged Amount',
-                value: result.mixedCurrencies && result.flaggedByCurrency
-                  ? Object.keys(result.flaggedByCurrency).length > 0
-                    ? Object.entries(result.flaggedByCurrency)
-                        .map(([ccy, amt]) => formatAmount(amt, ccy))
-                        .join(' · ')
-                    : '0'
-                  : formatAmount(result.flaggedAmount, result.currency),
+                value:
+                  result.mixedCurrencies && result.flaggedByCurrency
+                    ? Object.keys(result.flaggedByCurrency).length > 0
+                      ? Object.entries(result.flaggedByCurrency)
+                          .map(([ccy, amt]) => formatAmount(amt, ccy))
+                          .join(' · ')
+                      : '0'
+                    : formatAmount(result.flaggedAmount, result.currency),
                 accent: 'text-amber-700',
                 card: 'porcelain-amber',
               },
@@ -452,27 +467,28 @@ export default function InvoiceAuditorStudio() {
                 card: 'porcelain-sky',
               },
             ].map((card) => (
-              <div
-                key={card.label}
-                className={`rounded-2xl p-4 ${card.card}`}
-              >
+              <div key={card.label} className={`rounded-2xl p-4 ${card.card}`}>
                 <p className="text-[11px] text-slate-600">{card.label}</p>
-                <p className={`text-lg sm:text-xl font-bold mt-1 break-words ${card.accent}`}>{card.value}</p>
+                <p className={`text-lg sm:text-xl font-bold mt-1 break-words ${card.accent}`}>
+                  {card.value}
+                </p>
               </div>
             ))}
           </div>
 
           {result.mixedCurrencies && result.currencyTotals && (
             <div className="rounded-2xl porcelain-sky p-5 space-y-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                Mixed-Currency Breakdown
-              </h3>
+              <h3 className="text-sm font-bold text-slate-900">Mixed-Currency Breakdown</h3>
               <p className="text-xs text-slate-600">
-                Multiple currencies were detected, so totals are grouped separately rather than summed together.
+                Multiple currencies were detected, so totals are grouped separately rather than
+                summed together.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {Object.entries(result.currencyTotals).map(([ccy, amt]) => (
-                  <div key={ccy} className="rounded-xl border border-slate-200/80 bg-white/90 px-4 py-3">
+                  <div
+                    key={ccy}
+                    className="rounded-xl border border-slate-200/80 bg-white/90 px-4 py-3"
+                  >
                     <p className="text-[11px] font-mono font-semibold text-slate-500">{ccy}</p>
                     <p className="text-base font-bold text-slate-900 mt-0.5">
                       {formatAmount(amt, ccy)}
@@ -495,7 +511,10 @@ export default function InvoiceAuditorStudio() {
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {result.recurringVendors.map((rv) => (
-                  <div key={rv.vendor} className="rounded-xl border border-slate-200/80 bg-white/90 p-3.5">
+                  <div
+                    key={rv.vendor}
+                    className="rounded-xl border border-slate-200/80 bg-white/90 p-3.5"
+                  >
                     <p className="text-xs font-semibold text-slate-900 truncate">{rv.vendor}</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">{rv.count} charges detected</p>
                     <p className="text-xs font-mono font-semibold text-emerald-700 mt-1">
@@ -569,7 +588,11 @@ export default function InvoiceAuditorStudio() {
                 onClick={() => void copyDraft()}
                 className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 {copied ? 'Copied' : 'Copy Draft'}
               </button>
             </div>

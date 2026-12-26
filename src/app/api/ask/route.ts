@@ -21,10 +21,7 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import {
-  checkAutoMaintenance,
-  formatMaintenanceResponse,
-} from '@/lib/security/providerBudget';
+import { checkAutoMaintenance, formatMaintenanceResponse } from '@/lib/security/providerBudget';
 import { reserveAiQuota } from '@/lib/security/rateLimit';
 import { askRequestSchema } from '@/lib/security/schemas';
 

@@ -432,7 +432,7 @@ export default function RagSourceLibrary({
           )}
         </div>
 
-        {(useAi || useVectors) ? (
+        {useAi || useVectors ? (
           <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-[#334155] cursor-pointer leading-relaxed">
             <input
               type="checkbox"

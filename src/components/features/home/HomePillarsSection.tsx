@@ -121,8 +121,8 @@ export default function HomePillarsSection() {
                 </div>
                 <h3 className="text-lg font-bold text-slate-900">Image &amp; Poster Studio</h3>
                 <p className="text-xs leading-relaxed text-slate-600">
-                  Generate HD ad visuals, product scenes &amp; Story frames, then overlay brand logos
-                  and export crisp PNG posters.
+                  Generate HD ad visuals, product scenes &amp; Story frames, then overlay brand
+                  logos and export crisp PNG posters.
                 </p>
               </div>
             </Link>

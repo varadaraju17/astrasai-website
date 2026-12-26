@@ -37,7 +37,10 @@ export async function GET(req: Request) {
   const requestId = getRequestId(req);
   const ipLimit = await checkRateLimit('auth-session-get', getClientIp(req), 60, 60);
   if (!ipLimit.ok) {
-    const res = rateLimitedResponse('Too many session checks. Please slow down.', ipLimit.retryAfter);
+    const res = rateLimitedResponse(
+      'Too many session checks. Please slow down.',
+      ipLimit.retryAfter
+    );
     res.headers.set('X-Request-Id', requestId);
     return res;
   }
@@ -113,7 +116,10 @@ export async function POST(req: Request) {
   }
   const ipLimit = await checkRateLimit('auth-session-post', getClientIp(req), 20, 60);
   if (!ipLimit.ok) {
-    const res = rateLimitedResponse('Too many sign-in attempts. Please wait a minute.', ipLimit.retryAfter);
+    const res = rateLimitedResponse(
+      'Too many sign-in attempts. Please wait a minute.',
+      ipLimit.retryAfter
+    );
     res.headers.set('X-Request-Id', requestId);
     return res;
   }
@@ -194,7 +200,10 @@ export async function DELETE(req: Request) {
   }
   const ipLimit = await checkRateLimit('auth-session-del', getClientIp(req), 20, 60);
   if (!ipLimit.ok) {
-    const res = rateLimitedResponse('Too many sign-out requests. Please wait a minute.', ipLimit.retryAfter);
+    const res = rateLimitedResponse(
+      'Too many sign-out requests. Please wait a minute.',
+      ipLimit.retryAfter
+    );
     res.headers.set('X-Request-Id', requestId);
     return res;
   }

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatMaintenanceResponse, checkAutoMaintenance, reserveProviderCall, resetInMemoryProviderBudgets } from '@/lib/security/providerBudget';
+import {
+  formatMaintenanceResponse,
+  checkAutoMaintenance,
+  reserveProviderCall,
+  resetInMemoryProviderBudgets,
+} from '@/lib/security/providerBudget';
 import { resetInMemoryRateLimits } from '@/lib/security/rateLimit';
 import { fallbackAnswer } from '@/lib/ai/streamUtils';
 import { sanitizeGeneratedHtml } from '@/lib/demo/htmlSanitizer';

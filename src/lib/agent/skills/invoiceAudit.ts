@@ -102,7 +102,8 @@ export function extractLineItemsFromCsv(
   if (amountIdx === -1) {
     return {
       items: [],
-      error: 'Could not find an amount column (expected header like Amount, Total, Cost, or Price).',
+      error:
+        'Could not find an amount column (expected header like Amount, Total, Cost, or Price).',
     };
   }
 
@@ -113,7 +114,7 @@ export function extractLineItemsFromCsv(
     const amount = parseAmount(rawAmt);
     if (!Number.isFinite(amount) || amount <= 0) continue;
     items.push({
-      date: dateIdx >= 0 ? r[dateIdx] ?? '' : '',
+      date: dateIdx >= 0 ? (r[dateIdx] ?? '') : '',
       vendor: vendorIdx >= 0 ? (r[vendorIdx] ?? '').trim() : (r[descIdx] ?? 'Unknown').trim(),
       description: descIdx >= 0 ? (r[descIdx] ?? '').trim() : '',
       amount,
@@ -167,8 +168,8 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
   const mixedCurrencies = currencies.length > 1;
   const currency = mixedCurrencies ? 'MIXED' : currencies[0] || 'USD';
   const totalAmount = mixedCurrencies
-    ? currencyTotals[currencies[0]] ?? 0
-    : Object.values(currencyTotals)[0] ?? 0;
+    ? (currencyTotals[currencies[0]] ?? 0)
+    : (Object.values(currencyTotals)[0] ?? 0);
 
   const findings: InvoiceAuditFinding[] = [];
   // Group vendors by (vendor, currency) so price-spike averages never mix currencies
@@ -283,8 +284,8 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
     }
   }
   const flaggedAmount = mixedCurrencies
-    ? flaggedByCurrency[currencies[0]] ?? 0
-    : Object.values(flaggedByCurrency)[0] ?? 0;
+    ? (flaggedByCurrency[currencies[0]] ?? 0)
+    : (Object.values(flaggedByCurrency)[0] ?? 0);
 
   const totalsLine = mixedCurrencies
     ? `\nNote: Multiple currencies detected — grouped totals: ${Object.entries(currencyTotals)
@@ -294,7 +295,9 @@ export function auditInvoiceLineItems(items: InvoiceLineItem[]): InvoiceAuditRes
 
   const summaryBullets = findings
     .slice(0, 6)
-    .map((f) => `- Row ${f.rowIndex} (${f.vendor}, ${f.currency} ${f.amount.toFixed(2)}): ${f.reason}`)
+    .map(
+      (f) => `- Row ${f.rowIndex} (${f.vendor}, ${f.currency} ${f.amount.toFixed(2)}): ${f.reason}`
+    )
     .join('\n');
 
   const claimEmailDraft =

@@ -59,9 +59,9 @@ Maintain world-class architecture, clean folder boundaries, and consistent code 
 - Never leak stack traces, internal URLs, or provider error payloads to clients.
 
 ## 5. UI, Accessibility & SEO Standards
-- **Theme**: Maintain **Obsidian Sapphire** (`#05070E` canvas, `#0B101C` surface, `#121A30` elevated, `#F5F7FB` ink, `#3B82F6` / `#60A5FA` / `#93C5FD` sapphire accents). No unrequested white theme or neon rainbow regressions.
+- **Theme**: Maintain **Aurora Porcelain / Teal Architectural Glass** (`#EFF5F7` canvas, `rgba(255,255,255,0.78)` glass surface, `#EDF4F6` surface-2, `#07212B` ink, `#0C7C92` / `#18C4D8` teal accents, matching `src/styles/globals.css`). Never regress to unrequested dark-neon styles; add dark-mode tokens intentionally via CSS variables when requested.
 - **Tailwind v3**: Never use unbracketed non-standard opacity suffixes (e.g., `/12`, `/68`, `/98`); use standard steps (`/10`, `/15`, `/70`, `/95`) or bracketed values (`/[0.12]`).
-- **Accessibility**: Exactly **one** `<main>` landmark per page (owned by `src/app/layout.tsx` — pages use `<div>`). Maintain WCAG AA contrast (`>= 4.5:1`; avoid `#64748B` for normal text on dark backgrounds), skip-to-content link, keyboard `Escape` support, ARIA roles/attributes (`role="dialog"`, `aria-expanded`, `aria-controls`), and `<MotionConfig reducedMotion="user">`.
+- **Accessibility**: Exactly **one** `<main>` landmark per page (owned by `src/app/layout.tsx` — pages use `<div>`). Maintain WCAG AA contrast (`>= 4.5:1`), skip-to-content link, keyboard `Escape` support, ARIA roles/attributes (`role="dialog"`, `aria-expanded`, `aria-controls`), and `<MotionConfig reducedMotion="user">`.
 - **SEO**: Single clean `| Astras AI` suffix (concise `<title>`), route-specific `canonical` (no root bleed), `hreflang` only where alternate URLs exist, explicit dynamic `/opengraph-image` metadata, `BreadcrumbJsonLd` + appropriate schema, no `noindex` pages in `sitemap.ts`, and never block `/_next/` in `robots.ts`.
 - **Integrity**: Never fabricate client metrics, testimonials, reviews, ratings, founder credentials, or awards.
 

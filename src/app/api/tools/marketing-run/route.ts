@@ -35,7 +35,9 @@ export async function POST(req: Request) {
     const settings = await getSystemSettings();
     if (settings.agentEnabled === false && !isAdmin) {
       return NextResponse.json(
-        { error: 'AI campaign generation is currently paused. Instant templates remain available.' },
+        {
+          error: 'AI campaign generation is currently paused. Instant templates remain available.',
+        },
         { status: 503 }
       );
     }
@@ -46,7 +48,11 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance && !isAdmin) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
       { status: 503, headers: { 'Retry-After': String(maintenance.retryAfter) } }
     );
   }
@@ -67,9 +73,18 @@ export async function POST(req: Request) {
   }
 
   const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 25 : 8;
-  const quota = await checkRateLimit(`mkt-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `mkt-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
-    return rateLimitedResponse('Daily AI campaign limit reached. Instant templates remain available.', quota.retryAfter);
+    return rateLimitedResponse(
+      'Daily AI campaign limit reached. Instant templates remain available.',
+      quota.retryAfter
+    );
   }
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
@@ -83,19 +98,25 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('gemini', req.signal);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
     }
-    return rateLimitedResponse('Campaign generator is busy right now. Try Instant Kit or retry shortly.', budget.retryAfter);
+    return rateLimitedResponse(
+      'Campaign generator is busy right now. Try Instant Kit or retry shortly.',
+      budget.retryAfter
+    );
   }
 
   let siteContext = '';
   if (parsed.data.websiteUrl) {
     const refUrl = normalizeReferenceUrl(parsed.data.websiteUrl);
     if (!refUrl.invalid && refUrl.url) {
-      const ref = await fetchReferenceSummary(refUrl.url).catch(() => ({ summary: null, note: '' }));
+      const ref = await fetchReferenceSummary(refUrl.url).catch(() => ({
+        summary: null,
+        note: '',
+      }));
       if (ref.summary) {
         siteContext = `<website_context>\nTitle: ${ref.summary.title}\nDescription: ${ref.summary.metaDescription}\nHeadings: ${ref.summary.headings.slice(0, 6).join(', ')}\n</website_context>`;
       }
@@ -197,7 +218,10 @@ ${siteContext}`;
       );
     }
 
-    return NextResponse.json({ result: validated.data }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(
+      { result: validated.data },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch {
     return NextResponse.json(
       { error: 'Campaign generation timed out. Try Instant Kit or a shorter brief.' },

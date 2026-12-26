@@ -51,12 +51,18 @@ function parseDelimitedText(text: string, delim: '\t' | ','): string[][] {
  * Local client-safe parser turning CSV, TSV, or structured plain text/Markdown
  * into a canonical DocDocument ready for instant CSV/MD or PDF/XLSX/DOCX export.
  */
-export function parseTextToDocument(raw: string, fallbackTitle = 'Astras AI Document'): DocDocument {
+export function parseTextToDocument(
+  raw: string,
+  fallbackTitle = 'Astras AI Document'
+): DocDocument {
   const text = raw.trim().slice(0, 25_000);
   const title = fallbackTitle.trim().slice(0, 120) || 'Astras AI Document';
 
   if (!text) {
-    return { title, sections: [{ heading: 'Summary', paragraphs: ['No content provided.'], bullets: [] }] };
+    return {
+      title,
+      sections: [{ heading: 'Summary', paragraphs: ['No content provided.'], bullets: [] }],
+    };
   }
 
   // Detect CSV / TSV table first (quote-aware!)
@@ -98,7 +104,11 @@ export function parseTextToDocument(raw: string, fallbackTitle = 'Astras AI Docu
       if (current.paragraphs.length > 0 || current.bullets.length > 0 || current.table) {
         sections.push(current);
       }
-      current = { heading: line.replace(/^#{1,3}\s+/, '').slice(0, 120), paragraphs: [], bullets: [] };
+      current = {
+        heading: line.replace(/^#{1,3}\s+/, '').slice(0, 120),
+        paragraphs: [],
+        bullets: [],
+      };
       continue;
     }
     if (/^[-*•]\s+/.test(line)) {
@@ -113,7 +123,10 @@ export function parseTextToDocument(raw: string, fallbackTitle = 'Astras AI Docu
 
   return {
     title,
-    sections: sections.length > 0 ? sections.slice(0, 30) : [{ heading: 'Overview', paragraphs: [text.slice(0, 1500)], bullets: [] }],
+    sections:
+      sections.length > 0
+        ? sections.slice(0, 30)
+        : [{ heading: 'Overview', paragraphs: [text.slice(0, 1500)], bullets: [] }],
   };
 }
 

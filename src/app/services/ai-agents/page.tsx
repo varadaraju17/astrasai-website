@@ -218,7 +218,11 @@ export default function AIAgentsPage() {
                 },
               ].map((item, idx) => {
                 const cardVariant =
-                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                  idx % 3 === 0
+                    ? 'porcelain-sky'
+                    : idx % 3 === 1
+                      ? 'porcelain-mint'
+                      : 'porcelain-amber';
                 const iconTone =
                   idx % 3 === 0
                     ? 'bg-sky-100/90 border-sky-200/80 text-sky-700'
@@ -226,14 +230,20 @@ export default function AIAgentsPage() {
                       ? 'bg-emerald-100/90 border-emerald-200/80 text-emerald-700'
                       : 'bg-amber-100/90 border-amber-200/80 text-amber-700';
                 const linkTone =
-                  idx % 3 === 0 ? 'text-sky-700' : idx % 3 === 1 ? 'text-emerald-700' : 'text-amber-700';
+                  idx % 3 === 0
+                    ? 'text-sky-700'
+                    : idx % 3 === 1
+                      ? 'text-emerald-700'
+                      : 'text-amber-700';
                 return (
                   <div
                     key={item.title}
                     className={`group flex flex-col justify-between p-7 rounded-2xl hover:-translate-y-0.5 ${cardVariant}`}
                   >
                     <div>
-                      <div className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border mb-5 ${iconTone}`}>
+                      <div
+                        className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border mb-5 ${iconTone}`}
+                      >
                         <item.icon className="w-5 h-5" />
                       </div>
                       <h3 className="text-lg font-bold text-slate-900 mb-2.5">{item.title}</h3>
@@ -247,7 +257,8 @@ export default function AIAgentsPage() {
                         href="/contact"
                         className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
                       >
-                        Integrate <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        Integrate{' '}
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                       </Link>
                     </div>
                   </div>

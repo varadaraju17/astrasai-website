@@ -43,7 +43,10 @@ export default function ObsidianHome() {
       <HomePillarsSection />
 
       {/* CAPABILITIES — Frosted Glass Card Grid */}
-      <section id="services" className="relative py-20 border-y border-[#07212B]/10 bg-white/40 backdrop-blur-sm">
+      <section
+        id="services"
+        className="relative py-20 border-y border-[#07212B]/10 bg-white/40 backdrop-blur-sm"
+      >
         <div className="max-w-[1260px] mx-auto px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div className="space-y-2">
@@ -52,8 +55,8 @@ export default function ObsidianHome() {
               </p>
               <h2 className="font-bold text-3xl sm:text-4xl tracking-[-0.035em] text-[#07212B]">
                 Shipped by engineers,{' '}
-                <span className="font-editorial italic font-normal text-[#0C7C92]">powered</span>{' '}
-                by AI.
+                <span className="font-editorial italic font-normal text-[#0C7C92]">powered</span> by
+                AI.
               </h2>
             </div>
 
@@ -63,8 +66,9 @@ export default function ObsidianHome() {
                   key={tab}
                   type="button"
                   onClick={() => setSuite(tab)}
-                  className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${suite === tab ? 'text-white' : 'text-[#385763] hover:text-[#07212B]'
-                    }`}
+                  className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    suite === tab ? 'text-white' : 'text-[#385763] hover:text-[#07212B]'
+                  }`}
                 >
                   {suite === tab && (
                     <motion.span
@@ -92,7 +96,11 @@ export default function ObsidianHome() {
             >
               {services.map((s, idx) => {
                 const cardVariant =
-                  idx % 3 === 0 ? 'porcelain-sky' : idx % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber';
+                  idx % 3 === 0
+                    ? 'porcelain-sky'
+                    : idx % 3 === 1
+                      ? 'porcelain-mint'
+                      : 'porcelain-amber';
                 const badgeTint =
                   idx % 3 === 0
                     ? 'bg-sky-100/90 text-sky-700 border-sky-200/80'
@@ -124,7 +132,9 @@ export default function ObsidianHome() {
                       </span>
                     </div>
                     <div className="p-5 flex flex-col flex-1 gap-2.5">
-                      <span className={`w-fit px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-semibold ${badgeTint}`}>
+                      <span
+                        className={`w-fit px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-semibold ${badgeTint}`}
+                      >
                         {s.meta}
                       </span>
                       <h3 className="font-bold text-[16px] text-slate-900 leading-snug">
@@ -133,7 +143,9 @@ export default function ObsidianHome() {
                       <p className="text-[13px] text-slate-600 leading-relaxed flex-1 line-clamp-2">
                         {s.desc}
                       </p>
-                      <span className={`pt-2.5 mt-1 border-t border-slate-200/70 text-xs font-semibold inline-flex items-center justify-between ${linkTone}`}>
+                      <span
+                        className={`pt-2.5 mt-1 border-t border-slate-200/70 text-xs font-semibold inline-flex items-center justify-between ${linkTone}`}
+                      >
                         <span>Explore solution</span>
                         <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                       </span>
@@ -170,8 +182,9 @@ export default function ObsidianHome() {
                     key={f.id}
                     type="button"
                     onClick={() => setActiveFeature(idx)}
-                    className={`p-5 text-left border-b border-r border-[#07212B]/10 transition-colors relative ${isActive ? 'bg-[#EFF5F7]/90' : 'hover:bg-[#EFF5F7]/50'
-                      }`}
+                    className={`p-5 text-left border-b border-r border-[#07212B]/10 transition-colors relative ${
+                      isActive ? 'bg-[#EFF5F7]/90' : 'hover:bg-[#EFF5F7]/50'
+                    }`}
                   >
                     {isActive && (
                       <motion.span
@@ -182,10 +195,11 @@ export default function ObsidianHome() {
                     )}
                     <div className="flex items-center justify-between mb-3">
                       <span
-                        className={`w-8 h-8 rounded-lg border flex items-center justify-center ${isActive
-                          ? 'border-[#07212B] bg-[#07212B] text-white'
-                          : 'border-[#07212B]/10 bg-white/80 text-[#0C7C92]'
-                          }`}
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
+                          isActive
+                            ? 'border-[#07212B] bg-[#07212B] text-white'
+                            : 'border-[#07212B]/10 bg-white/80 text-[#0C7C92]'
+                        }`}
                       >
                         <Icon className="w-4 h-4" />
                       </span>

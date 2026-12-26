@@ -100,7 +100,13 @@ export async function POST(req: Request) {
   }
 
   const dailyLimit = isAdmin ? 50 : user.plan === 'pro' ? 25 : 5;
-  const quota = await checkRateLimit(`tts-day:${getUtcDayBucket()}`, user.uid, dailyLimit, 86_400, req.signal);
+  const quota = await checkRateLimit(
+    `tts-day:${getUtcDayBucket()}`,
+    user.uid,
+    dailyLimit,
+    86_400,
+    req.signal
+  );
   if (!quota.ok) {
     return rateLimitedResponse('Daily MP3 synthesis limit reached.', quota.retryAfter);
   }

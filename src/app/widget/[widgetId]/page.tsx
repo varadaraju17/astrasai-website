@@ -9,11 +9,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function RagWidgetPage({
-  params,
-}: {
-  params: Promise<{ widgetId: string }>;
-}) {
+export default async function RagWidgetPage({ params }: { params: Promise<{ widgetId: string }> }) {
   const { widgetId } = await params;
   const db = getAdminDb();
 

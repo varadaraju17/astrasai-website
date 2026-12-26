@@ -36,7 +36,8 @@ export function trimHistory(
 ): ChatMessage[] {
   const normalized: ChatMessage[] = [];
   for (const msg of history) {
-    const rawText = msg.role === 'assistant' ? sanitizeAssistantTurn(msg.content) : msg.content.trim();
+    const rawText =
+      msg.role === 'assistant' ? sanitizeAssistantTurn(msg.content) : msg.content.trim();
     if (!rawText) continue;
 
     // Coalesce consecutive same-role turns so providers receive alternating roles.

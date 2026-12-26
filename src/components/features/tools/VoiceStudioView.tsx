@@ -103,7 +103,10 @@ export default function VoiceStudioView() {
       const list = window.speechSynthesis.getVoices();
       setSystemVoices(list);
       if (!selectedSystemVoice && list.length > 0) {
-        const preferred = list.find((v) => v.lang.startsWith('en-IN')) || list.find((v) => v.lang.startsWith('en')) || list[0];
+        const preferred =
+          list.find((v) => v.lang.startsWith('en-IN')) ||
+          list.find((v) => v.lang.startsWith('en')) ||
+          list[0];
         setSelectedSystemVoice(preferred.name);
       }
     };
@@ -148,7 +151,9 @@ export default function VoiceStudioView() {
       return;
     }
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setSttError('Microphone recording is not supported in this browser. Upload an audio file instead.');
+      setSttError(
+        'Microphone recording is not supported in this browser. Upload an audio file instead.'
+      );
       return;
     }
     try {
@@ -354,7 +359,9 @@ export default function VoiceStudioView() {
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0F172A] truncate">{audioFile.name}</p>
+                    <p className="text-xs font-semibold text-[#0F172A] truncate">
+                      {audioFile.name}
+                    </p>
                     <p className="text-[11px] font-mono text-[#475569]">
                       {formatBytes(audioFile.size)}
                     </p>
@@ -400,8 +407,12 @@ export default function VoiceStudioView() {
                 <div className="w-11 h-11 rounded-2xl border border-cyan-200 bg-cyan-50 flex items-center justify-center mx-auto mb-3">
                   <Upload className="w-5 h-5 text-cyan-700" />
                 </div>
-                <p className="text-sm font-semibold text-[#0F172A]">Drop audio or click to browse</p>
-                <p className="text-xs text-[#475569] mt-1">MP3, WAV, M4A, WebM, or OGG (up to 3.5 MB)</p>
+                <p className="text-sm font-semibold text-[#0F172A]">
+                  Drop audio or click to browse
+                </p>
+                <p className="text-xs text-[#475569] mt-1">
+                  MP3, WAV, M4A, WebM, or OGG (up to 3.5 MB)
+                </p>
               </div>
             )}
 
@@ -498,7 +509,11 @@ export default function VoiceStudioView() {
                       onClick={() => void copyTranscript()}
                       className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1.5"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
                       {copied ? 'Copied' : 'Copy'}
                     </button>
                     <button
@@ -605,7 +620,11 @@ export default function VoiceStudioView() {
                 onClick={handleBrowserSpeak}
                 className="w-full px-4 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
               >
-                {speaking ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                {speaking ? (
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                )}
                 {speaking ? 'Stop Playback' : 'Play Preview'}
               </button>
             </div>

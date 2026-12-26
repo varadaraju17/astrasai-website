@@ -22,10 +22,11 @@ const serverEnvSchema = z.object({
   ADMIN_EMAILS: z.string().optional().default(''),
   DEMO_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().max(100_000).default(200),
   ASK_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().max(500_000).default(1500),
-  GEMINI_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(800),
-  GROQ_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(1500),
-  OPENROUTER_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(400),
-  CLOUDFLARE_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(300),
+  GEMINI_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(500),
+  GROQ_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(300),
+  OPENROUTER_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(50),
+  CLOUDFLARE_PROVIDER_DAILY_LIMIT: z.coerce.number().int().positive().max(1_000_000).default(100),
+  ALLOW_PAID_INFERENCE: z.enum(['true', 'false']).optional().default('false'),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

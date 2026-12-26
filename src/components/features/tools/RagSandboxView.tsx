@@ -225,7 +225,9 @@ export default function RagSandboxView() {
 
   const handleBuildVectorIndex = async (): Promise<Map<number, number[]>> => {
     if (!profile) {
-      setError('Sign in to enable semantic search. Instant keyword search + table analytics work without sign-in.');
+      setError(
+        'Sign in to enable semantic search. Instant keyword search + table analytics work without sign-in.'
+      );
       return vectorsMapRef.current;
     }
     if (!consent) {
@@ -316,7 +318,9 @@ export default function RagSandboxView() {
     if (!pendingImage) return;
     setError('');
     if (!profile) {
-      setError('Sign in to extract text from images. PDF, Excel, Word, CSV, TXT, and MD work right away.');
+      setError(
+        'Sign in to extract text from images. PDF, Excel, Word, CSV, TXT, and MD work right away.'
+      );
       return;
     }
     if (!imageConsent) {
@@ -505,7 +509,9 @@ export default function RagSandboxView() {
     }
 
     if (!profile) {
-      setError('Sign in to generate live AI answers. Instant retrieval & table analytics work without sign-in.');
+      setError(
+        'Sign in to generate live AI answers. Instant retrieval & table analytics work without sign-in.'
+      );
       return;
     }
     if (!consent) {
@@ -629,9 +635,14 @@ export default function RagSandboxView() {
         return;
       }
 
-      const data = (await res.json().catch(() => null)) as { answer?: string; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as {
+        answer?: string;
+        error?: string;
+      } | null;
       if (!res.ok || !data?.answer) {
-        setError(data?.error || 'Could not generate an AI answer. Showing top source passage instead.');
+        setError(
+          data?.error || 'Could not generate an AI answer. Showing top source passage instead.'
+        );
         setMessages((prev) => [
           ...prev,
           {
@@ -795,235 +806,247 @@ export default function RagSandboxView() {
                 consent={consent}
               />
             ) : (
-            <div className="flex flex-col min-h-[560px] bg-white">
-              <RagFeedbackExportBar
-                messages={messages}
-                sourceNames={enabledDocs.map((d) => d.name)}
-                onError={setError}
-              />
+              <div className="flex flex-col min-h-[560px] bg-white">
+                <RagFeedbackExportBar
+                  messages={messages}
+                  sourceNames={enabledDocs.map((d) => d.name)}
+                  onError={setError}
+                />
 
-              <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
-                {messages.length === 0 ? (
-                  <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
-                    <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
-                      <StudioMark kind="rag" className="w-8 h-8" />
+                <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
+                  {messages.length === 0 ? (
+                    <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
+                      <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
+                        <StudioMark kind="rag" className="w-8 h-8" />
+                      </div>
+                      <h3 className="text-base font-bold text-[#0F172A]">
+                        Test your knowledge agent
+                      </h3>
+                      <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
+                        Add one or more PDF, Excel, Word, CSV, text, or image files on the left. Ask
+                        questions, run exact table counts, or click any citation pill to inspect
+                        highlighted quotes.
+                      </p>
+                      {enabledDocs.length > 0 && (
+                        <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
+                          {starterQuestions.map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => void submitQuestion(s)}
+                              className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <h3 className="text-base font-bold text-[#0F172A]">Test your knowledge agent</h3>
-                    <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
-                      Add one or more PDF, Excel, Word, CSV, text, or image files on the left. Ask
-                      questions, run exact table counts, or click any citation pill to inspect
-                      highlighted quotes.
-                    </p>
-                    {enabledDocs.length > 0 && (
-                      <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
-                        {starterQuestions.map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => void submitQuestion(s)}
-                            className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
-                          >
-                            {s}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  messages.map((m) =>
-                    m.role === 'user' ? (
-                      <div key={m.id} className="flex justify-end">
-                        <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
-                          {m.content}
+                  ) : (
+                    messages.map((m) =>
+                      m.role === 'user' ? (
+                        <div key={m.id} className="flex justify-end">
+                          <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
+                            {m.content}
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div key={m.id} className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
-                          <StudioMark kind="rag" className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
-                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
-                                <Sparkles className="w-3 h-3" />
-                                {m.badge || 'Grounded Answer'}
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  aria-label="Helpful answer"
-                                  onClick={() =>
-                                    setMessages((prev) =>
-                                      prev.map((x) => (x.id === m.id ? { ...x, feedback: 'up' } : x))
-                                    )
-                                  }
-                                  className={`p-1 rounded-md transition-colors ${
-                                    m.feedback === 'up'
-                                      ? 'text-emerald-700 bg-emerald-50'
-                                      : 'text-[#475569] hover:text-[#0F172A]'
-                                  }`}
-                                >
-                                  <ThumbsUp className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label="Needs improvement"
-                                  onClick={() =>
-                                    setMessages((prev) =>
-                                      prev.map((x) => (x.id === m.id ? { ...x, feedback: 'down' } : x))
-                                    )
-                                  }
-                                  className={`p-1 rounded-md transition-colors ${
-                                    m.feedback === 'down'
-                                      ? 'text-amber-700 bg-amber-50'
-                                      : 'text-[#475569] hover:text-[#0F172A]'
-                                  }`}
-                                >
-                                  <ThumbsDown className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void navigator.clipboard.writeText(m.content);
-                                    setCopiedId(m.id);
-                                    window.setTimeout(
-                                      () => setCopiedId((prev) => (prev === m.id ? null : prev)),
-                                      1500
-                                    );
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
-                                >
-                                  {copiedId === m.id ? (
-                                    <Check className="w-3 h-3 text-emerald-700" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" />
-                                  )}
-                                </button>
+                      ) : (
+                        <div key={m.id} className="flex items-start gap-3">
+                          <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
+                            <StudioMark kind="rag" className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
+                              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
+                                  <Sparkles className="w-3 h-3" />
+                                  {m.badge || 'Grounded Answer'}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    aria-label="Helpful answer"
+                                    onClick={() =>
+                                      setMessages((prev) =>
+                                        prev.map((x) =>
+                                          x.id === m.id ? { ...x, feedback: 'up' } : x
+                                        )
+                                      )
+                                    }
+                                    className={`p-1 rounded-md transition-colors ${
+                                      m.feedback === 'up'
+                                        ? 'text-emerald-700 bg-emerald-50'
+                                        : 'text-[#475569] hover:text-[#0F172A]'
+                                    }`}
+                                  >
+                                    <ThumbsUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Needs improvement"
+                                    onClick={() =>
+                                      setMessages((prev) =>
+                                        prev.map((x) =>
+                                          x.id === m.id ? { ...x, feedback: 'down' } : x
+                                        )
+                                      )
+                                    }
+                                    className={`p-1 rounded-md transition-colors ${
+                                      m.feedback === 'down'
+                                        ? 'text-amber-700 bg-amber-50'
+                                        : 'text-[#475569] hover:text-[#0F172A]'
+                                    }`}
+                                  >
+                                    <ThumbsDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void navigator.clipboard.writeText(m.content);
+                                      setCopiedId(m.id);
+                                      window.setTimeout(
+                                        () => setCopiedId((prev) => (prev === m.id ? null : prev)),
+                                        1500
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
+                                  >
+                                    {copiedId === m.id ? (
+                                      <Check className="w-3 h-3 text-emerald-700" />
+                                    ) : (
+                                      <Copy className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                </div>
                               </div>
+
+                              {m.content ? (
+                                <RagAnswerContent
+                                  content={m.content}
+                                  onCitationClick={(srcId) =>
+                                    openCitation(m.queryContext || '', m.sources || [], srcId)
+                                  }
+                                />
+                              ) : (
+                                <p className="text-xs text-[#475569] inline-flex items-center gap-2">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
+                                  Streaming grounded response…
+                                </p>
+                              )}
+
+                              {m.suggestions && m.suggestions.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {m.suggestions.map((s) => (
+                                    <button
+                                      key={s}
+                                      type="button"
+                                      onClick={() => void submitQuestion(s)}
+                                      className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
+                                    >
+                                      {s}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
 
-                            {m.content ? (
-                              <RagAnswerContent
-                                content={m.content}
-                                onCitationClick={(srcId) =>
-                                  openCitation(m.queryContext || '', m.sources || [], srcId)
-                                }
-                              />
-                            ) : (
-                              <p className="text-xs text-[#475569] inline-flex items-center gap-2">
-                                <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
-                                Streaming grounded response…
-                              </p>
+                            {m.verification && (
+                              <div
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
+                                  m.verification.status === 'verified'
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : m.verification.status === 'partial'
+                                      ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
+                                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                <ShieldCheck className="w-3 h-3" />
+                                {m.verification.status === 'verified'
+                                  ? `Verified (${m.verification.faithfulnessScore}%)`
+                                  : m.verification.status === 'partial'
+                                    ? `Partial Check (${m.verification.faithfulnessScore}%)`
+                                    : `Review Needed (${m.verification.faithfulnessScore}%)`}
+                              </div>
                             )}
 
-                            {m.suggestions && m.suggestions.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {m.suggestions.map((s) => (
-                                  <button
-                                    key={s}
-                                    type="button"
-                                    onClick={() => void submitQuestion(s)}
-                                    className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
-                                  >
-                                    {s}
-                                  </button>
-                                ))}
-                              </div>
+                            {m.sources && m.sources.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openCitation(m.queryContext || '', m.sources || [], null)
+                                }
+                                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
+                              >
+                                <FileText className="w-3 h-3 text-cyan-700" />
+                                Inspect {m.sources.length} highlighted source
+                                {m.sources.length === 1 ? '' : 's'}
+                              </button>
                             )}
                           </div>
-
-                          {m.verification && (
-                            <div
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
-                                m.verification.status === 'verified'
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : m.verification.status === 'partial'
-                                    ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
-                                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              <ShieldCheck className="w-3 h-3" />
-                              {m.verification.status === 'verified'
-                                ? `Verified (${m.verification.faithfulnessScore}%)`
-                                : m.verification.status === 'partial'
-                                  ? `Partial Check (${m.verification.faithfulnessScore}%)`
-                                  : `Review Needed (${m.verification.faithfulnessScore}%)`}
-                            </div>
-                          )}
-
-                          {m.sources && m.sources.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => openCitation(m.queryContext || '', m.sources || [], null)}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
-                            >
-                              <FileText className="w-3 h-3 text-cyan-700" />
-                              Inspect {m.sources.length} highlighted source
-                              {m.sources.length === 1 ? '' : 's'}
-                            </button>
-                          )}
                         </div>
-                      </div>
+                      )
                     )
-                  )
-                )}
-                <div ref={threadEndRef} />
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitQuestion(question);
-                }}
-                className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
-              >
-                {error && (
-                  <div
-                    role="alert"
-                    className="p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{error}</span>
-                  </div>
-                )}
-                {messages.length > 0 && starterQuestions.length > 0 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
-                      Suggested:
-                    </span>
-                    {starterQuestions.slice(0, 4).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        disabled={loading}
-                        onClick={() => void submitQuestion(s)}
-                        className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="flex gap-2.5">
-                  <input
-                    type="text"
-                    placeholder="Ask across all active documents (or request counts/totals)..."
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
-                  />
-                  <button
-                    type="submit"
-                    disabled={loading || !question.trim()}
-                    className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
-                  >
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    Ask
-                  </button>
+                  )}
+                  <div ref={threadEndRef} />
                 </div>
-              </form>
-            </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitQuestion(question);
+                  }}
+                  className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
+                >
+                  {error && (
+                    <div
+                      role="alert"
+                      className="p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+                  {messages.length > 0 && starterQuestions.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
+                        Suggested:
+                      </span>
+                      {starterQuestions.slice(0, 4).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void submitQuestion(s)}
+                          className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2.5">
+                    <input
+                      type="text"
+                      placeholder="Ask across all active documents (or request counts/totals)..."
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                      className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || !question.trim()}
+                      className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
+                    >
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-4 h-4" />
+                      )}
+                      Ask
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
           </WindowChrome>
         </div>

@@ -45,43 +45,43 @@ const SUGGESTIONS: Array<{
   command: string;
   kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'rag';
 }> = [
-    {
-      title: 'Generate an HD image',
-      desc: 'Studio visuals right in chat',
-      command: 'generate an image of a modern luxury dental clinic interior with warm natural light',
-      kind: 'brand',
-    },
-    {
-      title: 'Audit a website SEO',
-      desc: '10 technical checks & score',
-      command: '/seo https://astrasai.in',
-      kind: 'seo',
-    },
-    {
-      title: 'Inspect any webpage',
-      desc: 'Title, nav, headings & colors',
-      command: '/fetch https://astrasai.in',
-      kind: 'brand',
-    },
-    {
-      title: 'Verify a claim',
-      desc: 'Quotes & primary-source links',
-      command: '/verify India exports grew 12% in 2026 according to a report.',
-      kind: 'evidence',
-    },
-    {
-      title: 'Format CSV into table',
-      desc: 'Clean structured preview',
-      command: '/doc Name,Role,Location\nAsha,Founder,Bangalore\nRohan,Lead,Mumbai',
-      kind: 'docs',
-    },
-    {
-      title: 'Plan a marketing campaign',
-      desc: 'Strategy, hooks & content ideas',
-      command: 'Create a 7-day Instagram content plan to get leads for an AI agency in Bangalore.',
-      kind: 'rag',
-    },
-  ];
+  {
+    title: 'Generate an HD image',
+    desc: 'Studio visuals right in chat',
+    command: 'generate an image of a modern luxury dental clinic interior with warm natural light',
+    kind: 'brand',
+  },
+  {
+    title: 'Audit a website SEO',
+    desc: '10 technical checks & score',
+    command: '/seo https://astrasai.in',
+    kind: 'seo',
+  },
+  {
+    title: 'Inspect any webpage',
+    desc: 'Title, nav, headings & colors',
+    command: '/fetch https://astrasai.in',
+    kind: 'brand',
+  },
+  {
+    title: 'Verify a claim',
+    desc: 'Quotes & primary-source links',
+    command: '/verify India exports grew 12% in 2026 according to a report.',
+    kind: 'evidence',
+  },
+  {
+    title: 'Format CSV into table',
+    desc: 'Clean structured preview',
+    command: '/doc Name,Role,Location\nAsha,Founder,Bangalore\nRohan,Lead,Mumbai',
+    kind: 'docs',
+  },
+  {
+    title: 'Plan a marketing campaign',
+    desc: 'Strategy, hooks & content ideas',
+    command: 'Create a 7-day Instagram content plan to get leads for an AI agency in Bangalore.',
+    kind: 'rag',
+  },
+];
 
 interface ChatEntry {
   id: string;
@@ -408,7 +408,10 @@ export default function AgentWorkspace() {
           { role: 'user', content: e.userMessage.slice(0, 1200) },
         ];
         if (e.response?.cardType === 'markdown') {
-          turns.push({ role: 'assistant', content: String(e.response.data.content || '').slice(0, 1500) });
+          turns.push({
+            role: 'assistant',
+            content: String(e.response.data.content || '').slice(0, 1500),
+          });
         }
         return turns;
       });
@@ -545,10 +548,14 @@ export default function AgentWorkspace() {
                 href={skill.studioHref}
                 className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:bg-white transition-all ${hoverClass}`}
               >
-                <span className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${iconBg}`}>
+                <span
+                  className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${iconBg}`}
+                >
                   <StudioMark kind={SKILL_MARK[skill.id]} className="w-3.5 h-3.5" />
                 </span>
-                <span className={`text-[13px] font-medium text-slate-700 truncate flex-1 ${textHover}`}>
+                <span
+                  className={`text-[13px] font-medium text-slate-700 truncate flex-1 ${textHover}`}
+                >
                   {skill.name}
                 </span>
                 <ArrowUpRight className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
@@ -622,8 +629,8 @@ export default function AgentWorkspace() {
                   How can I help <span className="aurora-text">today?</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-[#475569] max-w-md mx-auto">
-                  Ask anything, audit a website, verify claims, format spreadsheets, or jump straight
-                  into a studio.
+                  Ask anything, audit a website, verify claims, format spreadsheets, or jump
+                  straight into a studio.
                 </p>
               </div>
 

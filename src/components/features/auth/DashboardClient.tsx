@@ -290,7 +290,8 @@ export default function DashboardClient() {
           {!profile.onboardingCompleted && activeTab !== 'profile' && (
             <div className="rounded-xl porcelain-sky px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-sky-900">
-                Finish setting up your profile (company, phone, and role) to personalize your workspace.
+                Finish setting up your profile (company, phone, and role) to personalize your
+                workspace.
               </p>
               <button
                 type="button"
@@ -373,7 +374,9 @@ export default function DashboardClient() {
                   navigateWithDocumentPolicy('/');
                 } catch {
                   setSigningOut(false);
-                  throw new Error('Account deleted, but sign-out could not finish. Please try again.');
+                  throw new Error(
+                    'Account deleted, but sign-out could not finish. Please try again.'
+                  );
                 }
               }}
             />

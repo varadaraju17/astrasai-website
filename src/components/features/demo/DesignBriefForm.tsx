@@ -2,7 +2,16 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowUpRight, CheckCircle2, Download, Globe, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  Globe,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import type { ReferenceMode, ThemeMode } from '@/types';
 import ColorThemePicker from '@/components/features/demo/ColorThemePicker';
 import LogoUploader from '@/components/features/demo/LogoUploader';
@@ -227,10 +236,11 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
           {referenceNotice && (
             <div
               role="status"
-              className={`mt-2.5 p-2.5 rounded-xl border text-[11px] flex items-start gap-2 leading-snug ${referenceNotice.status === 'used'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-amber-200 bg-amber-50 text-amber-800'
-                }`}
+              className={`mt-2.5 p-2.5 rounded-xl border text-[11px] flex items-start gap-2 leading-snug ${
+                referenceNotice.status === 'used'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <div className="space-y-1 min-w-0">
@@ -250,10 +260,11 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
                 type="button"
                 aria-pressed={referenceMode === 'preserve'}
                 onClick={() => setReferenceMode('preserve')}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${referenceMode === 'preserve'
-                  ? 'bg-[#07212B] text-white'
-                  : 'text-[#475569] hover:text-[#0F172A]'
-                  }`}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
+                  referenceMode === 'preserve'
+                    ? 'bg-[#07212B] text-white'
+                    : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
               >
                 Keep Original Copy
               </button>
@@ -261,10 +272,11 @@ export default function DesignBriefForm(props: DesignBriefFormProps) {
                 type="button"
                 aria-pressed={referenceMode === 'rewrite'}
                 onClick={() => setReferenceMode('rewrite')}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${referenceMode === 'rewrite'
-                  ? 'bg-[#07212B] text-white'
-                  : 'text-[#475569] hover:text-[#0F172A]'
-                  }`}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-medium transition-colors ${
+                  referenceMode === 'rewrite'
+                    ? 'bg-[#07212B] text-white'
+                    : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
               >
                 Rewrite &amp; Modernize
               </button>

@@ -137,11 +137,7 @@ const Navbar = () => {
           aria-label="Primary"
           className="hidden lg:flex items-center gap-0.5 p-1 rounded-xl bg-slate-100/70 border border-slate-200/70"
         >
-          <div
-            className="relative"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-          >
+          <div className="relative" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
             <button
               type="button"
               onClick={() => setIsServicesOpen((prev) => !prev)}

@@ -57,7 +57,10 @@ export async function generateDemoLocally(params: {
   const userPrompt = buildUserPrompt(params.input, referenceSummary);
   let remaining = (params.hasGemini ? GEMINI_FREE_MODELS.length : 0) + Number(params.hasOpenRouter);
   const budget = () =>
-    Math.max(1, Math.min(18_000, Math.floor((params.deadlineAt - Date.now()) / Math.max(1, remaining--))));
+    Math.max(
+      1,
+      Math.min(18_000, Math.floor((params.deadlineAt - Date.now()) / Math.max(1, remaining--)))
+    );
 
   if (params.hasGemini) {
     for (const model of GEMINI_FREE_MODELS) {

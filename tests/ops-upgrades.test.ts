@@ -7,7 +7,10 @@ import {
   isQStashConfigured,
   verifyQStashSignature,
 } from '@/lib/queue/qstash';
-import { getProviderBudgetSnapshot, resetInMemoryProviderBudgets } from '@/lib/security/providerBudget';
+import {
+  getProviderBudgetSnapshot,
+  resetInMemoryProviderBudgets,
+} from '@/lib/security/providerBudget';
 
 function signFakeQStashJwt(params: {
   secret: string;

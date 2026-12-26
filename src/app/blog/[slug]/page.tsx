@@ -175,7 +175,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <details
                   key={i}
                   className={`group rounded-2xl overflow-hidden ${
-                    i % 3 === 0 ? 'porcelain-sky' : i % 3 === 1 ? 'porcelain-mint' : 'porcelain-amber'
+                    i % 3 === 0
+                      ? 'porcelain-sky'
+                      : i % 3 === 1
+                        ? 'porcelain-mint'
+                        : 'porcelain-amber'
                   }`}
                 >
                   <summary className="flex items-center justify-between p-6 cursor-pointer list-none font-semibold text-slate-900 text-sm sm:text-base">

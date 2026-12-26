@@ -116,9 +116,7 @@ function parseNumericCell(raw: string): { value: number; currency: string } | nu
   // Ignore dates/timestamps/IDs with hyphens or colons
   if (/^\d{4}[-/]\d{2}|:/.test(trimmed)) return null;
   const currency = detectCellCurrency(trimmed);
-  const cleaned = trimmed
-    .replace(/\b(?:INR|Rs\.?|USD|EUR|GBP)\b/gi, '')
-    .replace(/[₹$,€£%\s]/g, '');
+  const cleaned = trimmed.replace(/\b(?:INR|Rs\.?|USD|EUR|GBP)\b/gi, '').replace(/[₹$,€£%\s]/g, '');
   if (!/^-?\d+(?:\.\d+)?$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? { value: n, currency } : null;

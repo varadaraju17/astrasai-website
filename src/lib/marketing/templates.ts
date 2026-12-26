@@ -91,10 +91,7 @@ export function buildInstantMarketingKit(params: {
           paragraphs: [
             `Run all 3 angles simultaneously for 5–7 days, pause the lowest click-through variant, and scale the winner.`,
           ],
-          bullets: [
-            `Primary Objective: ${goal.toUpperCase()}`,
-            `Audience Focus: ${audience}`,
-          ],
+          bullets: [`Primary Objective: ${goal.toUpperCase()}`, `Audience Focus: ${audience}`],
           table: {
             headers: ['Angle', 'Headline', 'Primary Copy', 'CTA'],
             rows: [
@@ -139,10 +136,30 @@ export function buildInstantMarketingKit(params: {
           table: {
             headers: ['Stage', 'Channel', 'Message / Asset', 'Conversion Action'],
             rows: [
-              ['1. Awareness', platform, 'Hook Reel + branded poster addressing the #1 pain point', 'Click profile or ad'],
-              ['2. Consideration', 'Landing Page / DM', `Clear breakdown of ${offer} + FAQs`, 'Download checklist or chat'],
-              ['3. Conversion', 'WhatsApp / Form', 'Fast quote, demo link, or limited-time starter offer', ctaVerb],
-              ['4. Retention', 'Follow-Up', '24-hour reminder + referral / upsell check-in', 'Repeat order / review'],
+              [
+                '1. Awareness',
+                platform,
+                'Hook Reel + branded poster addressing the #1 pain point',
+                'Click profile or ad',
+              ],
+              [
+                '2. Consideration',
+                'Landing Page / DM',
+                `Clear breakdown of ${offer} + FAQs`,
+                'Download checklist or chat',
+              ],
+              [
+                '3. Conversion',
+                'WhatsApp / Form',
+                'Fast quote, demo link, or limited-time starter offer',
+                ctaVerb,
+              ],
+              [
+                '4. Retention',
+                'Follow-Up',
+                '24-hour reminder + referral / upsell check-in',
+                'Repeat order / review',
+              ],
             ],
           },
         },

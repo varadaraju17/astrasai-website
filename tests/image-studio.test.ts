@@ -20,11 +20,17 @@ describe('AI Image Studio presets', () => {
   it('auto-detects logo, poster, product, and illustration intents without sabotaging text', () => {
     expect(IMAGE_STYLE_PRESETS.length).toBeGreaterThanOrEqual(8);
     expect(IMAGE_STARTER_PROMPTS.length).toBeGreaterThanOrEqual(4);
-    expect(resolveEffectiveStyle('create a logo for my company called "Astras AI"', 'auto')).toBe('logo');
+    expect(resolveEffectiveStyle('create a logo for my company called "Astras AI"', 'auto')).toBe(
+      'logo'
+    );
     // Explicit non-auto style selections are respected without silent override
-    expect(resolveEffectiveStyle('create a logo for Astras AI', 'studio_product')).toBe('studio_product');
+    expect(resolveEffectiveStyle('create a logo for Astras AI', 'studio_product')).toBe(
+      'studio_product'
+    );
     expect(resolveEffectiveStyle('Instagram sale poster FLAT 30% OFF', 'auto')).toBe('poster');
-    expect(resolveEffectiveStyle('matte black coffee pouch product photo', 'auto')).toBe('studio_product');
+    expect(resolveEffectiveStyle('matte black coffee pouch product photo', 'auto')).toBe(
+      'studio_product'
+    );
     expect(IMAGE_STYLE_PRESETS.find((s) => s.id === 'logo')?.suffix).not.toContain('no text');
   });
 });

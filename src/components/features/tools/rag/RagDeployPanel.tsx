@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, CloudUpload, Copy, Globe, Loader2, MessageSquare, Trash2, Users } from 'lucide-react';
+import {
+  Check,
+  CloudUpload,
+  Copy,
+  Globe,
+  Loader2,
+  MessageSquare,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
 import type { RagChunk } from '@/lib/agent/skills/ragEngine';
 import { ensureChunkVectors } from '@/lib/agent/rag/vectorClient';
@@ -179,7 +188,10 @@ export default function RagDeployPanel({
           active: true,
         }),
       });
-      const data = (await res.json().catch(() => null)) as { widget?: WidgetRec; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as {
+        widget?: WidgetRec;
+        error?: string;
+      } | null;
       if (!res.ok || !data?.widget) {
         setStatus(data?.error || 'Could not create widget.');
         return;
@@ -211,7 +223,8 @@ export default function RagDeployPanel({
     <div className="p-5 space-y-5 bg-white min-h-[540px]">
       {!profile && (
         <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
-          Sign in to sync cloud workspaces, create embeddable chat widgets, and manage captured leads.
+          Sign in to sync cloud workspaces, create embeddable chat widgets, and manage captured
+          leads.
         </div>
       )}
 
@@ -224,8 +237,8 @@ export default function RagDeployPanel({
               Cloud Knowledge Sync
             </h3>
             <p className="text-[11px] text-[#475569]">
-              Publish active documents for live website widgets &amp; WhatsApp assistants ({cloudWs.length} synced
-              workspace{cloudWs.length === 1 ? '' : 's'}).
+              Publish active documents for live website widgets &amp; WhatsApp assistants (
+              {cloudWs.length} synced workspace{cloudWs.length === 1 ? '' : 's'}).
             </p>
           </div>
           <button
@@ -234,7 +247,11 @@ export default function RagDeployPanel({
             onClick={() => void handleCloudSync()}
             className="px-3.5 py-2 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 transition-colors"
           >
-            {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
+            {syncing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <CloudUpload className="w-3.5 h-3.5" />
+            )}
             Sync to Cloud
           </button>
         </div>
@@ -287,7 +304,10 @@ export default function RagDeployPanel({
                 className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
               >
                 <span className="truncate font-medium text-[#0F172A] flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: w.primaryColor }} />
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: w.primaryColor }}
+                  />
                   {w.name}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -296,16 +316,23 @@ export default function RagDeployPanel({
                     onClick={() => void copySnippet(w)}
                     className="px-2.5 py-1 rounded-lg border border-slate-200 text-[10px] font-semibold text-cyan-800 inline-flex items-center gap-1"
                   >
-                    {copiedId === w.id ? <Check className="w-3 h-3 text-emerald-700" /> : <Copy className="w-3 h-3" />}
+                    {copiedId === w.id ? (
+                      <Check className="w-3 h-3 text-emerald-700" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
                     {copiedId === w.id ? 'Copied' : 'Copy Script'}
                   </button>
                   <button
                     type="button"
                     aria-label="Delete widget"
                     onClick={async () => {
-                      const res = await fetch(`/api/tools/rag-widgets?id=${encodeURIComponent(w.id)}`, {
-                        method: 'DELETE',
-                      });
+                      const res = await fetch(
+                        `/api/tools/rag-widgets?id=${encodeURIComponent(w.id)}`,
+                        {
+                          method: 'DELETE',
+                        }
+                      );
                       if (res.ok) setWidgets((prev) => prev.filter((x) => x.id !== w.id));
                     }}
                     className="p-1 text-[#475569] hover:text-rose-700"
@@ -347,7 +374,8 @@ export default function RagDeployPanel({
             <div className="max-h-24 overflow-y-auto space-y-1">
               {leads.slice(0, 5).map((l) => (
                 <div key={l.id} className="text-[10px] text-[#334155] truncate">
-                  <span className="font-semibold text-[#0F172A]">{l.name}</span> · {l.email || l.phone}
+                  <span className="font-semibold text-[#0F172A]">{l.name}</span> ·{' '}
+                  {l.email || l.phone}
                 </div>
               ))}
             </div>

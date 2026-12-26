@@ -2,7 +2,10 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
-import { isValidEmbeddingVector, searchFirestoreVectors } from '@/lib/agent/rag/firestoreVectorStore';
+import {
+  isValidEmbeddingVector,
+  searchFirestoreVectors,
+} from '@/lib/agent/rag/firestoreVectorStore';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
@@ -47,12 +50,14 @@ function parseExactOrigin(raw: string | null): string | null {
 }
 
 function isOriginAllowedForWidget(origin: string | null, allowedOrigins: string[]): boolean {
+  if (origin && SELF_ORIGINS.has(origin)) return true;
   if (allowedOrigins.length === 0) {
-    return true;
+    // Public iframe widget (/widget/[id]) submits same-origin from SELF_ORIGINS;
+    // block unallowlisted arbitrary cross-origin API calls by default.
+    return !origin;
   }
   // Reject missing Origin when the widget defines an explicit allowlist
   if (!origin) return false;
-  if (SELF_ORIGINS.has(origin)) return true;
   return allowedOrigins.some((entry) => parseExactOrigin(entry) === origin);
 }
 
@@ -71,6 +76,34 @@ export async function OPTIONS(req: Request) {
   const origin = parseExactOrigin(req.headers.get('origin'));
   if (!origin) {
     return new NextResponse(null, { status: 403 });
+  }
+  if (SELF_ORIGINS.has(origin)) {
+    return new NextResponse(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '600',
+        Vary: 'Origin',
+      },
+    });
+  }
+  const widgetId = new URL(req.url).searchParams.get('widgetId')?.trim() || '';
+  if (!widgetId || widgetId.length > 80) {
+    return new NextResponse(null, { status: 403, headers: { Vary: 'Origin' } });
+  }
+  const db = getAdminDb();
+  if (!db) {
+    return new NextResponse(null, { status: 503, headers: { Vary: 'Origin' } });
+  }
+  const widgetDoc = await db.collection('rag_widgets').doc(widgetId).get();
+  const widget = widgetDoc.exists && widgetDoc.data()?.active !== false ? widgetDoc.data() : null;
+  const allowedOrigins: string[] = Array.isArray(widget?.allowedOrigins)
+    ? widget.allowedOrigins.map(String)
+    : [];
+  if (!widget || !isOriginAllowedForWidget(origin, allowedOrigins)) {
+    return new NextResponse(null, { status: 403, headers: { Vary: 'Origin' } });
   }
   return new NextResponse(null, {
     status: 204,
@@ -108,8 +141,15 @@ export async function POST(req: Request) {
   const maintenance = await checkAutoMaintenance(['gemini']);
   if (maintenance.underMaintenance) {
     return NextResponse.json(
-      formatMaintenanceResponse(maintenance.retryAfter, maintenance.retryAfterIso, maintenance.message),
-      { status: 503, headers: { ...corsHeaders(origin), 'Retry-After': String(maintenance.retryAfter) } }
+      formatMaintenanceResponse(
+        maintenance.retryAfter,
+        maintenance.retryAfterIso,
+        maintenance.message
+      ),
+      {
+        status: 503,
+        headers: { ...corsHeaders(origin), 'Retry-After': String(maintenance.retryAfter) },
+      }
     );
   }
 
@@ -144,10 +184,7 @@ export async function POST(req: Request) {
     ? widget.allowedOrigins.map(String)
     : [];
   if (!isOriginAllowedForWidget(origin, allowedOrigins)) {
-    return NextResponse.json(
-      { error: 'Origin not permitted for this widget.' },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: 'Origin not permitted for this widget.' }, { status: 403 });
   }
 
   // Per-widget daily rate limit (fail-closed) separate from global provider budget
@@ -162,8 +199,14 @@ export async function POST(req: Request) {
   );
   if (!widgetQuota.ok) {
     return NextResponse.json(
-      { error: 'This assistant reached its daily message limit. Please leave your contact details.', retryAfter: widgetQuota.retryAfter },
-      { status: 429, headers: { ...corsHeaders(origin), 'Retry-After': String(widgetQuota.retryAfter) } }
+      {
+        error: 'This assistant reached its daily message limit. Please leave your contact details.',
+        retryAfter: widgetQuota.retryAfter,
+      },
+      {
+        status: 429,
+        headers: { ...corsHeaders(origin), 'Retry-After': String(widgetQuota.retryAfter) },
+      }
     );
   }
 
@@ -181,13 +224,16 @@ export async function POST(req: Request) {
   const budget = await reserveProviderCall('gemini', req.signal, 2);
   if (!budget.ok) {
     if (budget.underMaintenance) {
-      return NextResponse.json(
-        formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso),
-        { status: 503, headers: { ...corsHeaders(origin), 'Retry-After': String(budget.retryAfter) } }
-      );
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { ...corsHeaders(origin), 'Retry-After': String(budget.retryAfter) },
+      });
     }
     return NextResponse.json(
-      { error: 'Assistant is temporarily busy. Please leave your contact details.', retryAfter: budget.retryAfter },
+      {
+        error: 'Assistant is temporarily busy. Please leave your contact details.',
+        retryAfter: budget.retryAfter,
+      },
       { status: 429, headers: { ...corsHeaders(origin), 'Retry-After': String(budget.retryAfter) } }
     );
   }
@@ -257,13 +303,15 @@ export async function POST(req: Request) {
 
     const cleanHits = search.hits.map((h) => ({
       ...h,
-      label: h.label.replace(/[\r\n[\]]/g, ' ').trim().slice(0, 60) || `Source #${h.id}`,
+      label:
+        h.label
+          .replace(/[\r\n[\]]/g, ' ')
+          .trim()
+          .slice(0, 60) || `Source #${h.id}`,
       text: scanForPromptInjection(h.text).sanitizedText,
     }));
 
-    const contextBlock = cleanHits
-      .map((h) => `[Source #${h.id}]\n${h.text}`)
-      .join('\n\n---\n\n');
+    const contextBlock = cleanHits.map((h) => `[Source #${h.id}]\n${h.text}`).join('\n\n---\n\n');
 
     const answerRes = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -281,7 +329,11 @@ export async function POST(req: Request) {
           contents: [
             {
               role: 'user',
-              parts: [{ text: `<sources>\n${contextBlock}\n</sources>\n\n<question>\n${sanitizedQuestion}\n</question>` }],
+              parts: [
+                {
+                  text: `<sources>\n${contextBlock}\n</sources>\n\n<question>\n${sanitizedQuestion}\n</question>`,
+                },
+              ],
             },
           ],
           generationConfig: { maxOutputTokens: 350, temperature: 0.15 },
@@ -322,7 +374,8 @@ export async function POST(req: Request) {
       ansData?.candidates?.[0]?.content?.parts
         ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
         .join('')
-        .trim() || "I couldn't generate an answer right now. Please leave your contact details below.";
+        .trim() ||
+      "I couldn't generate an answer right now. Please leave your contact details below.";
 
     const verification = verifyAnswerCitations(
       rawAnswer,
@@ -331,7 +384,7 @@ export async function POST(req: Request) {
 
     const safeAnswer =
       verification.status === 'warning'
-        ? "I want to make sure you get accurate details rather than guessing. Please share your email or WhatsApp and a team member will verify and reply directly."
+        ? 'I want to make sure you get accurate details rather than guessing. Please share your email or WhatsApp and a team member will verify and reply directly.'
         : rawAnswer;
 
     return NextResponse.json(

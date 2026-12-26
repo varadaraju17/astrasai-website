@@ -21,10 +21,7 @@ import {
   rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
-import {
-  checkAutoMaintenance,
-  formatMaintenanceResponse,
-} from '@/lib/security/providerBudget';
+import { checkAutoMaintenance, formatMaintenanceResponse } from '@/lib/security/providerBudget';
 import { reserveAiQuota } from '@/lib/security/rateLimit';
 import { generateDemoSchema, normalizeHex } from '@/lib/security/schemas';
 
@@ -166,8 +163,7 @@ export async function POST(req: Request) {
       return withRequestId(
         NextResponse.json(
           {
-            error:
-              'The live demo generator is temporarily unavailable. Please try again shortly.',
+            error: 'The live demo generator is temporarily unavailable. Please try again shortly.',
           },
           { status: 503 }
         ),
@@ -268,7 +264,9 @@ export async function POST(req: Request) {
     // Reuse the request-scoped settings snapshot on attempt 0; re-check between
     // delegated FastAPI retries (cached in settings.ts in prod) so a mid-flight kill switch halts hop 2+.
     const beforeDispatch = async (recheck = false) => {
-      const currentSettings = recheck ? await withinDeadline(getSystemSettings(), signal) : sysSettings;
+      const currentSettings = recheck
+        ? await withinDeadline(getSystemSettings(), signal)
+        : sysSettings;
       if (!currentSettings.demoEnabled) {
         throw new SystemSettingsUnavailable();
       }

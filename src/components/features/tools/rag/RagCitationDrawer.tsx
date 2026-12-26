@@ -29,9 +29,7 @@ export default function RagCitationDrawer({
 
   const segments = useMemo(
     () =>
-      activeChunk
-        ? buildHighlightSegments(activeChunk.text, query, activeChunk.matchedTerms)
-        : [],
+      activeChunk ? buildHighlightSegments(activeChunk.text, query, activeChunk.matchedTerms) : [],
     [activeChunk, query]
   );
 
@@ -123,10 +121,7 @@ export default function RagCitationDrawer({
           <div className="p-4 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 text-xs sm:text-[13px] text-[#31525E] leading-relaxed whitespace-pre-wrap break-words font-mono">
             {segments.map((seg, idx) =>
               seg.matched ? (
-                <mark
-                  key={idx}
-                  className="bg-cyan-100 text-cyan-900 rounded px-0.5 font-semibold"
-                >
+                <mark key={idx} className="bg-cyan-100 text-cyan-900 rounded px-0.5 font-semibold">
                   {seg.text}
                 </mark>
               ) : (

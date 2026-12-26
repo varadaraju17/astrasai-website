@@ -61,7 +61,9 @@ export default function ImageStudioView() {
     if (!clean || loading) return;
     setError('');
     if (!profile) {
-      setError('Sign in to generate AI visuals. You can design unlimited posters immediately in Creative & Marketing Studio.');
+      setError(
+        'Sign in to generate AI visuals. You can design unlimited posters immediately in Creative & Marketing Studio.'
+      );
       return;
     }
     if (!consent) {
@@ -92,7 +94,9 @@ export default function ImageStudioView() {
       } | null;
 
       if (!res.ok || !data?.dataUrl) {
-        setError(data?.error || 'Could not generate that image right now. Try adjusting your prompt.');
+        setError(
+          data?.error || 'Could not generate that image right now. Try adjusting your prompt.'
+        );
         return;
       }
 
@@ -108,7 +112,10 @@ export default function ImageStudioView() {
       };
       setItems((prev) => [...prev, item]);
       setPrompt('');
-      window.setTimeout(() => feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 80);
+      window.setTimeout(
+        () => feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }),
+        80
+      );
     } catch {
       setError('Connection error while generating image.');
     } finally {
@@ -195,8 +202,8 @@ export default function ImageStudioView() {
                   <div className="flex-1 min-w-0 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#4F6E79]">
                       <span className="text-[#31525E] font-semibold uppercase tracking-[0.08em]">
-                        {IMAGE_STYLE_PRESETS.find((s) => s.id === item.style)?.label || item.style} ·{' '}
-                        {item.aspect} · {item.width}×{item.height}
+                        {IMAGE_STYLE_PRESETS.find((s) => s.id === item.style)?.label || item.style}{' '}
+                        · {item.aspect} · {item.width}×{item.height}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -204,12 +211,19 @@ export default function ImageStudioView() {
                           onClick={() => {
                             void navigator.clipboard.writeText(item.usedPrompt);
                             setCopiedId(item.id);
-                            window.setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
+                            window.setTimeout(
+                              () => setCopiedId((prev) => (prev === item.id ? null : prev)),
+                              1500
+                            );
                           }}
                           className="p-1.5 rounded-lg border border-[#07212B]/10 bg-white text-[#4F6E79] hover:text-[#07212B] transition-colors"
                           title="Copy art-directed prompt"
                         >
-                          {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === item.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
                         </button>
                         <button
                           type="button"
@@ -304,7 +318,9 @@ export default function ImageStudioView() {
                 type="button"
                 onClick={() => setQuality('hd')}
                 className={`px-2 py-0.5 rounded-md transition-colors ${
-                  quality === 'hd' ? 'bg-[#07212B] text-white' : 'text-[#4F6E79] hover:text-[#07212B]'
+                  quality === 'hd'
+                    ? 'bg-[#07212B] text-white'
+                    : 'text-[#4F6E79] hover:text-[#07212B]'
                 }`}
               >
                 HD Studio
@@ -313,7 +329,9 @@ export default function ImageStudioView() {
                 type="button"
                 onClick={() => setQuality('fast')}
                 className={`px-2 py-0.5 rounded-md transition-colors ${
-                  quality === 'fast' ? 'bg-[#07212B] text-white' : 'text-[#4F6E79] hover:text-[#07212B]'
+                  quality === 'fast'
+                    ? 'bg-[#07212B] text-white'
+                    : 'text-[#4F6E79] hover:text-[#07212B]'
                 }`}
               >
                 Fast

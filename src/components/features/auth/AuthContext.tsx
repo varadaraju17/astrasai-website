@@ -129,8 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isFirebaseClientConfigured()) return;
     // Only attach the Firebase Auth SDK listener on routes where client auth state is active
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    const needsAuthSdk =
-      path === '/login' || path === '/dashboard' || path === '/admin';
+    const needsAuthSdk = path === '/login' || path === '/dashboard' || path === '/admin';
     if (!needsAuthSdk) return;
 
     let cancelled = false;

@@ -34,7 +34,10 @@ function isUnsafeUri(rawValue: string): boolean {
 function sanitizeCssBlock(css: string): string {
   return css
     .replace(/@import\b[^;]*;?/gi, '')
-    .replace(/url\s*\(\s*(['"]?)\s*(?:https?:|\/\/|javascript:|vbscript:|data:\s*text\/html)[^)]*\1\s*\)/gi, 'none');
+    .replace(
+      /url\s*\(\s*(['"]?)\s*(?:https?:|\/\/|javascript:|vbscript:|data:\s*text\/html)[^)]*\1\s*\)/gi,
+      'none'
+    );
 }
 
 /**
@@ -90,10 +93,7 @@ export function sanitizeGeneratedHtml(rawHtml: string): string {
   });
 
   // Strip ALL inline event handler attributes (on*) — double-quoted, single-quoted, or unquoted
-  html = html.replace(
-    /\s+on[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
-    ''
-  );
+  html = html.replace(/\s+on[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 
   // Strip external url() / @import inside inline style attributes
   html = html.replace(
@@ -111,7 +111,13 @@ export function sanitizeGeneratedHtml(rawHtml: string): string {
   // Neutralize javascript:/vbscript:/data:text/html URIs (quoted, unquoted, entity-encoded, or obfuscated)
   html = html.replace(
     /\b(href|src|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (full, attr: string, dq: string | undefined, sq: string | undefined, uq: string | undefined) => {
+    (
+      full,
+      attr: string,
+      dq: string | undefined,
+      sq: string | undefined,
+      uq: string | undefined
+    ) => {
       const val = (dq ?? sq ?? uq ?? '').trim();
       return isUnsafeUri(val) ? `${attr}="#"` : full;
     }

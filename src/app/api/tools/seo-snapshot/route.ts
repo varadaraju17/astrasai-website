@@ -77,8 +77,5 @@ export async function POST(req: Request) {
   }
 
   const report = analyzeTechnicalSeo(fetched.html, fetched.finalUrl);
-  return NextResponse.json(
-    { report, tokensUsed: 0 },
-    { headers: { 'Cache-Control': 'no-store' } }
-  );
+  return NextResponse.json({ report, tokensUsed: 0 }, { headers: { 'Cache-Control': 'no-store' } });
 }

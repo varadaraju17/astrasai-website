@@ -1,5 +1,9 @@
 import type { ChatMessage, TokenUsage } from '@/types';
-import { redactSensitivePromptText, runPolicyGuard, wrapWithNonceBoundary } from '@/lib/agent/policyGuard';
+import {
+  redactSensitivePromptText,
+  runPolicyGuard,
+  wrapWithNonceBoundary,
+} from '@/lib/agent/policyGuard';
 import { trimHistory } from '@/lib/ai/chatHistory';
 import { buildSystemPrompt, type AssistantMode } from '@/lib/ai/knowledgeBase';
 import { fallbackAnswer, readSseData } from '@/lib/ai/streamUtils';
@@ -303,7 +307,13 @@ export async function astrasResponder(
       continue;
     }
 
-    const attempt = await resolveCooldownOrShift(candidate, mode, budget.nearLimit, tried, deadline);
+    const attempt = await resolveCooldownOrShift(
+      candidate,
+      mode,
+      budget.nearLimit,
+      tried,
+      deadline
+    );
     if (!attempt) continue;
     tried.add(`${attempt.provider}:${attempt.model}`);
 
@@ -319,7 +329,13 @@ export async function astrasResponder(
           void tripModelCooldown(attempt.provider, attempt.model, secs, 'http_429').catch(() => {});
           continue;
         }
-        if (status === 503 || status === 408 || status === 504 || status === 500 || status === 502) {
+        if (
+          status === 503 ||
+          status === 408 ||
+          status === 504 ||
+          status === 500 ||
+          status === 502
+        ) {
           const secs = parseRetryAfterSeconds(retryHeader, COOLDOWN_503_SECONDS);
           void tripModelCooldown(attempt.provider, attempt.model, secs, `http_${status}`).catch(
             () => {}
@@ -407,7 +423,13 @@ async function* streamReplies(
       continue;
     }
 
-    const attempt = await resolveCooldownOrShift(candidate, mode, budget.nearLimit, tried, deadline);
+    const attempt = await resolveCooldownOrShift(
+      candidate,
+      mode,
+      budget.nearLimit,
+      tried,
+      deadline
+    );
     if (!attempt) continue;
     tried.add(`${attempt.provider}:${attempt.model}`);
 

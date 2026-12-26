@@ -22,10 +22,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   const blogEntries = Object.values(blogPostMap);
-  const latestBlogDate = blogEntries
-    .map((p) => p.dateIso)
-    .sort()
-    .at(-1) ?? UPDATED_CORE;
+  const latestBlogDate =
+    blogEntries
+      .map((p) => p.dateIso)
+      .sort()
+      .at(-1) ?? UPDATED_CORE;
 
   return [
     { url: baseUrl, lastModified: UPDATED_CORE, changeFrequency: 'weekly', priority: 1.0 },

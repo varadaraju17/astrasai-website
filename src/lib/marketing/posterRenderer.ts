@@ -136,7 +136,8 @@ export function renderPosterCanvas(canvas: HTMLCanvasElement, config: PosterConf
 
   // 3) Subtle framed border
   const inset = Math.round(pad * 0.45);
-  ctx.strokeStyle = theme.id === 'clean-editorial' ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)';
+  ctx.strokeStyle =
+    theme.id === 'clean-editorial' ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 2;
   drawRoundedRect(ctx, inset, inset, width - inset * 2, height - inset * 2, 28);
   ctx.stroke();
@@ -158,7 +159,11 @@ export function renderPosterCanvas(canvas: HTMLCanvasElement, config: PosterConf
   ctx.font = `700 ${brandFontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
   ctx.fillStyle = config.bgImage ? '#F8FAFC' : theme.ink;
   ctx.textBaseline = 'middle';
-  ctx.fillText(config.brandName || 'Your Brand', brandX, cursorY + (config.logoImage ? (isWide ? 28 : 36) : 18));
+  ctx.fillText(
+    config.brandName || 'Your Brand',
+    brandX,
+    cursorY + (config.logoImage ? (isWide ? 28 : 36) : 18)
+  );
 
   cursorY += config.logoImage ? (isWide ? 86 : 112) : isWide ? 62 : 76;
 
@@ -176,7 +181,11 @@ export function renderPosterCanvas(canvas: HTMLCanvasElement, config: PosterConf
     drawRoundedRect(ctx, pad, cursorY, bw, bh, bh / 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = config.bgImage ? '#F8FAFC' : theme.id === 'clean-editorial' ? accent : '#F8FAFC';
+    ctx.fillStyle = config.bgImage
+      ? '#F8FAFC'
+      : theme.id === 'clean-editorial'
+        ? accent
+        : '#F8FAFC';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeText, pad + 19, cursorY + bh / 2 + 1);
     cursorY += bh + (isWide ? 28 : 44);

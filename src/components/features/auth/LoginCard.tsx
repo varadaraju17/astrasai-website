@@ -154,207 +154,203 @@ export default function LoginCard() {
 
       {/* Right Interactive Auth Card */}
       <div className="lg:col-span-7 porcelain-sky rounded-3xl p-7 sm:p-9 space-y-6 shadow-[0_22px_54px_-22px_rgba(15,23,42,0.14)]">
-          {sessionExpired && (
-            <p role="status" className="text-sm text-amber-800">
-              Your session expired. Please sign in again.
-            </p>
-          )}
-          {sessionError && (
-            <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
-          )}
-          {mode !== 'reset' ? (
-            <div
-              role="tablist"
-              aria-label="Authentication mode"
-              className="grid grid-cols-2 p-1 rounded-2xl bg-slate-50 border border-slate-200"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signin'}
-                onClick={() => {
-                  setMode('signin');
-                  setError('');
-                  setNotice('');
-                }}
-                className={`py-2.5 rounded-xl text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]/50 ${
-                  mode === 'signin'
-                    ? 'btn-petrol'
-                    : 'text-[#385763] hover:text-[#07212B]'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signup'}
-                onClick={() => {
-                  setMode('signup');
-                  setError('');
-                  setNotice('');
-                }}
-                className={`py-2.5 rounded-xl text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]/50 ${
-                  mode === 'signup'
-                    ? 'btn-petrol'
-                    : 'text-[#385763] hover:text-[#07212B]'
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between">
-              <h1 className="text-xl font-bold text-[#0F172A]">Reset your password</h1>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signin');
-                  setError('');
-                  setNotice('');
-                }}
-                className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 rounded px-1"
-              >
-                ← Back to Sign In
-              </button>
-            </div>
-          )}
-
-          {mode !== 'reset' && (
-            <div className="space-y-1">
-              <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
-                <Lock className="w-5 h-5 text-[#2563EB]" />
-                {mode === 'signin' ? 'Sign in to your account' : 'Create your free account'}
-              </h1>
-              <p className="text-xs text-[#475569]">
-                {mode === 'signin'
-                  ? 'Welcome back! Enter your credentials or continue with Google.'
-                  : 'Tell us a little about you so we can tailor your AI workspace.'}
-              </p>
-            </div>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-start gap-2.5"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {notice && (
-            <div
-              role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 flex items-start gap-2.5"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-              <span>{notice}</span>
-            </div>
-          )}
-
-          {mode !== 'reset' && (
-            <>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleGoogle()}
-                className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200/90 text-slate-900 hover:bg-slate-50 hover:border-sky-300 disabled:opacity-60 font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-              >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <GoogleMark />}
-                Continue with Google
-              </button>
-
-              <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-[#475569]">
-                <span className="h-px flex-1 bg-slate-100" />
-                <span>or with email</span>
-                <span className="h-px flex-1 bg-slate-100" />
-              </div>
-            </>
-          )}
-
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            {mode === 'signup' && (
-              <SignUpDetailsFields
-                name={name}
-                phone={phone}
-                company={company}
-                industry={industry}
-                useCase={useCase}
-                onNameChange={setName}
-                onPhoneChange={setPhone}
-                onCompanyChange={setCompany}
-                onIndustryChange={setIndustry}
-                onUseCaseChange={setUseCase}
-              />
-            )}
-
-            <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-xs font-medium text-[#334155]">
-                Email Address <span className="text-[#2563EB]">*</span>
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className={AUTH_INPUT_CLASS}
-              />
-            </div>
-
-            {mode !== 'reset' && (
-              <PasswordFields
-                mode={mode}
-                password={password}
-                confirmPassword={confirmPassword}
-                showPassword={showPassword}
-                strength={strength}
-                onPasswordChange={setPassword}
-                onConfirmPasswordChange={setConfirmPassword}
-                onToggleShow={() => setShowPassword((s) => !s)}
-                onForgotPassword={() => {
-                  setMode('reset');
-                  setError('');
-                  setNotice('');
-                }}
-              />
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="aurora-btn w-full px-4 py-3 rounded-xl disabled:opacity-60 text-sm font-semibold inline-flex items-center justify-center gap-2"
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {mode === 'signin'
-                ? 'Sign In'
-                : mode === 'signup'
-                  ? 'Create Free Account'
-                  : 'Send Password Reset Email'}
-            </button>
-          </form>
-
-          <p className="text-[11px] text-center text-[#475569] leading-relaxed">
-            By continuing, you agree to our{' '}
-            <Link
-              href="/terms-of-service"
-              className="text-[#1D4ED8] hover:underline rounded px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
-            >
-              Terms
-            </Link>{' '}
-            and{' '}
-            <Link
-              href="/privacy-policy"
-              className="text-sky-700 hover:underline rounded px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-            >
-              Privacy Policy
-            </Link>
-            .
+        {sessionExpired && (
+          <p role="status" className="text-sm text-amber-800">
+            Your session expired. Please sign in again.
           </p>
+        )}
+        {sessionError && (
+          <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
+        )}
+        {mode !== 'reset' ? (
+          <div
+            role="tablist"
+            aria-label="Authentication mode"
+            className="grid grid-cols-2 p-1 rounded-2xl bg-slate-50 border border-slate-200"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signin'}
+              onClick={() => {
+                setMode('signin');
+                setError('');
+                setNotice('');
+              }}
+              className={`py-2.5 rounded-xl text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]/50 ${
+                mode === 'signin' ? 'btn-petrol' : 'text-[#385763] hover:text-[#07212B]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              onClick={() => {
+                setMode('signup');
+                setError('');
+                setNotice('');
+              }}
+              className={`py-2.5 rounded-xl text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]/50 ${
+                mode === 'signup' ? 'btn-petrol' : 'text-[#385763] hover:text-[#07212B]'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between">
+            <h1 className="text-xl font-bold text-[#0F172A]">Reset your password</h1>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signin');
+                setError('');
+                setNotice('');
+              }}
+              className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 rounded px-1"
+            >
+              ← Back to Sign In
+            </button>
+          </div>
+        )}
+
+        {mode !== 'reset' && (
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
+              <Lock className="w-5 h-5 text-[#2563EB]" />
+              {mode === 'signin' ? 'Sign in to your account' : 'Create your free account'}
+            </h1>
+            <p className="text-xs text-[#475569]">
+              {mode === 'signin'
+                ? 'Welcome back! Enter your credentials or continue with Google.'
+                : 'Tell us a little about you so we can tailor your AI workspace.'}
+            </p>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 flex items-start gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <span>{notice}</span>
+          </div>
+        )}
+
+        {mode !== 'reset' && (
+          <>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleGoogle()}
+              className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200/90 text-slate-900 hover:bg-slate-50 hover:border-sky-300 disabled:opacity-60 font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <GoogleMark />}
+              Continue with Google
+            </button>
+
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-[#475569]">
+              <span className="h-px flex-1 bg-slate-100" />
+              <span>or with email</span>
+              <span className="h-px flex-1 bg-slate-100" />
+            </div>
+          </>
+        )}
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          {mode === 'signup' && (
+            <SignUpDetailsFields
+              name={name}
+              phone={phone}
+              company={company}
+              industry={industry}
+              useCase={useCase}
+              onNameChange={setName}
+              onPhoneChange={setPhone}
+              onCompanyChange={setCompany}
+              onIndustryChange={setIndustry}
+              onUseCaseChange={setUseCase}
+            />
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="auth-email" className="block text-xs font-medium text-[#334155]">
+              Email Address <span className="text-[#2563EB]">*</span>
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              className={AUTH_INPUT_CLASS}
+            />
+          </div>
+
+          {mode !== 'reset' && (
+            <PasswordFields
+              mode={mode}
+              password={password}
+              confirmPassword={confirmPassword}
+              showPassword={showPassword}
+              strength={strength}
+              onPasswordChange={setPassword}
+              onConfirmPasswordChange={setConfirmPassword}
+              onToggleShow={() => setShowPassword((s) => !s)}
+              onForgotPassword={() => {
+                setMode('reset');
+                setError('');
+                setNotice('');
+              }}
+            />
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="aurora-btn w-full px-4 py-3 rounded-xl disabled:opacity-60 text-sm font-semibold inline-flex items-center justify-center gap-2"
+          >
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            {mode === 'signin'
+              ? 'Sign In'
+              : mode === 'signup'
+                ? 'Create Free Account'
+                : 'Send Password Reset Email'}
+          </button>
+        </form>
+
+        <p className="text-[11px] text-center text-[#475569] leading-relaxed">
+          By continuing, you agree to our{' '}
+          <Link
+            href="/terms-of-service"
+            className="text-[#1D4ED8] hover:underline rounded px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
+          >
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link
+            href="/privacy-policy"
+            className="text-sky-700 hover:underline rounded px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );

@@ -444,9 +444,12 @@ export async function generateStudioImage(params: {
         });
         if (outcome.status === 429 || outcome.status === 503) {
           const secs = parseRetryAfterSeconds(outcome.retryAfter, 60);
-          void tripModelCooldown('cloudflare', attempt.modelId, secs, `http_${outcome.status}`).catch(
-            () => {}
-          );
+          void tripModelCooldown(
+            'cloudflare',
+            attempt.modelId,
+            secs,
+            `http_${outcome.status}`
+          ).catch(() => {});
         }
         continue;
       }

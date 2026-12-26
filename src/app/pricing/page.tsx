@@ -100,8 +100,8 @@ export default function PricingPage() {
             Have Pricing Questions?
           </h2>
           <p className="text-slate-600 mb-8 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
-            Every custom build starts with a free 30-minute consultation and a transparent
-            milestone roadmap.
+            Every custom build starts with a free 30-minute consultation and a transparent milestone
+            roadmap.
           </p>
           <div className="flex flex-wrap gap-3.5 justify-center">
             <Link

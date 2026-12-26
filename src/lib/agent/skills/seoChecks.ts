@@ -51,8 +51,12 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
   const title = decodeBasic(titleRaw).slice(0, 180);
 
   const metaDescRaw =
-    headSafeHtml.match(/<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i)?.[1] ??
-    headSafeHtml.match(/<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i)?.[1] ??
+    headSafeHtml.match(
+      /<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i
+    )?.[1] ??
+    headSafeHtml.match(
+      /<meta[^>]*content=["']([\s\S]*?)["'][^>]*name=["']description["'][^>]*>/i
+    )?.[1] ??
     '';
   const metaDescription = decodeBasic(metaDescRaw).slice(0, 320);
 
@@ -119,7 +123,8 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
       label: 'Title Tag (30–65 chars)',
       maxScore: 15,
       score: title.length >= 30 && title.length <= 65 ? 15 : title.length > 0 ? 8 : 0,
-      status: title.length >= 30 && title.length <= 65 ? 'pass' : title.length > 0 ? 'warn' : 'fail',
+      status:
+        title.length >= 30 && title.length <= 65 ? 'pass' : title.length > 0 ? 'warn' : 'fail',
       detail: title
         ? `${title.length} chars: "${title.slice(0, 60)}${title.length > 60 ? '…' : ''}"`
         : 'Missing <title> tag.',
@@ -140,7 +145,9 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
           : metaDescription.length > 0
             ? 'warn'
             : 'fail',
-      detail: metaDescription ? `${metaDescription.length} chars detected.` : 'Missing meta description.',
+      detail: metaDescription
+        ? `${metaDescription.length} chars detected.`
+        : 'Missing meta description.',
     },
     {
       id: 'h1',
@@ -171,7 +178,8 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
       label: 'Open Graph Social Tags',
       maxScore: 10,
       score: (hasOgTitle ? 4 : 0) + (hasOgDesc ? 3 : 0) + (hasOgImage ? 3 : 0),
-      status: hasOgTitle && hasOgDesc && hasOgImage ? 'pass' : hasOgTitle || hasOgDesc ? 'warn' : 'fail',
+      status:
+        hasOgTitle && hasOgDesc && hasOgImage ? 'pass' : hasOgTitle || hasOgDesc ? 'warn' : 'fail',
       detail: `og:title ${hasOgTitle ? '✓' : '✗'}, og:description ${hasOgDesc ? '✓' : '✗'}, og:image ${hasOgImage ? '✓' : '✗'}`,
     },
     {
@@ -218,7 +226,7 @@ export function analyzeTechnicalSeo(html: string, url: string): SeoSnapshotResul
   const totalScore = checks.reduce((sum, c) => sum + c.score, 0);
   const topFixes = checks
     .filter((c) => c.status !== 'pass')
-    .sort((a, b) => (b.maxScore - b.score) - (a.maxScore - a.score))
+    .sort((a, b) => b.maxScore - b.score - (a.maxScore - a.score))
     .slice(0, 6)
     .map((c) => `${c.label}: ${c.detail}`);
 
