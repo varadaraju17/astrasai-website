@@ -3,6 +3,8 @@ import { executeRegisteredTool, listRegisteredTools } from '@/lib/agent/tools/re
 import { BRAND } from '@/data/siteData';
 
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
+export const SUPPORTED_MCP_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-03-26'] as const;
+const MAX_MCP_BATCH_SIZE = 10;
 export const MCP_SERVER_INFO = {
   name: 'astras-ai-mcp',
   title: 'Astras AI Stateless MCP Server',
@@ -73,17 +75,44 @@ function rpcError(
 /**
  * Stateless MCP (2026-07-28 spec) JSON-RPC 2.0 dispatcher with zero Redis/session state.
  * Unauthenticated callers may only discover and invoke zero-cost, read-only public tools.
+ * Supports notifications (HTTP 202), bounded batch arrays (max 10), and prompt arg interpolation.
  */
 export async function handleMcpJsonRpc(
   rawBody: unknown,
   ctx: { requestId: string; userId?: string; signal?: AbortSignal }
-): Promise<{ status: number; body: Record<string, unknown> }> {
+): Promise<{ status: number; body: unknown }> {
+  if (Array.isArray(rawBody)) {
+    if (rawBody.length === 0 || rawBody.length > MAX_MCP_BATCH_SIZE) {
+      return {
+        status: 400,
+        body: rpcError(null, -32600, `Batch size must be between 1 and ${MAX_MCP_BATCH_SIZE}.`),
+      };
+    }
+    const responses: Record<string, unknown>[] = [];
+    for (const item of rawBody) {
+      const res = await dispatchSingleMcpMessage(item, ctx);
+      if (res.body !== null) responses.push(res.body);
+    }
+    if (responses.length === 0) return { status: 202, body: null };
+    return { status: 200, body: responses };
+  }
+  return dispatchSingleMcpMessage(rawBody, ctx);
+}
+
+async function dispatchSingleMcpMessage(
+  rawBody: unknown,
+  ctx: { requestId: string; userId?: string; signal?: AbortSignal }
+): Promise<{ status: number; body: Record<string, unknown> | null }> {
   const parsed = jsonRpcRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     return { status: 400, body: rpcError(null, -32600, 'Invalid JSON-RPC 2.0 request.') };
   }
 
   const { id, method, params } = parsed.data;
+  // JSON-RPC 2.0 notifications omit `id` (e.g. notifications/initialized, notifications/cancelled).
+  if (id === undefined || method.startsWith('notifications/')) {
+    return { status: 202, body: null };
+  }
   const exposedTools = listRegisteredTools({
     mcpOnly: true,
     zeroCostOnly: !ctx.userId,
@@ -217,6 +246,37 @@ export async function handleMcpJsonRpc(
       if (!prompt) {
         return { status: 200, body: rpcError(id, -32602, 'Prompt template not found.') };
       }
+      const argsObj =
+        params?.arguments &&
+        typeof params.arguments === 'object' &&
+        !Array.isArray(params.arguments)
+          ? (params.arguments as Record<string, unknown>)
+          : {};
+      const missing = prompt.arguments.filter(
+        (arg) =>
+          arg.required &&
+          (typeof argsObj[arg.name] !== 'string' || !String(argsObj[arg.name]).trim())
+      );
+      if (missing.length > 0 && Object.keys(argsObj).length > 0) {
+        return {
+          status: 200,
+          body: rpcError(
+            id,
+            -32602,
+            `Missing required prompt argument(s): ${missing.map((m) => m.name).join(', ')}`
+          ),
+        };
+      }
+      const argSummary = prompt.arguments
+        .map((arg) => {
+          const val =
+            typeof argsObj[arg.name] === 'string'
+              ? String(argsObj[arg.name]).trim().slice(0, 200)
+              : '';
+          return val ? `${arg.name}: ${val}` : null;
+        })
+        .filter(Boolean)
+        .join('; ');
       return {
         status: 200,
         body: rpcOk(id, {
@@ -226,7 +286,9 @@ export async function handleMcpJsonRpc(
               role: 'user',
               content: {
                 type: 'text',
-                text: `Use template "${prompt.name}": provide a concise, grounded executive brief with citations and explicit caveats.`,
+                text: argSummary
+                  ? `Use template "${prompt.name}" (${argSummary}): provide a concise, grounded executive brief with citations and explicit caveats.`
+                  : `Use template "${prompt.name}": provide a concise, grounded executive brief with citations and explicit caveats.`,
               },
             },
           ],

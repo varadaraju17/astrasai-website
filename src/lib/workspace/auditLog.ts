@@ -84,6 +84,52 @@ export function verifyAuditChain(entries: readonly WorkspaceAuditEntry[]): {
 }
 
 /**
+ * Writes a hash-chained audit entry inside an existing Firestore transaction
+ * so mutations and their audit records commit or roll back atomically.
+ */
+export function appendAuditInTransaction(
+  db: NonNullable<ReturnType<typeof getAdminDb>>,
+  tx: FirebaseFirestore.Transaction,
+  wsRef: FirebaseFirestore.DocumentReference,
+  wsData: FirebaseFirestore.DocumentData | undefined,
+  params: {
+    orgId: string;
+    workspaceId: string;
+    actorUid: string;
+    actorEmail: string;
+    action: string;
+    target: string;
+    details: string;
+  }
+): WorkspaceAuditEntry {
+  const lastSeq = typeof wsData?.auditSeq === 'number' ? wsData.auditSeq : 0;
+  const prevHash =
+    typeof wsData?.auditLastHash === 'string' && wsData.auditLastHash.length === 64
+      ? wsData.auditLastHash
+      : AUDIT_GENESIS_HASH;
+  const seq = lastSeq + 1;
+  const createdAt = new Date().toISOString();
+  const input: AuditHashInput = {
+    seq,
+    orgId: params.orgId,
+    workspaceId: params.workspaceId,
+    actorUid: params.actorUid,
+    actorEmail: params.actorEmail.slice(0, 160),
+    action: params.action.slice(0, 80),
+    target: params.target.slice(0, 160),
+    details: params.details.slice(0, 300),
+    prevHash,
+    createdAt,
+  };
+  const hash = computeAuditEntryHash(input);
+  const docRef = db.collection('workspace_audit_logs').doc();
+  const record: WorkspaceAuditEntry = { id: docRef.id, ...input, hash };
+  tx.set(docRef, record);
+  tx.update(wsRef, { auditSeq: seq, auditLastHash: hash });
+  return record;
+}
+
+/**
  * Appends a tamper-evident hash-chained record inside a Firestore transaction.
  */
 export async function appendWorkspaceAuditLog(params: {
@@ -99,41 +145,17 @@ export async function appendWorkspaceAuditLog(params: {
   if (!db) return null;
 
   const wsRef = db.collection('workspaces').doc(params.workspaceId);
-  const colRef = db.collection('workspace_audit_logs');
 
   try {
     return await db.runTransaction(async (tx) => {
       const wsSnap = await tx.get(wsRef);
-      const wsData = wsSnap.exists ? wsSnap.data() : undefined;
-      const lastSeq = typeof wsData?.auditSeq === 'number' ? wsData.auditSeq : 0;
-      const prevHash =
-        typeof wsData?.auditLastHash === 'string' && wsData.auditLastHash.length === 64
-          ? wsData.auditLastHash
-          : AUDIT_GENESIS_HASH;
-
-      const seq = lastSeq + 1;
-      const createdAt = new Date().toISOString();
-      const input: AuditHashInput = {
-        seq,
-        orgId: params.orgId,
-        workspaceId: params.workspaceId,
-        actorUid: params.actorUid,
-        actorEmail: params.actorEmail.slice(0, 160),
-        action: params.action.slice(0, 80),
-        target: params.target.slice(0, 160),
-        details: params.details.slice(0, 300),
-        prevHash,
-        createdAt,
-      };
-      const hash = computeAuditEntryHash(input);
-      const docRef = colRef.doc();
-      const record: WorkspaceAuditEntry = { id: docRef.id, ...input, hash };
-
-      tx.set(docRef, record);
-      if (wsSnap.exists) {
-        tx.update(wsRef, { auditSeq: seq, auditLastHash: hash });
-      }
-      return record;
+      return appendAuditInTransaction(
+        db,
+        tx,
+        wsRef,
+        wsSnap.exists ? wsSnap.data() : undefined,
+        params
+      );
     });
   } catch {
     Sentry.captureMessage('Failed to append workspace audit log.', 'warning');

@@ -4,8 +4,10 @@ import {
   forbiddenOriginResponse,
   isAllowedOrigin,
   payloadTooLargeResponse,
+  rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 import { hasWorkspacePermission } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember, updateWorkspaceSettings } from '@/lib/workspace/store';
 import { updateWorkspaceSchema } from '@/lib/workspace/types';
@@ -16,6 +18,13 @@ export async function GET(req: Request, context: { params: Promise<{ workspaceId
   const { workspaceId } = await context.params;
   if (!workspaceId || workspaceId.length > 80) {
     return NextResponse.json({ error: 'Invalid workspace ID.' }, { status: 400 });
+  }
+
+  const limit = await checkRateLimit('ws-mutate', auth.user.uid, 30, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many workspace updates. Please slow down.', limit.retryAfter);
   }
 
   try {
@@ -40,6 +49,13 @@ export async function PATCH(req: Request, context: { params: Promise<{ workspace
   const { workspaceId } = await context.params;
   if (!workspaceId || workspaceId.length > 80) {
     return NextResponse.json({ error: 'Invalid workspace ID.' }, { status: 400 });
+  }
+
+  const limit = await checkRateLimit('ws-mutate', auth.user.uid, 30, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many workspace updates. Please slow down.', limit.retryAfter);
   }
 
   const body = await readJsonWithLimit(req, 4096);

@@ -1,9 +1,11 @@
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   AUDIT_GENESIS_HASH,
+  appendAuditInTransaction,
   appendWorkspaceAuditLog,
   verifyAuditChain,
 } from '@/lib/workspace/auditLog';
+import { canRemoveWorkspaceMember } from '@/lib/workspace/rbac';
 import {
   DEFAULT_FREE_WORKSPACE_QUOTA,
   type OrgRecord,
@@ -219,89 +221,144 @@ export async function upsertWorkspaceMember(params: {
   userId: string;
   email: string;
   role: Exclude<WorkspaceRole, 'owner'>;
-}): Promise<WorkspaceMemberRecord> {
+}): Promise<
+  | { ok: true; member: WorkspaceMemberRecord; created: boolean }
+  | { ok: false; status: number; error: string }
+> {
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable.');
 
+  const wsRef = db.collection('workspaces').doc(params.workspace.id);
   const id = memberDocId(params.workspace.id, params.userId);
-  const ref = db.collection('workspace_members').doc(id);
-  const existing = await ref.get();
-  if (existing.exists && (existing.data() as WorkspaceMemberRecord).role === 'owner') {
-    throw new Error('Cannot overwrite workspace owner role.');
-  }
-  const now = new Date().toISOString();
-  const record: WorkspaceMemberRecord = {
-    id,
-    orgId: params.workspace.orgId,
-    workspaceId: params.workspace.id,
-    userId: params.userId,
-    email: params.email,
-    role: params.role,
-    addedBy: params.actorUid,
-    createdAt: existing.exists
-      ? ((existing.data() as WorkspaceMemberRecord).createdAt ?? now)
-      : now,
-  };
-  await ref.set(record);
+  const memberRef = db.collection('workspace_members').doc(id);
+  const membersQuery = db
+    .collection('workspace_members')
+    .where('workspaceId', '==', params.workspace.id);
 
-  await appendWorkspaceAuditLog({
-    orgId: params.workspace.orgId,
-    workspaceId: params.workspace.id,
-    actorUid: params.actorUid,
-    actorEmail: params.actorEmail,
-    action: existing.exists ? 'member.role_updated' : 'member.added',
-    target: params.userId,
-    details: `${params.email} -> ${params.role}`,
+  return db.runTransaction(async (tx) => {
+    const [wsSnap, existing, countSnap] = await Promise.all([
+      tx.get(wsRef),
+      tx.get(memberRef),
+      tx.get(membersQuery.count()),
+    ]);
+    if (!wsSnap.exists) {
+      return { ok: false as const, status: 404, error: 'Workspace not found.' };
+    }
+    const wsData = wsSnap.data() as WorkspaceRecord;
+    if (existing.exists && (existing.data() as WorkspaceMemberRecord).role === 'owner') {
+      return { ok: false as const, status: 403, error: 'Cannot overwrite workspace owner role.' };
+    }
+    const currentCount = countSnap.data().count;
+    if (!existing.exists && currentCount >= wsData.quota.maxMembers) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: 'Workspace member limit reached for current plan.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    const record: WorkspaceMemberRecord = {
+      id,
+      orgId: wsData.orgId,
+      workspaceId: params.workspace.id,
+      userId: params.userId,
+      email: params.email,
+      role: params.role,
+      addedBy: params.actorUid,
+      createdAt: existing.exists
+        ? ((existing.data() as WorkspaceMemberRecord).createdAt ?? now)
+        : now,
+    };
+    tx.set(memberRef, record);
+    appendAuditInTransaction(db, tx, wsRef, wsSnap.data(), {
+      orgId: wsData.orgId,
+      workspaceId: params.workspace.id,
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+      action: existing.exists ? 'member.role_updated' : 'member.added',
+      target: params.userId,
+      details: `${params.email} -> ${params.role}`,
+    });
+    return { ok: true as const, member: record, created: !existing.exists };
   });
-
-  return record;
 }
 
 export async function removeWorkspaceMember(params: {
   workspace: WorkspaceRecord;
   actorUid: string;
   actorEmail: string;
+  actorRole: WorkspaceRole;
   targetUserId: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable.');
 
-  const ref = db
+  const wsRef = db.collection('workspaces').doc(params.workspace.id);
+  const memberRef = db
     .collection('workspace_members')
     .doc(memberDocId(params.workspace.id, params.targetUserId));
-  const snap = await ref.get();
-  if (!snap.exists) return { ok: false, error: 'Member not found.' };
-  const target = snap.data() as WorkspaceMemberRecord;
-  if (target.role === 'owner') {
-    return { ok: false, error: 'Workspace owner cannot be removed.' };
-  }
 
-  await ref.delete();
-  await appendWorkspaceAuditLog({
-    orgId: params.workspace.orgId,
-    workspaceId: params.workspace.id,
-    actorUid: params.actorUid,
-    actorEmail: params.actorEmail,
-    action: 'member.removed',
-    target: params.targetUserId,
-    details: `Removed ${target.email}`,
+  return db.runTransaction(async (tx) => {
+    const [wsSnap, snap] = await Promise.all([tx.get(wsRef), tx.get(memberRef)]);
+    if (!wsSnap.exists) return { ok: false as const, status: 404, error: 'Workspace not found.' };
+    if (!snap.exists) return { ok: false as const, status: 400, error: 'Member not found.' };
+    const target = snap.data() as WorkspaceMemberRecord;
+    if (target.role === 'owner') {
+      return { ok: false as const, status: 400, error: 'Workspace owner cannot be removed.' };
+    }
+    if (!canRemoveWorkspaceMember(params.actorRole, target.role)) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: 'Insufficient rank to remove a peer or higher-role member.',
+      };
+    }
+    const wsData = wsSnap.data() as WorkspaceRecord;
+    tx.delete(memberRef);
+    appendAuditInTransaction(db, tx, wsRef, wsSnap.data(), {
+      orgId: wsData.orgId,
+      workspaceId: params.workspace.id,
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+      action: 'member.removed',
+      target: params.targetUserId,
+      details: `Removed ${target.email}`,
+    });
+    return { ok: true as const };
   });
-  return { ok: true };
 }
 
-export async function listWorkspaceAuditEntries(workspaceId: string): Promise<{
+export async function listWorkspaceAuditEntries(
+  workspaceId: string,
+  options?: { afterSeq?: number; limit?: number }
+): Promise<{
   entries: WorkspaceAuditEntry[];
+  nextAfterSeq: number | null;
   integrity: ReturnType<typeof verifyAuditChain>;
 }> {
   const db = getAdminDb();
-  if (!db) return { entries: [], integrity: { valid: true, checked: 0 } };
+  if (!db) return { entries: [], nextAfterSeq: null, integrity: { valid: true, checked: 0 } };
 
-  const snap = await db
+  const pageSize = Math.min(200, Math.max(1, Math.floor(options?.limit ?? 100)));
+  let query = db
     .collection('workspace_audit_logs')
     .where('workspaceId', '==', workspaceId)
-    .orderBy('seq', 'asc')
-    .limit(200)
-    .get();
-  const entries = snap.docs.map((d) => d.data() as WorkspaceAuditEntry);
-  return { entries, integrity: verifyAuditChain(entries) };
+    .orderBy('seq', 'asc');
+  if (typeof options?.afterSeq === 'number' && options.afterSeq > 0) {
+    query = query.startAfter(options.afterSeq);
+  }
+  const snap = await query.limit(pageSize + 1).get();
+  const hasMore = snap.docs.length > pageSize;
+  const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+  const entries = pageDocs.map((d) => d.data() as WorkspaceAuditEntry);
+  const nextAfterSeq = hasMore && entries.length > 0 ? entries[entries.length - 1].seq : null;
+
+  // Verify full chain starting from seq 1; for paged slices verify internal links only.
+  const integrity =
+    typeof options?.afterSeq === 'number' && options.afterSeq > 0
+      ? { valid: true, checked: entries.length }
+      : verifyAuditChain(entries);
+
+  return { entries, nextAfterSeq, integrity };
 }

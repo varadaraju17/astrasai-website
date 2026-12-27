@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getOptionalAuthUser } from '@/lib/auth/session';
-import { handleMcpJsonRpc, MCP_PROTOCOL_VERSION, MCP_SERVER_INFO } from '@/lib/agent/mcp/server';
+import {
+  handleMcpJsonRpc,
+  MCP_PROTOCOL_VERSION,
+  MCP_SERVER_INFO,
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
+} from '@/lib/agent/mcp/server';
 import { listRegisteredTools } from '@/lib/agent/tools/registry';
 import {
   getClientIp,
@@ -33,8 +38,25 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const protocolHeader = req.headers.get('mcp-protocol-version')?.trim();
+  if (
+    protocolHeader &&
+    !SUPPORTED_MCP_PROTOCOL_VERSIONS.includes(
+      protocolHeader as (typeof SUPPORTED_MCP_PROTOCOL_VERSIONS)[number]
+    )
+  ) {
+    return NextResponse.json(
+      {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32000, message: `Unsupported Mcp-Protocol-Version: ${protocolHeader}` },
+      },
+      { status: 400 }
+    );
+  }
+
   const ip = getClientIp(req);
-  const limit = await checkRateLimit('mcp-http', ip, 30, 60, req.signal, { failClosed: false });
+  const limit = await checkRateLimit('mcp-http', ip, 30, 60, req.signal, { failClosed: true });
   if (!limit.ok) {
     return rateLimitedResponse('Too many MCP requests. Please slow down.', limit.retryAfter);
   }
@@ -60,11 +82,21 @@ export async function POST(req: Request) {
     signal: req.signal,
   });
 
+  if (result.status === 202 || result.body === null) {
+    return new NextResponse(null, {
+      status: 202,
+      headers: {
+        'Cache-Control': 'no-store',
+        'Mcp-Protocol-Version': protocolHeader || MCP_PROTOCOL_VERSION,
+      },
+    });
+  }
+
   return NextResponse.json(result.body, {
     status: result.status,
     headers: {
       'Cache-Control': 'no-store',
-      'Mcp-Protocol-Version': MCP_PROTOCOL_VERSION,
+      'Mcp-Protocol-Version': protocolHeader || MCP_PROTOCOL_VERSION,
     },
   });
 }

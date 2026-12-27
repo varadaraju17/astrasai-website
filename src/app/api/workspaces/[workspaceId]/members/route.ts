@@ -4,8 +4,10 @@ import {
   forbiddenOriginResponse,
   isAllowedOrigin,
   payloadTooLargeResponse,
+  rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 import { canAssignWorkspaceRole, hasWorkspacePermission } from '@/lib/workspace/rbac';
 import {
   getWorkspaceForMember,
@@ -45,6 +47,13 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
   if ('response' in auth) return auth.response;
   const { workspaceId } = await context.params;
 
+  const limit = await checkRateLimit('ws-mutate', auth.user.uid, 30, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many workspace updates. Please slow down.', limit.retryAfter);
+  }
+
   const body = await readJsonWithLimit(req, 4096);
   if (!body.ok) {
     return body.reason === 'too_large'
@@ -68,15 +77,7 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
     if (!canAssignWorkspaceRole(summary.role, parsed.data.role)) {
       return NextResponse.json({ error: 'Insufficient role to assign member.' }, { status: 403 });
     }
-    const current = await listWorkspaceMembers(workspaceId);
-    const exists = current.some((m) => m.userId === parsed.data.userId);
-    if (!exists && current.length >= summary.workspace.quota.maxMembers) {
-      return NextResponse.json(
-        { error: 'Workspace member limit reached for current plan.' },
-        { status: 403 }
-      );
-    }
-    const member = await upsertWorkspaceMember({
+    const res = await upsertWorkspaceMember({
       workspace: summary.workspace,
       actorUid: auth.user.uid,
       actorEmail: auth.user.email,
@@ -84,7 +85,10 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
       email: parsed.data.email,
       role: parsed.data.role,
     });
-    return NextResponse.json({ member }, { status: exists ? 200 : 201 });
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.status });
+    }
+    return NextResponse.json({ member: res.member }, { status: res.created ? 201 : 200 });
   } catch {
     return NextResponse.json({ error: 'Unable to update member.' }, { status: 500 });
   }
@@ -95,6 +99,13 @@ export async function DELETE(req: Request, context: { params: Promise<{ workspac
   const auth = await requireActiveUser(req);
   if ('response' in auth) return auth.response;
   const { workspaceId } = await context.params;
+
+  const limit = await checkRateLimit('ws-mutate', auth.user.uid, 30, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many workspace updates. Please slow down.', limit.retryAfter);
+  }
 
   const body = await readJsonWithLimit(req, 2048);
   if (!body.ok) {
@@ -123,10 +134,11 @@ export async function DELETE(req: Request, context: { params: Promise<{ workspac
       workspace: summary.workspace,
       actorUid: auth.user.uid,
       actorEmail: auth.user.email,
+      actorRole: summary.role,
       targetUserId: parsed.data.userId,
     });
     if (!res.ok) {
-      return NextResponse.json({ error: res.error }, { status: 400 });
+      return NextResponse.json({ error: res.error }, { status: res.status });
     }
     return NextResponse.json({ ok: true });
   } catch {

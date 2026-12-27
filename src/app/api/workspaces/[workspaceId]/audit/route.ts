@@ -23,7 +23,13 @@ export async function GET(req: Request, context: { params: Promise<{ workspaceId
     if (!hasWorkspacePermission(summary.role, 'audit:read')) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
-    const audit = await listWorkspaceAuditEntries(workspaceId);
+    const url = new URL(req.url);
+    const afterSeqParam = url.searchParams.get('afterSeq');
+    const limitParam = url.searchParams.get('limit');
+    const afterSeq =
+      afterSeqParam && /^\d+$/.test(afterSeqParam) ? Number(afterSeqParam) : undefined;
+    const limit = limitParam && /^\d+$/.test(limitParam) ? Number(limitParam) : 100;
+    const audit = await listWorkspaceAuditEntries(workspaceId, { afterSeq, limit });
     return NextResponse.json(audit, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Unable to load audit log.' }, { status: 500 });

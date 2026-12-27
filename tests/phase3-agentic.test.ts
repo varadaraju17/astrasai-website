@@ -7,6 +7,10 @@ import { AGENT_TEMPLATES } from '@/lib/agent/orchestrator/templates';
 import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
 import { resetInMemoryProviderBudgets } from '@/lib/security/providerBudget';
 
+function asRpcBody(body: unknown): { result?: unknown; error?: unknown } {
+  return (body ?? {}) as { result?: unknown; error?: unknown };
+}
+
 describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
   it('supports initialize, tools/list, resources/read, prompts/get without session state', async () => {
     const init = await handleMcpJsonRpc(
@@ -14,7 +18,7 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       { requestId: 'mcp-1' }
     );
     expect(init.status).toBe(200);
-    expect(init.body.result).toMatchObject({
+    expect(asRpcBody(init.body).result).toMatchObject({
       protocolVersion: MCP_PROTOCOL_VERSION,
       stateless: true,
     });
@@ -23,7 +27,7 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       { jsonrpc: '2.0', id: 2, method: 'tools/list' },
       { requestId: 'mcp-2' }
     );
-    const tools = (list.body.result as { tools: Array<{ name: string }> }).tools;
+    const tools = (asRpcBody(list.body).result as { tools: Array<{ name: string }> }).tools;
     expect(tools.some((t) => t.name === 'audit_seo_html')).toBe(true);
     expect(tools.some((t) => t.name === 'extract_claim_evidence')).toBe(true);
 
@@ -36,13 +40,13 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       },
       { requestId: 'mcp-3' }
     );
-    expect(resRead.body.result).toBeDefined();
+    expect(asRpcBody(resRead.body).result).toBeDefined();
 
     const promptGet = await handleMcpJsonRpc(
       { jsonrpc: '2.0', id: 4, method: 'prompts/get', params: { name: 'site_audit_brief' } },
       { requestId: 'mcp-4' }
     );
-    expect(promptGet.body.result).toBeDefined();
+    expect(asRpcBody(promptGet.body).result).toBeDefined();
   });
 
   it('executes allowed zero-cost tool calls and rejects invalid schemas or unknown tools', async () => {
@@ -61,7 +65,7 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       },
       { requestId: 'mcp-5' }
     );
-    expect((ok.body.result as { isError: boolean }).isError).toBe(false);
+    expect((asRpcBody(ok.body).result as { isError: boolean }).isError).toBe(false);
 
     const denied = await handleMcpJsonRpc(
       {
@@ -72,7 +76,7 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       },
       { requestId: 'mcp-6' }
     );
-    expect((denied.body.result as { isError: boolean }).isError).toBe(true);
+    expect((asRpcBody(denied.body).result as { isError: boolean }).isError).toBe(true);
 
     const badSchema = await handleMcpJsonRpc(
       {
@@ -83,7 +87,7 @@ describe('Phase 3 Stateless MCP Server (2026-07-28)', () => {
       },
       { requestId: 'mcp-7' }
     );
-    expect((badSchema.body.result as { isError: boolean }).isError).toBe(true);
+    expect((asRpcBody(badSchema.body).result as { isError: boolean }).isError).toBe(true);
   });
 });
 

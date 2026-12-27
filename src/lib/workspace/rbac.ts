@@ -84,6 +84,18 @@ export function canAssignWorkspaceRole(
   return ROLE_RANK[actorRole] > ROLE_RANK[targetRole] || actorRole === 'owner';
 }
 
+/**
+ * Prevents peer admins from removing one another and blocks removing the owner.
+ */
+export function canRemoveWorkspaceMember(
+  actorRole: WorkspaceRole,
+  targetRole: WorkspaceRole
+): boolean {
+  if (!hasWorkspacePermission(actorRole, 'members:manage')) return false;
+  if (targetRole === 'owner') return false;
+  return ROLE_RANK[actorRole] > ROLE_RANK[targetRole];
+}
+
 export function assertWorkspaceTenantMatch(
   expectedWorkspaceId: string,
   expectedOrgId: string,

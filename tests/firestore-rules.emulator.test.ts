@@ -34,6 +34,21 @@ describe.skipIf(!emulator)('Firestore client rules', () => {
       setDoc(doc(fixture, 'saved_previews', 'astras-suspended-preview'), {
         userId: 'astras-suspended',
       }),
+      // Phase 1 enterprise collections (strictly Admin SDK only)
+      setDoc(doc(fixture, 'orgs', 'org-alice'), { ownerUid: 'astras-alice', name: 'Alice Org' }),
+      setDoc(doc(fixture, 'workspaces', 'ws-alice'), {
+        ownerUid: 'astras-alice',
+        orgId: 'org-alice',
+      }),
+      setDoc(doc(fixture, 'workspace_members', 'ws-alice__astras-alice'), {
+        userId: 'astras-alice',
+        workspaceId: 'ws-alice',
+        role: 'owner',
+      }),
+      setDoc(doc(fixture, 'workspace_audit_logs', 'audit-1'), {
+        workspaceId: 'ws-alice',
+        seq: 1,
+      }),
     ]);
   });
 
@@ -64,6 +79,31 @@ describe.skipIf(!emulator)('Firestore client rules', () => {
       crossAccountReads.map((read) =>
         expect(read).rejects.toMatchObject({ code: 'permission-denied' })
       )
+    );
+  });
+
+  // F-12: Phase 1 multi-tenant collections must deny direct client reads and writes for all actors
+  it('denies anon, owner, and non-member access to orgs, workspaces, members, and audit logs', async () => {
+    const anon = client('astras-p1-anon');
+    const alice = client('astras-p1-owner', 'astras-alice');
+    const other = client('astras-p1-other', 'astras-other');
+    const targets: Array<[string, string]> = [
+      ['orgs', 'org-alice'],
+      ['workspaces', 'ws-alice'],
+      ['workspace_members', 'ws-alice__astras-alice'],
+      ['workspace_audit_logs', 'audit-1'],
+    ];
+
+    const ops = targets.flatMap(([col, id]) => [
+      getDoc(doc(anon, col, id)),
+      getDoc(doc(alice, col, id)),
+      getDoc(doc(other, col, id)),
+      setDoc(doc(alice, col, id), { tampered: true }),
+      setDoc(doc(other, col, id), { tampered: true }),
+    ]);
+
+    await Promise.all(
+      ops.map((op) => expect(op).rejects.toMatchObject({ code: 'permission-denied' }))
     );
   });
 

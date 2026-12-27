@@ -8,8 +8,10 @@ import {
   forbiddenOriginResponse,
   isAllowedOrigin,
   payloadTooLargeResponse,
+  rateLimitedResponse,
   readJsonWithLimit,
 } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
 
 const evalRunSchema = z.object({
   mode: z.enum(['rag', 'security', 'both']).default('both'),
@@ -30,6 +32,13 @@ export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if ('response' in auth) return auth.response;
+
+  const limit = await checkRateLimit('evals-run', auth.user.uid, 20, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many evaluation requests. Please slow down.', limit.retryAfter);
+  }
 
   const body = await readJsonWithLimit(req, 64_000);
   if (!body.ok) {
