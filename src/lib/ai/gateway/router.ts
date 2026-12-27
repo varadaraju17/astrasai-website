@@ -14,7 +14,8 @@ export function isProviderKeyConfigured(provider: AiProviderId): boolean {
   if (provider === 'cloudflare') {
     return (
       isConfiguredValue(process.env.CLOUDFLARE_ACCOUNT_ID || '') &&
-      isConfiguredValue(process.env.CLOUDFLARE_API_TOKEN || '')
+      (isConfiguredValue(process.env.CLOUDFLARE_AI_API_TOKEN || '') ||
+        isConfiguredValue(process.env.CLOUDFLARE_API_TOKEN || ''))
     );
   }
   return false;

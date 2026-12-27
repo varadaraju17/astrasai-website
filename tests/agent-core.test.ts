@@ -29,10 +29,12 @@ describe('tieredModels', () => {
     expect(TASK_MODEL_TIER.intent_route).toBe('low');
     expect(TASK_MODEL_TIER.brand_sample).toBe('low');
     expect(TASK_MODEL_TIER.doc_structure).toBe('medium');
-    expect(TASK_MODEL_TIER.chat_auth).toBe('high');
+    expect(TASK_MODEL_TIER.chat_auth).toBe('medium');
+    expect(TASK_MODEL_TIER.security_review).toBe('high');
     expect(getCandidatesForTask('intent_route')[0]?.model).toBe('openai/gpt-oss-20b');
     expect(getCandidatesForTask('doc_structure')[0]?.provider).toBe('gemini');
-    expect(getCandidatesForTask('chat_auth')[0]?.model).toBe('openai/gpt-oss-120b');
+    expect(getCandidatesForTask('chat_auth')[0]?.provider).toBe('gemini');
+    expect(getCandidatesForTask('security_review')[0]?.model).toBe('openai/gpt-oss-120b');
   });
 });
 

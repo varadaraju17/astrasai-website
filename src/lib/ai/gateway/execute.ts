@@ -324,7 +324,10 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                 })
               : await callCloudflareText({
                   accountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
-                  apiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
+                  apiToken:
+                    process.env.CLOUDFLARE_AI_API_TOKEN?.trim() ||
+                    process.env.CLOUDFLARE_API_TOKEN?.trim() ||
+                    '',
                   spec,
                   prompt: req.prompt,
                   systemPrompt: req.systemPrompt,

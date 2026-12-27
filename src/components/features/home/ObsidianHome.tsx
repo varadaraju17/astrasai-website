@@ -227,9 +227,9 @@ export default function ObsidianHome() {
                     alt={FEATURES[activeFeature].title}
                     fill
                     sizes="(max-width: 1024px) 100vw, 42vw"
-                    className="object-cover opacity-55"
+                    className="object-cover opacity-80"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#07212B] via-[#07212B]/80 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07212B] via-[#07212B]/75 to-transparent" />
                 </motion.div>
               </AnimatePresence>
 

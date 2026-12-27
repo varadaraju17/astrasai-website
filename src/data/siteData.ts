@@ -42,7 +42,7 @@ export const PILLARS = [
     title: 'More Than Just Code',
     description:
       'We believe true intelligence comes from understanding your business, not just writing algorithms. Our AI systems think like a partner, adapting to your specific needs and goals.',
-    image: '/assets/3d/neural_intelligence.webp',
+    image: '/assets/3d/intelligent_systems_porcelain_v2.webp',
     statPrimary: { value: '100%', label: 'User Adoption' },
     statSecondary: { value: '50%', label: 'Efficiency Boost' },
   },
@@ -53,7 +53,7 @@ export const PILLARS = [
     title: 'Your Data, Your Rules',
     description:
       'In a world of data leaks, we build vaults. We prioritize your privacy and security above all else, ensuring your proprietary information remains encrypted, protected, and sovereign.',
-    image: '/assets/3d/secure_protocols.webp',
+    image: '/assets/3d/bank_grade_security_porcelain_v2.webp',
     statPrimary: { value: '0', label: 'Security Breaches' },
     statSecondary: { value: '256-bit', label: 'Encryption' },
   },
@@ -64,7 +64,7 @@ export const PILLARS = [
     title: 'Built for Growth',
     description:
       'We build for where you want to be tomorrow. Our cloud-native systems grow seamlessly with your ambition from your first user to your billionth.',
-    image: '/assets/3d/infinite_scalability.webp',
+    image: '/assets/3d/global_scale_porcelain_v2.webp',
     statPrimary: { value: '99.99%', label: 'Uptime Guarantee' },
     statSecondary: { value: 'Auto', label: 'Scaling' },
   },
@@ -226,7 +226,7 @@ export const FEATURES = [
     benefit: 'Smarter Decisions',
     desc: "Systems that don't just follow rules—they learn, adapt, and help you make sharper business decisions.",
     metaphor: 'A digital brain connecting ideas like a constellation of stars.',
-    image: '/assets/3d/neural_intelligence.webp',
+    image: '/assets/3d/intelligent_systems_porcelain_v2.webp',
     points: [
       'Natural Language Understanding',
       'Pattern Recognition',
@@ -241,7 +241,7 @@ export const FEATURES = [
     benefit: 'Total Protection',
     desc: 'Military-grade encryption and Zero-Trust architecture safeguarding your most valuable proprietary data.',
     metaphor: 'A diamond shield deflecting all incoming threats.',
-    image: '/assets/3d/secure_protocols.webp',
+    image: '/assets/3d/bank_grade_security_porcelain_v2.webp',
     points: [
       '256-bit Encryption',
       'Zero-Trust Architecture',
@@ -256,7 +256,7 @@ export const FEATURES = [
     benefit: 'Real-Time Action',
     desc: 'Process data in microseconds and turn customer clicks or market shifts into immediate action.',
     metaphor: 'A lightning bolt striking a microchip, instantly powering a city.',
-    image: '/assets/3d/lightning_ux.webp',
+    image: '/assets/3d/instant_speed_porcelain_v2.webp',
     points: [
       'Ultra-Low Latency',
       'Instant Analytics',
@@ -271,7 +271,7 @@ export const FEATURES = [
     benefit: 'Grow Without Limits',
     desc: 'Start small, grow massive. Cloud-native infrastructure scales effortlessly from 100 to 100M users.',
     metaphor: 'A tree whose branches reach endlessly into the sky.',
-    image: '/assets/3d/infinite_scalability.webp',
+    image: '/assets/3d/global_scale_porcelain_v2.webp',
     points: [
       'Auto-Scaling Servers',
       'Worldwide Delivery',
@@ -286,7 +286,7 @@ export const FEATURES = [
     benefit: 'Works with Everything',
     desc: 'Plug directly into your existing apps, CRMs, and daily workflows with zero operational disruption.',
     metaphor: 'Two complex gears meshing perfectly in silent unison.',
-    image: '/assets/3d/autonomous_agents.webp',
+    image: '/assets/3d/seamless_integration_porcelain_v2.webp',
     points: ['Connects to Your Apps', 'Fast Onboarding', 'Custom Middleware', 'Zero Disruption'],
   },
   {
@@ -296,7 +296,7 @@ export const FEATURES = [
     benefit: 'Built to Last',
     desc: 'Modular architectures ready to adopt new AI breakthroughs cleanly as they emerge.',
     metaphor: 'A bridge extending confidently into a bright horizon.',
-    image: '/assets/3d/sovereign_ai.webp',
+    image: '/assets/3d/future_ready_tech_porcelain_v2.webp',
     points: ['Modern Next.js Stack', 'Modular Upgrades', 'Adaptable Design', 'Long-Term ROI'],
   },
 ];

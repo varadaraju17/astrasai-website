@@ -54,7 +54,7 @@ export const TASK_MODEL_TIER = {
   doc_structure: 'medium',
   website_builder: 'medium',
   chat_guest: 'low',
-  chat_auth: 'high',
+  chat_auth: 'medium',
   security_review: 'high',
 } as const satisfies Record<string, ModelTier>;
 

@@ -86,9 +86,61 @@ jobs:
         run: ruff check .
 
       - name: Security audit (pip-audit)
-        # Reports advisories with descriptions; non-blocking until upstream fixes are triaged
+        # pypdf==7.4.2 resolved 104 advisories; only upstream-unpatched pillow==13.0.0
+        # (CVE-2026-137940, ImageMath INT32_MIN/-1 — unused by Astras AI) remains.
         continue-on-error: true
         run: pip install pip-audit && pip-audit -r requirements.txt --desc on
 
       - name: Unit tests (pytest)
         run: pytest tests
+
+  integration:
+    name: Integration (Redis & Firestore Emulator)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java (for Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install redis-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools
+
+      - name: Redis concurrency integration tests
+        env:
+          ASTRAS_REDIS_TEST_PORT: '6379'
+          ASTRAS_REDIS_TEST_CLI: redis-cli
+        run: npx vitest run tests/redis-concurrency.integration.test.ts
+
+      - name: Firestore rules emulator tests
+        run: >-
+          npx -y firebase-tools@16.0.1 emulators:exec
+          --only firestore
+          --project demo-astras-v21
+          "npx vitest run tests/firestore-rules.emulator.test.ts"

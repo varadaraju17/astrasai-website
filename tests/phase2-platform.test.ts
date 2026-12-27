@@ -22,7 +22,8 @@ describe('Phase 2 Universal LLM Gateway', () => {
     vi.stubEnv('GEMINI_API_KEY', 'fixture-gemini');
     vi.stubEnv('GROQ_API_KEY', 'fixture-groq');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'fixture-cf-acct');
-    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'fixture-cf-token');
+    vi.stubEnv('CLOUDFLARE_AI_API_TOKEN', 'fixture-cf-ai-token');
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
     vi.stubEnv('OPENROUTER_API_KEY', '');
 
     const candidates = await selectGatewayCandidates({
