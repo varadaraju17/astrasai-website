@@ -84,6 +84,11 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
       );
     }
     forceConfidential = summary.workspace.quota.confidentialOnly;
+  } else if (auth.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: 'Platform admin role required to approve personal gated actions.' },
+      { status: 403 }
+    );
   }
 
   if (parsed.data.kind === 'workflow') {

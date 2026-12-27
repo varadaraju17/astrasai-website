@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -72,20 +72,41 @@ interface WorkspaceShellProps {
   children: React.ReactNode;
 }
 
+const THEME_KEY = 'astras-workspace-theme';
+const themeListeners = new Set<() => void>();
+
+function subscribeTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === THEME_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    themeListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getThemeSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
+
 export function WorkspaceShell({ activeId, title, subtitle, children }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useSyncExternalStore(subscribeTheme, getThemeSnapshot, () => false);
 
   function toggleTheme() {
-    setDarkMode((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('astras-workspace-theme', next ? 'dark' : 'light');
-      } catch {
-        // Ignore storage errors in private browsing.
-      }
-      return next;
-    });
+    const next = !getThemeSnapshot();
+    try {
+      window.localStorage.setItem(THEME_KEY, next ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in private browsing.
+    }
+    themeListeners.forEach((listener) => listener());
   }
 
   const sidebarContent = (

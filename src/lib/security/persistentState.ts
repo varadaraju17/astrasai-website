@@ -153,6 +153,98 @@ export async function deletePersistentJson(key: string): Promise<void> {
   }
 }
 
+const RELEASE_LOCK_LUA = `
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0
+`.trim();
+
+const CONSUME_JSON_LUA = `
+local v = redis.call("GET", KEYS[1])
+if v then
+  redis.call("DEL", KEYS[1])
+end
+return v
+`.trim();
+
+/**
+ * Releases an exclusive lock strictly if it is still owned by `ownerToken` (F-02).
+ * Prevents a slow/expired run from deleting a newer concurrent run's lock.
+ */
+export async function releasePersistentLock(key: string, ownerToken: string): Promise<void> {
+  const local = localStore.get(key);
+  if (local && local.value === ownerToken) {
+    localStore.delete(key);
+  }
+  const redis = getValidatedRedisConfig();
+  if (!redis) return;
+  try {
+    const redisKey = `${getStatePrefix()}${key}`;
+    await fetch(`${redis.url}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${redis.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([['EVAL', RELEASE_LOCK_LUA, '1', redisKey, ownerToken]]),
+      signal: AbortSignal.timeout(1500),
+    });
+  } catch {
+    // Best-effort unlock; TTL guarantees eventual release.
+  }
+}
+
+/**
+ * Atomically reads and deletes a persisted JSON record (Redis Lua GET+DEL) so
+ * single-use HITL checkpoints cannot be replayed by concurrent requests (F-03).
+ */
+export async function consumePersistentJson<T>(
+  key: string,
+  options?: { failClosedInProd?: boolean }
+): Promise<{ ok: true; value: T | null } | { ok: false }> {
+  const failClosed = options?.failClosedInProd ?? true;
+  const redis = getValidatedRedisConfig();
+
+  if (redis) {
+    try {
+      const redisKey = `${getStatePrefix()}${key}`;
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['EVAL', CONSUME_JSON_LUA, '1', redisKey]]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+      }
+      const rows = (await res.json()) as Array<{ result?: string | null; error?: unknown }> | null;
+      if (!Array.isArray(rows) || !rows[0] || rows[0].error) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+      }
+      if (typeof rows[0].result !== 'string') return { ok: true, value: null };
+      return { ok: true, value: JSON.parse(rows[0].result) as T };
+    } catch {
+      return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+    }
+  } else if (failClosed && isProductionLike()) {
+    return { ok: false };
+  }
+
+  const entry = localStore.get(key);
+  if (!entry) return { ok: true, value: null };
+  localStore.delete(key);
+  if (Date.now() >= entry.expiresAt) return { ok: true, value: null };
+  try {
+    return { ok: true, value: JSON.parse(entry.value) as T };
+  } catch {
+    return { ok: true, value: null };
+  }
+}
+
 /**
  * Atomically acquires an exclusive lock using Redis `SET key value NX EX ttl`.
  * Returns `{ acquired: true }` if this caller owns the lock, `{ acquired: false }` if held,

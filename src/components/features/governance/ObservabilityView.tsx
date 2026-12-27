@@ -29,7 +29,7 @@ interface SnapshotPayload {
   distributedRedisConfigured: boolean;
   qstashConfigured: boolean;
   actualCostUsd: number | null;
-  costStatus?: 'confirmed_free' | 'estimated' | 'unknown';
+  costStatus?: 'policy_free_only' | 'estimated' | 'unknown';
   currency?: 'USD';
   configuredProvidersCount: number;
   budgets: BudgetRow[];
@@ -37,7 +37,7 @@ interface SnapshotPayload {
 }
 
 const COST_STATUS_LABEL: Record<NonNullable<SnapshotPayload['costStatus']>, string> = {
-  confirmed_free: 'Confirmed Free',
+  policy_free_only: 'Free-Only Policy (Billing Unverified)',
   estimated: 'Estimated',
   unknown: 'Unknown',
 };

@@ -277,7 +277,9 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
       usageMetadata?: { totalTokenCount?: number };
     } | null;
     const totalTokens = Number(ansData?.usageMetadata?.totalTokenCount || 0);
-    if (totalTokens > 0) void recordProviderTokens('gemini', totalTokens).catch(() => {});
+    if (totalTokens > 0) {
+      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
+    }
 
     const answer =
       ansData?.candidates?.[0]?.content?.parts
@@ -385,7 +387,11 @@ async function handleVoiceNote(msg: ParsedWhatsAppMessage): Promise<string> {
           usageMetadata?: { totalTokenCount?: number };
         } | null;
         const totalTokens = Number(sumData?.usageMetadata?.totalTokenCount || 0);
-        if (totalTokens > 0) void recordProviderTokens('gemini', totalTokens).catch(() => {});
+        if (totalTokens > 0) {
+          await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(
+            () => {}
+          );
+        }
         summary =
           sumData?.candidates?.[0]?.content?.parts
             ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
@@ -461,7 +467,9 @@ async function handleReceiptImage(msg: ParsedWhatsAppMessage): Promise<string> {
       usageMetadata?: { totalTokenCount?: number };
     } | null;
     const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
-    if (totalTokens > 0) void recordProviderTokens('gemini', totalTokens).catch(() => {});
+    if (totalTokens > 0) {
+      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
+    }
 
     const csvText = (
       data?.candidates?.[0]?.content?.parts

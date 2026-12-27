@@ -145,7 +145,7 @@ export interface ProviderBudgetStatus {
   storageMode?: 'redis' | 'redis-degraded' | 'local-fallback';
 }
 
-export type CostStatus = 'confirmed_free' | 'estimated' | 'unknown';
+export type CostStatus = 'policy_free_only' | 'estimated' | 'unknown';
 
 const RESERVE_TPM_LUA = `
 local key = KEYS[1]
@@ -192,7 +192,8 @@ export function isProviderDisabledByKillSwitch(provider: AiProviderId): boolean 
 }
 
 export function resolveCostStatus(): CostStatus {
-  return isFreeOnlyMode() ? 'confirmed_free' : 'unknown';
+  // Never assert 'confirmed_free' purely from ALLOW_PAID_INFERENCE=false; billing APIs are not verified at runtime.
+  return isFreeOnlyMode() ? 'policy_free_only' : 'unknown';
 }
 
 function isProductionLike(): boolean {

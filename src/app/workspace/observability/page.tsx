@@ -3,7 +3,7 @@ import { ObservabilityView } from '@/components/features/governance/Observabilit
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'AI Observability & FinOps | Astras AI',
+  title: 'AI Observability & FinOps',
   description:
     'Live server-side telemetry showing free-tier utilization, distributed Redis/QStash status, and strict ₹0 spend enforcement.',
   pathname: '/workspace/observability',

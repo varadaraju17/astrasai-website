@@ -3,7 +3,7 @@ import { EvaluationStudioView } from '@/components/features/governance/Evaluatio
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'AI Evaluation Studio | Astras AI',
+  title: 'AI Evaluation Studio',
   description:
     'Deterministic zero-token golden dataset evaluation suite reporting Hit Rate@5, Recall, MRR, nDCG@5, and Context Precision.',
   pathname: '/workspace/evals',

@@ -4,7 +4,7 @@ import { WORKSPACE_NAV_GROUPS } from '@/data/workspaceNavData';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'Enterprise AI Workspace | Astras AI',
+  title: 'Enterprise AI Workspace',
   description:
     'Unified Astras AI Enterprise OS workspace for multi-tenant RBAC, free-only LLM routing, Knowledge Hub, Document Intelligence, and platform roadmap.',
   pathname: '/workspace',

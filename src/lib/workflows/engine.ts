@@ -5,8 +5,9 @@ import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import {
   acquirePersistentLock,
   clearLocalPersistentState,
-  deletePersistentJson,
+  consumePersistentJson,
   readPersistentJson,
+  releasePersistentLock,
   writePersistentJson,
 } from '@/lib/security/persistentState';
 import { resolveActualCostUsd, resolveCostStatus } from '@/lib/security/providerBudget';
@@ -33,7 +34,9 @@ interface PersistedWorkflowCheckpoint {
   workspaceId: string;
   workflowId: string;
   workflowVersion: number;
+  workflowHash: string;
   payloadHash: string;
+  forceConfidential: boolean;
   expiresAt: string;
   checkpointNodeId: string;
   nextIndex: number;
@@ -51,22 +54,54 @@ function hashKeySegment(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24);
 }
 
+function canonicalizeValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalizeValue);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      out[key] = canonicalizeValue((value as Record<string, unknown>)[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
+function computeWorkflowGraphHash(workflow: WorkflowDefinition): string {
+  return crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify(
+        canonicalizeValue({
+          id: workflow.id,
+          v: workflow.version,
+          nodes: workflow.nodes,
+          edges: workflow.edges,
+        })
+      )
+    )
+    .digest('hex');
+}
+
 function computeCanonicalPayloadHash(
   workflow: WorkflowDefinition,
   inputText: string,
-  dryRunNoLlm: boolean
+  dryRunNoLlm: boolean,
+  forceConfidential: boolean
 ): string {
   return crypto
     .createHash('sha256')
     .update(
-      JSON.stringify({
-        id: workflow.id,
-        v: workflow.version,
-        nodes: workflow.nodes,
-        edges: workflow.edges,
-        inputText,
-        dryRunNoLlm,
-      })
+      JSON.stringify(
+        canonicalizeValue({
+          id: workflow.id,
+          v: workflow.version,
+          nodes: workflow.nodes,
+          edges: workflow.edges,
+          inputText,
+          dryRunNoLlm,
+          forceConfidential,
+        })
+      )
     )
     .digest('hex');
 }
@@ -80,12 +115,20 @@ function buildIdempotencyKey(
   return `wf:idem:${hashKeySegment(userId)}:${hashKeySegment(ws)}:${hashKeySegment(idempotencyKey)}`;
 }
 
+/**
+ * Workspace checkpoints are keyed by (workspaceId, runId) so a peer workspace
+ * admin/owner can approve another member's pending run (F-03). Personal checkpoints
+ * remain scoped by (userId, 'personal', runId).
+ */
 function buildCheckpointKey(
   userId: string,
   workspaceId: string | undefined,
   runId: string
 ): string {
   const ws = workspaceId?.trim() || 'personal';
+  if (ws !== 'personal') {
+    return `wf:ckpt:ws:${hashKeySegment(ws)}:${runId}`;
+  }
   return `wf:ckpt:${hashKeySegment(userId)}:${hashKeySegment(ws)}:${runId}`;
 }
 
@@ -111,9 +154,16 @@ async function saveReceipt(
   key: string,
   payloadHash: string,
   result: WorkflowRunResult
-): Promise<void> {
+): Promise<boolean> {
   const entry: StoredIdempotencyReceipt = { payloadHash, result };
-  await writePersistentJson(key, entry, IDEMPOTENCY_TTL_SECONDS, { failClosedInProd: true });
+  const written = await writePersistentJson(key, entry, IDEMPOTENCY_TTL_SECONDS, {
+    failClosedInProd: true,
+  });
+  if (!written.ok) {
+    console.warn('[workflows] failed to persist idempotency receipt');
+    return false;
+  }
+  return true;
 }
 
 async function runSingleNode(
@@ -323,15 +373,23 @@ export async function executeWorkflow(params: {
 }): Promise<WorkflowRunResult> {
   const createdAt = new Date().toISOString();
   const dryRun = params.dryRunNoLlm !== false;
+  const forceConfidential = Boolean(params.forceConfidential);
   const actorId = params.userId?.trim() || 'anonymous';
   const workspaceScope = params.workspaceId?.trim() || 'personal';
-  const payloadHash = computeCanonicalPayloadHash(params.workflow, params.inputText, dryRun);
+  const workflowHash = computeWorkflowGraphHash(params.workflow);
+  const payloadHash = computeCanonicalPayloadHash(
+    params.workflow,
+    params.inputText,
+    dryRun,
+    forceConfidential
+  );
   const scopedIdemKey = params.idempotencyKey
     ? buildIdempotencyKey(actorId, workspaceScope, params.idempotencyKey)
     : null;
   const scopedLockKey = params.idempotencyKey
     ? buildLockKey(actorId, workspaceScope, params.idempotencyKey)
     : null;
+  let lockOwnerToken: string | null = null;
   let holdsLock = false;
 
   if (scopedIdemKey && !params.approvalDecision && !params.resumeRunId) {
@@ -376,14 +434,10 @@ export async function executeWorkflow(params: {
       return { ...cachedRes.value.result, deduplicated: true };
     }
     if (scopedLockKey) {
-      const lock = await acquirePersistentLock(
-        scopedLockKey,
-        crypto.randomUUID(),
-        LOCK_TTL_SECONDS,
-        {
-          failClosedInProd: true,
-        }
-      );
+      const token = crypto.randomUUID();
+      const lock = await acquirePersistentLock(scopedLockKey, token, LOCK_TTL_SECONDS, {
+        failClosedInProd: true,
+      });
       if (!lock.ok) {
         return {
           runId: crypto.randomUUID(),
@@ -418,6 +472,7 @@ export async function executeWorkflow(params: {
         };
       }
       holdsLock = true;
+      lockOwnerToken = token;
     }
   }
 
@@ -466,9 +521,10 @@ export async function executeWorkflow(params: {
     let startIndex = 0;
 
     // F-03: Never accept a client-supplied approvalDecision without a valid persisted checkpoint.
+    let effectiveConfidential = forceConfidential;
     if (params.approvalDecision && params.resumeRunId) {
       const ckptKey = buildCheckpointKey(actorId, workspaceScope, params.resumeRunId);
-      const ckptRes = await readPersistentJson<PersistedWorkflowCheckpoint>(ckptKey, {
+      const ckptRes = await consumePersistentJson<PersistedWorkflowCheckpoint>(ckptKey, {
         failClosedInProd: true,
       });
       if (!ckptRes.ok) {
@@ -488,11 +544,17 @@ export async function executeWorkflow(params: {
       }
       const ckpt = ckptRes.value;
       const expired = ckpt ? Date.now() >= new Date(ckpt.expiresAt).getTime() : true;
+      const isWorkspace = workspaceScope !== 'personal';
+      const actorAllowed = isWorkspace ? true : ckpt?.userId === actorId;
+      const selfApprovalBlocked = isWorkspace && ckpt?.userId === actorId;
+      const graphMatches = ckpt?.workflowHash === workflowHash;
       if (
         !ckpt ||
         expired ||
         ckpt.status !== 'awaiting_approval' ||
-        ckpt.userId !== actorId ||
+        !actorAllowed ||
+        selfApprovalBlocked ||
+        !graphMatches ||
         ckpt.workspaceId !== workspaceScope ||
         ckpt.workflowId !== params.workflow.id
       ) {
@@ -507,13 +569,17 @@ export async function executeWorkflow(params: {
           totalTokensUsed: 0,
           finalOutput: expired
             ? 'Approval checkpoint has expired or was already consumed.'
-            : 'No matching pending approval checkpoint found for this run.',
+            : selfApprovalBlocked
+              ? 'Separation of duties: workspace run creator cannot self-approve.'
+              : !graphMatches
+                ? 'Workflow definition changed since approval checkpoint was issued.'
+                : 'No matching pending approval checkpoint found for this run.',
           nodeLogs: [],
           createdAt,
         };
       }
 
-      await deletePersistentJson(ckptKey);
+      effectiveConfidential = Boolean(forceConfidential || ckpt.forceConfidential);
       runId = ckpt.runId;
       nodeLogs = [...ckpt.nodeLogs];
       currentText = ckpt.currentText;
@@ -608,7 +674,9 @@ export async function executeWorkflow(params: {
           workspaceId: workspaceScope,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
+          workflowHash,
           payloadHash,
+          forceConfidential: effectiveConfidential,
           expiresAt: new Date(Date.now() + CHECKPOINT_TTL_SECONDS * 1000).toISOString(),
           checkpointNodeId: node.id,
           nextIndex: idx + 1,
@@ -802,8 +870,8 @@ export async function executeWorkflow(params: {
     if (scopedIdemKey) await saveReceipt(scopedIdemKey, payloadHash, finalRes);
     return finalRes;
   } finally {
-    if (holdsLock && scopedLockKey) {
-      await deletePersistentJson(scopedLockKey);
+    if (holdsLock && scopedLockKey && lockOwnerToken) {
+      await releasePersistentLock(scopedLockKey, lockOwnerToken);
     }
   }
 }

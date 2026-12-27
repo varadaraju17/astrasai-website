@@ -3,7 +3,7 @@ import { SecurityLabView } from '@/components/features/governance/SecurityLabVie
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'AI Security Lab | Astras AI',
+  title: 'AI Security Lab',
   description:
     'OWASP LLM Top 10 risk matrix, deterministic zero-token red-team checks, prompt-injection scanner, and PII redaction sandbox.',
   pathname: '/workspace/security',

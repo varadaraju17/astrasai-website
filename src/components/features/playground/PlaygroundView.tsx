@@ -27,7 +27,7 @@ interface PlaygroundResult {
   completionTokens: number;
   totalTokens: number;
   shadowCostUsd: number;
-  actualCostUsd: number;
+  actualCostUsd: number | null;
   error?: string;
 }
 
@@ -118,7 +118,7 @@ export function PlaygroundView() {
         completionTokens: 0,
         totalTokens: 0,
         shadowCostUsd: 0,
-        actualCostUsd: 0,
+        actualCostUsd: data.actualCostUsd ?? null,
         error: data.error || `Request failed (HTTP ${res.status}).`,
       };
     }

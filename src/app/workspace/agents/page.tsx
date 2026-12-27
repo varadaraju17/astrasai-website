@@ -3,7 +3,7 @@ import { AgentStudioView } from '@/components/features/agents/AgentStudioView';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'AI Agent Studio & MCP Hub | Astras AI',
+  title: 'AI Agent Studio & MCP Hub',
   description:
     'Configure least-privilege AI agents from 10 templates, run bounded multi-agent orchestrations with HITL approvals, and inspect stateless MCP tools.',
   pathname: '/workspace/agents',

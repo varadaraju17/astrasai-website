@@ -136,7 +136,9 @@ export async function classifyIntentWithLlm(
           } | null;
           const usage = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS);
           if (usage?.totalTokens && usage.totalTokens > 0) {
-            void recordProviderTokens('groq', usage.totalTokens).catch(() => {});
+            await recordProviderTokens('groq', usage.totalTokens, 'openai/gpt-oss-20b').catch(
+              () => {}
+            );
           }
           const intent = parseJsonIntent(data?.choices?.[0]?.message?.content || '');
           logAiTelemetry({
@@ -233,7 +235,9 @@ export async function classifyIntentWithLlm(
           } | null;
           const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
           if (usage?.totalTokens && usage.totalTokens > 0) {
-            void recordProviderTokens('gemini', usage.totalTokens).catch(() => {});
+            await recordProviderTokens('gemini', usage.totalTokens, 'gemini-3.5-flash-lite').catch(
+              () => {}
+            );
           }
           const raw =
             data?.candidates?.[0]?.content?.parts

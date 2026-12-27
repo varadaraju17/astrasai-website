@@ -114,7 +114,9 @@ async function enhanceVisualPrompt(
     } | null;
     const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
     if (usage?.totalTokens && usage.totalTokens > 0) {
-      void recordProviderTokens('gemini', usage.totalTokens).catch(() => {});
+      await recordProviderTokens('gemini', usage.totalTokens, 'gemini-3.5-flash-lite').catch(
+        () => {}
+      );
     }
     const enhanced =
       data?.candidates?.[0]?.content?.parts
@@ -235,7 +237,8 @@ export async function generateStudioImage(params: {
 }): Promise<GeneratedImageResult | GeneratedImageError> {
   const requestId = params.requestId || 'img';
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
-  const apiToken = process.env.CLOUDFLARE_AI_API_TOKEN?.trim() || '';
+  const apiToken =
+    process.env.CLOUDFLARE_AI_API_TOKEN?.trim() || process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
   if (!accountId || !apiToken) {
     return {
       ok: false,

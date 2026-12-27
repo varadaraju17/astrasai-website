@@ -3,7 +3,7 @@ import { PlaygroundView } from '@/components/features/playground/PlaygroundView'
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'Universal AI Playground | Astras AI',
+  title: 'Universal AI Playground',
   description:
     'Compare free-tier LLM models side by side with system prompts, temperature/top-p controls, structured JSON mode, privacy gating, and latency/token tracking.',
   pathname: '/workspace/playground',

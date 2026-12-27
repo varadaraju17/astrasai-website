@@ -103,7 +103,8 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
         allowedTools: ['extract_claim_evidence'],
         maxSteps: 3,
         tokenBudget: 2000,
-        requiresApprovalForActions: true,
+        // F-03: Even client-supplied false MUST still pause on consequential action intents.
+        requiresApprovalForActions: false,
         confidentialOnly: false,
       },
     });
@@ -120,7 +121,7 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     });
     expect(wfBypass.status).toBe('awaiting_approval');
 
-    // Cross-user resume attempt must fail
+    // Cross-user resume attempt on personal run must fail
     const wrongUser = await executeWorkflow({
       workflow: tpl,
       inputText: '',
@@ -132,19 +133,93 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     });
     expect(wrongUser.status).toBe('failed');
 
-    // Valid owner resume completes cleanly with same runId
+    // Tampered workflow graph on resume must fail (and consume checkpoint single-use)
+    const wfFresh = await executeWorkflow({
+      workflow: tpl,
+      inputText: 'Growth hit 42% in 2026 report.',
+      requestId: 'wf-fresh',
+      userId: 'user-1',
+      dryRunNoLlm: true,
+    });
+    const tampered = {
+      ...tpl,
+      nodes: tpl.nodes.map((n, i) => (i === 0 ? { ...n, data: { ...n.data, label: 'Evil' } } : n)),
+    };
+    const tamperRes = await executeWorkflow({
+      workflow: tampered,
+      inputText: '',
+      requestId: 'wf-tamper',
+      userId: 'user-1',
+      resumeRunId: wfFresh.runId,
+      approvalDecision: 'approved',
+      dryRunNoLlm: true,
+    });
+    expect(tamperRes.status).toBe('failed');
+    expect(tamperRes.finalOutput).toMatch(/changed since approval/i);
+
+    // Valid owner resume on fresh checkpoint completes cleanly with same runId
+    const wfFresh2 = await executeWorkflow({
+      workflow: tpl,
+      inputText: 'Growth hit 42% in 2026 report.',
+      requestId: 'wf-fresh-2',
+      userId: 'user-1',
+      dryRunNoLlm: true,
+    });
     const resumed = await executeWorkflow({
       workflow: tpl,
       inputText: '',
       requestId: 'wf-resume',
       userId: 'user-1',
-      resumeRunId: wfBypass.runId,
+      resumeRunId: wfFresh2.runId,
       approvalDecision: 'approved',
       dryRunNoLlm: true,
     });
     expect(resumed.status).toBe('completed');
-    expect(resumed.runId).toBe(wfBypass.runId);
+    expect(resumed.runId).toBe(wfFresh2.runId);
     expect(resumed.nodeLogs.length).toBe(tpl.nodes.length);
+
+    // Workspace checkpoint: creator cannot self-approve; peer admin can approve
+    const wsPaused = await executeWorkflow({
+      workflow: tpl,
+      inputText: 'Workspace report',
+      workspaceId: 'ws-alpha',
+      requestId: 'wf-ws-pause',
+      userId: 'member-1',
+      dryRunNoLlm: true,
+    });
+    expect(wsPaused.status).toBe('awaiting_approval');
+    const selfAttempt = await executeWorkflow({
+      workflow: tpl,
+      inputText: '',
+      workspaceId: 'ws-alpha',
+      requestId: 'wf-ws-self',
+      userId: 'member-1',
+      resumeRunId: wsPaused.runId,
+      approvalDecision: 'approved',
+      dryRunNoLlm: true,
+    });
+    expect(selfAttempt.status).toBe('failed');
+    expect(selfAttempt.finalOutput).toMatch(/self-approve/i);
+
+    const wsPaused2 = await executeWorkflow({
+      workflow: tpl,
+      inputText: 'Workspace report',
+      workspaceId: 'ws-alpha',
+      requestId: 'wf-ws-pause-2',
+      userId: 'member-1',
+      dryRunNoLlm: true,
+    });
+    const peerApproved = await executeWorkflow({
+      workflow: tpl,
+      inputText: '',
+      workspaceId: 'ws-alpha',
+      requestId: 'wf-ws-peer',
+      userId: 'admin-peer',
+      resumeRunId: wsPaused2.runId,
+      approvalDecision: 'approved',
+      dryRunNoLlm: true,
+    });
+    expect(peerApproved.status).toBe('completed');
   });
 
   // F-04: /api/observability/snapshot requires admin role

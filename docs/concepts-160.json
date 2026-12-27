@@ -42,21 +42,21 @@
       "domain": "Backend Engineering",
       "concept": "Transactions",
       "status": "UNVERIFIED",
-      "evidence": "Used in `auditLog.ts` & `previews`; missing on member CRUD (`store.ts`)"
+      "evidence": "`db.runTransaction` + `appendAuditInTransaction` wrap `updateWorkspaceSettings`, `upsertWorkspaceMember`, and `removeWorkspaceMember` (`src/lib/workspace/store.ts:159-335`); `saveOwnedPreview` tested in `tests/firestore-rules.emulator.test.ts` (CI `integration` job); `createWorkspaceWithOrg` (`store.ts:118`) still logs audit after `batch.commit()`, and `store.ts` transactions lack emulator tests."
     },
     {
       "id": 7,
       "domain": "Backend Engineering",
       "concept": "Redis Caching",
       "status": "UNVERIFIED",
-      "evidence": "Upstash REST + Lua verified in code; live test skipped locally"
+      "evidence": "Upstash REST + Lua wired; `tests/redis-concurrency.integration.test.ts` runs in CI (`redis:7-alpine`, bridging fetch to `redis-cli`); live Upstash REST staging pass pending."
     },
     {
       "id": 8,
       "domain": "Backend Engineering",
       "concept": "Rate Limiting",
       "status": "VERIFIED",
-      "evidence": "`rateLimit.ts` atomic Lua (note F-10 gaps on new routes)"
+      "evidence": "`src/lib/security/rateLimit.ts` atomic Lua (`CHECK_RATE_LIMIT_LUA`); `failClosed: true` on `/api/mcp`, `/api/evals/run`, `/api/approvals/[runId]/decision`, `/api/gateway/chat`, `/api/orchestrator/run`, `/api/workflows/run`, and `/api/workspaces/**` mutations. Note: several legacy AI/tool mutations still omit `failClosed: true` and read routes `audit`/`metrics`/`observability/snapshot` have no explicit `checkRateLimit`."
     },
     {
       "id": 9,
@@ -84,14 +84,14 @@
       "domain": "Backend Engineering",
       "concept": "Idempotency",
       "status": "UNVERIFIED",
-      "evidence": "Redis AI quota idempotency strong; workflow cache has **F-02 leak**"
+      "evidence": "Redis AI quota idempotency tested in CI (`tests/redis-concurrency.integration.test.ts`). Workflow idempotency scoped by `userId`+`workspaceId`+hash in `src/lib/workflows/engine.ts` + `persistentState.ts`; gaps remain: non-canonical nested hash (omits `forceConfidential`), unconditional `DEL` lock release without `ownerToken`, ignored `saveReceipt` failure, and non-atomic checkpoint `GET`+`DEL`."
     },
     {
       "id": 13,
       "domain": "Backend Engineering",
       "concept": "Retries & Backoff",
       "status": "VERIFIED",
-      "evidence": "`workflows/engine.ts:326-347` bounded exponential backoff"
+      "evidence": "`src/lib/workflows/engine.ts:695-716` bounded exponential backoff (max 2 retries, tested in `tests/phase4-workflows.test.ts`)."
     },
     {
       "id": 14,
@@ -104,22 +104,22 @@
       "id": 15,
       "domain": "Backend Engineering",
       "concept": "WebSockets/SSE",
-      "status": "VERIFIED",
-      "evidence": "SSE in `/api/ask` & `/api/tools/rag-chat` (not in `/api/gateway/chat`)"
+      "status": "UNVERIFIED",
+      "evidence": "`/api/tools/rag-chat/route.ts:182` serves `text/event-stream; charset=utf-8` (no automated test in `tests/`); `/api/ask/route.ts:67` streams `text/plain; charset=utf-8` (not SSE); `/api/gateway/chat` does not stream; zero WebSockets exist."
     },
     {
       "id": 16,
       "domain": "Backend Engineering",
       "concept": "Docker",
       "status": "UNVERIFIED",
-      "evidence": "`backend/Dockerfile` + `docker-compose.local.yml` (F-18 issues)"
+      "evidence": "`backend/Dockerfile` (non-root `appuser`, healthcheck) + `docker-compose.local.yml` hardened (`127.0.0.1`, version tags, `mem_limit`, `infra/prometheus.local.yml`); live container build/compose smoke not yet verified in CI/staging."
     },
     {
       "id": 17,
       "domain": "Backend Engineering",
       "concept": "CI/CD",
       "status": "VERIFIED",
-      "evidence": "`ci.yml` passes (5 consecutive green runs; no staging CD)"
+      "evidence": "`.github/workflows/ci.yml` defines `web`, `backend` (blocking `pip-audit` with explicit `CVE-2026-137940` exception), and `integration` (`redis:7-alpine` + Firestore Emulator JDK 25 via `setup-java@v5`). CI `#40` (`47547b3`) passed 3/3 jobs. No staging CD workflow."
     },
     {
       "id": 18,
@@ -132,8 +132,8 @@
       "id": 19,
       "domain": "Backend Engineering",
       "concept": "Metrics",
-      "status": "PLANNED",
-      "evidence": "No `/metrics` / Prometheus exporter; `metrics.ts` orphaned"
+      "status": "UNVERIFIED",
+      "evidence": "`src/lib/observability/metrics.ts` wired (`execute.ts:341` -> `/api/observability/snapshot:50` -> `ObservabilityView.tsx`, tested in `tests/sprint-c-wiring.test.ts`); FastAPI `/metrics` exporter still unimplemented and gateway buffer is in-memory per instance."
     },
     {
       "id": 20,
@@ -181,8 +181,8 @@
       "id": 26,
       "domain": "LLM Engineering",
       "concept": "Temperature/Top-p",
-      "status": "VERIFIED",
-      "evidence": "`/workspace/playground` → `execute.ts`"
+      "status": "UNVERIFIED",
+      "evidence": "Wired in `PlaygroundView.tsx` -> `POST /api/gateway/chat` -> `execute.ts` (clamps `temperature` `[0,1.5]`, `topP` `[0.05,1]`), but zero automated tests in `tests/` verify clamping or forwarding."
     },
     {
       "id": 27,
@@ -202,8 +202,8 @@
       "id": 29,
       "domain": "LLM Engineering",
       "concept": "Structured Outputs",
-      "status": "VERIFIED",
-      "evidence": "`jsonMode` in gateway + Zod schemas"
+      "status": "UNVERIFIED",
+      "evidence": "Zod input schemas tested; `jsonMode` wired in `PlaygroundView.tsx` -> `execute.ts`, but zero automated tests cover `jsonMode` forwarding, `execute.ts` does not validate returned JSON, and `callCloudflareText` ignores `jsonMode`."
     },
     {
       "id": 30,
@@ -287,7 +287,7 @@
       "domain": "RAG Engineering",
       "concept": "Embeddings",
       "status": "UNVERIFIED",
-      "evidence": "`gemini-embedding-001` in legacy RAG (bypasses F-01 check)"
+      "evidence": "`gemini-embedding-001` calls in `rag-embed`/`rag-search`/`rag-widget-chat` and `whatsapp/handlers.ts:190` enforce `reserveProviderCall('gemini', ..., { model: EMBEDDING_MODEL_ID })`; live staging embedding/index pass pending."
     },
     {
       "id": 42,
@@ -385,7 +385,7 @@
       "domain": "RAG Engineering",
       "concept": "Document Parsing",
       "status": "UNVERIFIED",
-      "evidence": "`file_parser.py` + `parse-file/route.ts` (live check pending)"
+      "evidence": "`file_parser.py` + `parse-file/route.ts` (`pypdf==7.4.2` pinned in `backend/requirements.txt:12`); live staging check pending."
     },
     {
       "id": 56,
@@ -476,14 +476,14 @@
       "domain": "AI Agents",
       "concept": "MCP Servers",
       "status": "UNVERIFIED",
-      "evidence": "`/api/mcp` exists; fails `notifications/initialized` (**F-13**)"
+      "evidence": "`/api/mcp` handles `notifications/*` (`202`), bounded JSON-RPC batches (max 10), and `Mcp-Protocol-Version` checks. Remaining MCP spec gaps: header-vs-body version mismatch (`server.ts:126`), `prompts/get` bypass when `arguments` omitted, `meta` vs `_meta`, no `Origin` check."
     },
     {
       "id": 69,
       "domain": "AI Agents",
       "concept": "MCP Clients",
       "status": "PLANNED",
-      "evidence": "`mcp/client.ts` **orphaned** + **F-09** OOM bug"
+      "evidence": "`src/lib/agent/mcp/client.ts` hardened against F-09 (`pinnedAddressLookup`, 128 KB streaming abort, `application/json` & JSON-RPC 2.0 checks; `tests/sprint-b-hardening.test.ts`), still **orphaned** (0 non-test callers in `src/`)."
     },
     {
       "id": 70,
@@ -517,15 +517,15 @@
       "id": 74,
       "domain": "AI Agents",
       "concept": "State & Checkpoints",
-      "status": "PLANNED",
-      "evidence": "Returned inline only — **zero persistence** (**F-03**)"
+      "status": "UNVERIFIED",
+      "evidence": "`src/lib/security/persistentState.ts` persists HITL checkpoints in Redis REST (TTL, fail-closed in prod) for `workflows/engine.ts` and `orchestrator/engine.ts`. Gaps: non-atomic `GET`+`DEL`, orchestrator lacks `expiresAt` check and misses `instructions`/`tier`/`confidentialOnly` in checkpoint."
     },
     {
       "id": 75,
       "domain": "AI Agents",
       "concept": "Human in the Loop",
       "status": "UNVERIFIED",
-      "evidence": "Gate exists, **bypassable via client payload** (**F-03**)"
+      "evidence": "Direct `approvalDecision` rejected (400) on `/api/workflows/run` and `/api/orchestrator/run`; dedicated `POST /api/approvals/[runId]/decision` added. Critical F-03 gaps remain: client-controlled `requiresApprovalForActions: false`, personal runs lack reviewer role check, workspace checkpoints keyed by creator UID, resume ignores `ckpt.payloadHash`, non-atomic `GET`+`DEL` replay race."
     },
     {
       "id": 76,
@@ -539,7 +539,7 @@
       "domain": "AI Agents",
       "concept": "Error Recovery",
       "status": "UNVERIFIED",
-      "evidence": "Retries + global `error_handler` (ignores edges, **F-14**)"
+      "evidence": "Bounded retries + `error_handler` (`src/lib/workflows/engine.ts`), but `hasGlobalFallbackHandler` triggers globally when no handler has incoming edges and `hadRecoverableError` is a single run-wide boolean."
     },
     {
       "id": 78,
@@ -567,7 +567,7 @@
       "domain": "AI Evaluations",
       "concept": "Golden Datasets",
       "status": "UNVERIFIED",
-      "evidence": "In-browser defaults + `rag_eval_cases` (not persisted in Studio)"
+      "evidence": "Signed-in evals call `POST /api/evals/run` (`EvaluationStudioView.tsx:113`, local preview when signed out); `rag_eval_cases` still not persisted via Studio UI."
     },
     {
       "id": 82,
@@ -693,7 +693,7 @@
       "domain": "AI Evaluations",
       "concept": "Cost & Latency Evals",
       "status": "PLANNED",
-      "evidence": "`metrics.ts` orphaned; no eval suite runner"
+      "evidence": "Gateway latency ring buffer wired in `metrics.ts`/`execute.ts:341`/`observability/snapshot`, but no automated cost & latency eval suite runner exists."
     },
     {
       "id": 100,
@@ -707,7 +707,7 @@
       "domain": "AI System Design",
       "concept": "Model Routing",
       "status": "UNVERIFIED",
-      "evidence": "Works in `gateway/router.ts`; **bypassed by 14 legacy routes (F-01)**"
+      "evidence": "`gateway/router.ts` routes cleanly; legacy TS paths + `backend/app/services/llm_providers.py` enforce `isApprovedFreeModel()`/`reserveProviderCall(..., { model })`, though fallback models in `imageGenerator.ts` / `rag-widget-chat` / `whatsapp/handlers.ts` skip separate `reserveModelCall` and legacy routes bypass `gateway/router.ts`."
     },
     {
       "id": 102,
@@ -735,7 +735,7 @@
       "domain": "AI System Design",
       "concept": "Token Budgets",
       "status": "UNVERIFIED",
-      "evidence": "Per-provider TPD only, Cloudflare 0-token & race bugs (**F-08**)"
+      "evidence": "`executeGatewayChat` awaits per-model TPD/TPM writes and uses atomic Redis Lua `RESERVE_TPM_LUA`; Cloudflare text estimates tokens. Major gap: all non-gateway outbound paths fire-and-forget `recordProviderTokens(provider, totalTokens)` omitting `model`."
     },
     {
       "id": 106,
@@ -755,22 +755,22 @@
       "id": 108,
       "domain": "AI System Design",
       "concept": "Throughput & Latency",
-      "status": "PLANNED",
-      "evidence": "`computeLatencyPercentiles` in `metrics.ts` is **orphaned**"
+      "status": "UNVERIFIED",
+      "evidence": "`recordGatewayLatencySample` (`execute.ts:341`) and `getGatewayLatencySnapshot` (`observability/snapshot:50`) expose Count/P50/P95/P99 in `ObservabilityView.tsx` (`tests/sprint-c-wiring.test.ts`). Per-instance 200-sample buffer; no throughput (RPS/TPS) or cross-instance aggregation."
     },
     {
       "id": 109,
       "domain": "AI System Design",
       "concept": "LLM Gateway",
       "status": "UNVERIFIED",
-      "evidence": "New `/api/gateway/*` clean, **14 legacy routes bypass it (F-01)**"
+      "evidence": "`/api/gateway/*` uses `reserveModelCall()`, latency recording, and unified `CLOUDFLARE_AI_API_TOKEN || CLOUDFLARE_API_TOKEN`; legacy routes still call provider URLs directly (`imageGenerator.ts:238` still checks `CLOUDFLARE_AI_API_TOKEN` only)."
     },
     {
       "id": 110,
       "domain": "AI System Design",
       "concept": "Provider Rate Limits",
       "status": "UNVERIFIED",
-      "evidence": "Daily RPD caps set; **RPM/TPM not enforced (F-08)**"
+      "evidence": "`reserveModelCall()` enforces per-model `RPD`/`TPD`/`RPM` and atomic Redis Lua `TPM` (`RESERVE_TPM_LUA`). Legacy routes call `reserveProviderCall()` (RPD only) and omit `model` on `recordProviderTokens`."
     },
     {
       "id": 111,
@@ -791,7 +791,7 @@
       "domain": "AI System Design",
       "concept": "Multi-Tenant Design",
       "status": "UNVERIFIED",
-      "evidence": "RBAC backend exists; **RAG decoupled & F-02 workflow leak**"
+      "evidence": "Workflow idempotency scoped by `userId`+`workspaceId`+hash; atomic member/audit tx & `ROLE_RANK` checks added; Firestore deny-all rules pass CI emulator (4/4) for tested collections. Legacy `rag_workspaces` remains decoupled from enterprise `workspaces`."
     },
     {
       "id": 114,
@@ -819,21 +819,21 @@
       "domain": "AI System Design",
       "concept": "Idempotent Tools",
       "status": "UNVERIFIED",
-      "evidence": "Zero-cost tools are pure/read-only; workflow cache has **F-02**"
+      "evidence": "Zero-cost tools are pure/read-only; workflow idempotency scoped by `userId`+`workspaceId`+hash + `SET NX` lock. Pending live Upstash Redis test and owner-token lock release."
     },
     {
       "id": 118,
       "domain": "AI System Design",
       "concept": "Observability",
       "status": "UNVERIFIED",
-      "evidence": "Budget counters only; **F-04 auth & F-05 hardcoded cost**"
+      "evidence": "F-04 resolved (`requireActiveUser(req, 'admin')` on `/api/observability/snapshot` + workspace metrics); kill-switch badge, `storageMode`, and latency percentiles wired. Gaps: `storageMode` only updates on token/TPM calls (not cooldown/`rateLimit.ts`), `confirmed_free` derived from env flag alone, dead `observability` flag check, no Prometheus `/metrics`."
     },
     {
       "id": 119,
       "domain": "AI System Design",
       "concept": "Cost per Request",
       "status": "UNVERIFIED",
-      "evidence": "`shadowCostUsd` calculated; **`actualCostUsd: 0` hardcoded (F-05)**"
+      "evidence": "`resolveActualCostUsd()` returns `0` when `ALLOW_PAID_INFERENCE!==true` and `null` otherwise, **but `costStatus: 'confirmed_free'` is inferred solely from env flag without billing API verification**. Leftovers: `gateway/chat/route.ts:87` returns `actualCostUsd: 0` on error; `WorkflowStudioView`/`AgentStudioView` hardcode `Actual Cost: ₹0`."
     },
     {
       "id": 120,
@@ -868,14 +868,14 @@
       "domain": "AI Security",
       "concept": "OWASP LLM Top 10",
       "status": "UNVERIFIED",
-      "evidence": "Matrix exists; overstates `LLM03`/`LLM10` as `mitigated` (**F-24**)"
+      "evidence": "`OWASP_LLM_CONTROLS` (`src/lib/security/redTeam.ts`) reports `LLM03` & `LLM10` honestly as `partial`; `LLM05` & `LLM06` remain `mitigated` without automated red-team coverage of sanitizer/HITL regex."
     },
     {
       "id": 125,
       "domain": "AI Security",
       "concept": "Input Guardrails",
       "status": "VERIFIED",
-      "evidence": "Zod schemas, byte caps, Origin checks (except F-10)"
+      "evidence": "Zod schemas, byte caps, Origin allowlists, and `failClosed: true` rate limits across core/enterprise routes (`tests/core.test.ts`, `tests/sprint-b-hardening.test.ts`, `tests/e2e/workspace.spec.ts`)."
     },
     {
       "id": 126,
@@ -889,14 +889,14 @@
       "domain": "AI Security",
       "concept": "PII Redaction",
       "status": "VERIFIED",
-      "evidence": "Luhn, Verhoeff Aadhaar, PAN, SSN, phone, keys (`piiGuard.ts`)"
+      "evidence": "Luhn, Verhoeff Aadhaar, PAN, SSN, phone, API keys (`piiGuard.ts`), applied to `agent.instructions` & workflow prompts. Note: `redactPiiText` skips emails unless opted in, `redactSensitivePromptText` only masks cards/Aadhaar, and `brand-snapshot`/`doc-structure`/`marketing-run`/`parse-file` OCR/`voice-transcribe` summary/`demo.py` do not call `redactPiiText`."
     },
     {
       "id": 128,
       "domain": "AI Security",
       "concept": "Data Leakage",
       "status": "UNVERIFIED",
-      "evidence": "Confidential gate misses OpenRouter `data_collection` (**F-07**)"
+      "evidence": "All OpenRouter calls (TS + Python) send `provider: { data_collection: 'deny' }`; `confidentialOnly` propagated in workflow & orchestrator. Gap: `MODEL_FREE_TIER_LIMITS` omits `trainsOnData` for `groq` and `openrouter`, so `openrouter/free` routes to third-party free providers under confidential mode."
     },
     {
       "id": 129,
@@ -917,21 +917,21 @@
       "domain": "AI Security",
       "concept": "Secrets Management",
       "status": "UNVERIFIED",
-      "evidence": "Env-based, never printed; `env.ts` wipe bug (**F-06**)"
+      "evidence": "`parseServerEnvFieldByField` in `src/lib/env.ts` prevents one bad numeric var from wiping others, though `CLOUDFLARE_*`, `AI_GLOBAL_KILL_SWITCH`, `AI_DISABLED_PROVIDERS`, `WHATSAPP_*`, and `QSTASH_*` bypass `serverEnvSchema`."
     },
     {
       "id": 132,
       "domain": "AI Security",
       "concept": "Agent Authorization",
       "status": "UNVERIFIED",
-      "evidence": "Per-route auth OK; **HITL approval unauthenticated/bypassable (F-03)**"
+      "evidence": "Dedicated `POST /api/approvals/[runId]/decision` enforces auth + `failClosed: true` rate limit + workspace admin rank, **but** F-03 gaps remain (client `requiresApprovalForActions: false`, personal self-approval, creator-UID workspace checkpoint keying, unverified resume payload hash, `GET`+`DEL` replay race)."
     },
     {
       "id": 133,
       "domain": "AI Security",
       "concept": "Human Approval",
       "status": "UNVERIFIED",
-      "evidence": "Bypassable via client JSON flag (**F-03**)"
+      "evidence": "Direct `approvalDecision` rejected (400) on `/api/workflows/run` and `/api/orchestrator/run`. Critical F-03 gaps remain on `requiresApprovalForActions`, personal runs, peer-admin resume, resume payload immutability, and atomic `GETDEL`."
     },
     {
       "id": 134,
@@ -945,7 +945,7 @@
       "domain": "AI Security",
       "concept": "MCP Server Trust",
       "status": "UNVERIFIED",
-      "evidence": "`mcp/client.ts` **orphaned** + **F-09** OOM / DNS rebinding"
+      "evidence": "`src/lib/agent/mcp/client.ts` hardened against F-09 (`pinnedAddressLookup`, 128 KB streaming abort, JSON-RPC 2.0 checks; `tests/sprint-b-hardening.test.ts`), still **orphaned** (0 non-test callers in `src/`)."
     },
     {
       "id": 136,
@@ -966,14 +966,14 @@
       "domain": "AI Security",
       "concept": "Audit Logs",
       "status": "UNVERIFIED",
-      "evidence": "SHA-256 chain implemented; **non-atomic & 200-entry cap (F-11)**"
+      "evidence": "SHA-256 chain; `upsertWorkspaceMember`, `removeWorkspaceMember`, and `updateWorkspaceSettings` log atomically inside `db.runTransaction` with cursor pagination. Gaps: `createWorkspaceWithOrg` logs outside `batch.commit()`, paged slices don't recompute entry hashes, no emulator test on `store.ts` tx."
     },
     {
       "id": 139,
       "domain": "AI Security",
       "concept": "Rate-Limit Abuse",
       "status": "UNVERIFIED",
-      "evidence": "Widget CORS fixed; `/api/mcp` `failClosed: false` (**F-10**)"
+      "evidence": "Widget CORS hardened; `failClosed: true` on `/api/mcp`, `/api/evals/run`, `/api/approvals`, `/api/gateway/chat`, `/api/orchestrator/run`, `/api/workflows/run`, and `/api/workspaces/**` mutations. Legacy tool/admin/account mutations still default to memory fallback on Redis outage."
     },
     {
       "id": 140,
@@ -1022,7 +1022,7 @@
       "domain": "AI Deployment",
       "concept": "GGUF & Local Models",
       "status": "LAB",
-      "evidence": "`ollama` service in `docker-compose.local.yml` (untested locally)"
+      "evidence": "`ollama/ollama:0.6.8` pinned and bound to `127.0.0.1` (`mem_limit: 4g`) in `docker-compose.local.yml` (untested locally)."
     },
     {
       "id": 147,
@@ -1099,7 +1099,7 @@
       "domain": "AI Deployment",
       "concept": "Latency SLOs",
       "status": "PLANNED",
-      "evidence": "No SLO tracking/alerting (`metrics.ts` orphaned)"
+      "evidence": "Gateway latency percentiles (P50/P95/P99) wired in `execute.ts:341` -> `/api/observability/snapshot`, but no SLO targets, error budgets, or alerting rules exist."
     },
     {
       "id": 158,
@@ -1120,18 +1120,20 @@
       "domain": "AI Deployment",
       "concept": "Cost Dashboards",
       "status": "UNVERIFIED",
-      "evidence": "UI exists, **`actualCostUsd: 0` hardcoded + `₹` bug (F-05)**"
+      "evidence": "`ObservabilityView.tsx` displays `Actual Spend (USD)` and `storageMode` + latency, **but** labels env-flag free mode as `Confirmed Free` without billing verification, and `WorkflowStudioView`/`AgentStudioView` hardcode `Actual Cost: ₹0`."
     }
   ],
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 38,
-      "UNVERIFIED": 55,
+      "VERIFIED": 35,
+      "UNVERIFIED": 61,
       "LAB": 11,
       "SIM": 3,
-      "PLANNED": 50,
+      "PLANNED": 47,
       "BLOCKED": 3
-    }
+    },
+    "auditedAt": "2026-12-28",
+    "auditedCommit": "47547b3"
   }
 }

@@ -84,7 +84,7 @@ export interface WorkflowRunResult {
   status: 'completed' | 'awaiting_approval' | 'rejected' | 'failed' | 'cancelled';
   actualCostUsd: number | null;
   currency?: 'USD';
-  costStatus?: 'confirmed_free' | 'estimated' | 'unknown';
+  costStatus?: 'policy_free_only' | 'estimated' | 'unknown';
   conflict?: boolean;
   totalTokensUsed: number;
   finalOutput: string;

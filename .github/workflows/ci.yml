@@ -86,10 +86,13 @@ jobs:
         run: ruff check .
 
       - name: Security audit (pip-audit)
-        # pypdf==7.4.2 resolved 104 advisories; only upstream-unpatched pillow==13.0.0
-        # (CVE-2026-137940, ImageMath INT32_MIN/-1 — unused by Astras AI) remains.
-        continue-on-error: true
-        run: pip install pip-audit && pip-audit -r requirements.txt --desc on
+        # Blocking regression gate. Explicitly documented exception (2026-12-28):
+        # - CVE-2026-137940 (pillow==13.0.0): upstream-unpatched transitive dep of
+        #   reportlab/python-pptx; ImageMath is never used in backend/app/.
+        #   Re-evaluate on every pillow release > 13.0.0.
+        run: >-
+          pip install pip-audit &&
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 --desc on
 
       - name: Unit tests (pytest)
         run: pytest tests

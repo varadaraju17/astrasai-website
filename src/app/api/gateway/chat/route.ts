@@ -84,7 +84,10 @@ export async function POST(req: Request) {
 
   if (!result.ok) {
     return NextResponse.json(
-      { error: result.error ?? 'Inference unavailable.', actualCostUsd: 0 },
+      {
+        error: result.error ?? 'Inference unavailable.',
+        actualCostUsd: result.actualCostUsd ?? null,
+      },
       { status: result.status ?? 503 }
     );
   }

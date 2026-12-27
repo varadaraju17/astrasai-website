@@ -473,7 +473,10 @@ export function AgentStudioView() {
               Execution Trace ({result.status})
             </h2>
             <span className="text-xs font-semibold text-[#0C7C92]">
-              Tokens: {result.totalTokensUsed} · Actual Cost: ₹0
+              Tokens: {result.totalTokensUsed} · Actual Cost:{' '}
+              {result.actualCostUsd === null
+                ? 'Untracked'
+                : `$${result.actualCostUsd.toFixed(2)} (free-only policy)`}
             </span>
           </div>
 

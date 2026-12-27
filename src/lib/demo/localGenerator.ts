@@ -103,7 +103,7 @@ export async function generateDemoLocally(params: {
       }
       const result = await callGemini(params.geminiKey, model, userPrompt, params.signal, budget());
       if (result.usage?.totalTokens && result.usage.totalTokens > 0) {
-        void recordProviderTokens('gemini', result.usage.totalTokens).catch(() => {});
+        await recordProviderTokens('gemini', result.usage.totalTokens, model).catch(() => {});
       }
       if (result.cooldownSeconds) {
         void tripModelCooldown(
@@ -170,7 +170,9 @@ export async function generateDemoLocally(params: {
     }
     const result = await callOpenRouter(params.openRouterKey, userPrompt, params.signal, budget());
     if (result.usage?.totalTokens && result.usage.totalTokens > 0) {
-      void recordProviderTokens('openrouter', result.usage.totalTokens).catch(() => {});
+      await recordProviderTokens('openrouter', result.usage.totalTokens, 'openrouter/free').catch(
+        () => {}
+      );
     }
     if (result.cooldownSeconds) {
       void tripModelCooldown(

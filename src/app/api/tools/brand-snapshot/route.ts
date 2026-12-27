@@ -90,7 +90,9 @@ async function queryGeminiSample(
       usageMetadata?: { totalTokenCount?: number };
     } | null;
     const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
-    if (totalTokens > 0) void recordProviderTokens('gemini', totalTokens).catch(() => {});
+    if (totalTokens > 0) {
+      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
+    }
     const text =
       data?.candidates?.[0]?.content?.parts
         ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
@@ -133,7 +135,9 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
       usage?: { total_tokens?: number };
     } | null;
     const totalTokens = Number(data?.usage?.total_tokens || 0);
-    if (totalTokens > 0) void recordProviderTokens('groq', totalTokens).catch(() => {});
+    if (totalTokens > 0) {
+      await recordProviderTokens('groq', totalTokens, 'openai/gpt-oss-20b').catch(() => {});
+    }
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {
@@ -182,7 +186,9 @@ async function queryOpenRouterSample(
       usage?: { total_tokens?: number };
     } | null;
     const totalTokens = Number(data?.usage?.total_tokens || 0);
-    if (totalTokens > 0) void recordProviderTokens('openrouter', totalTokens).catch(() => {});
+    if (totalTokens > 0) {
+      await recordProviderTokens('openrouter', totalTokens, 'openrouter/free').catch(() => {});
+    }
     const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
     if (!text) return null;
     return {

@@ -7,7 +7,11 @@ import {
   resetInMemoryProviderBudgets,
   resolveCostStatus,
 } from '@/lib/security/providerBudget';
-import { acquirePersistentLock, clearLocalPersistentState } from '@/lib/security/persistentState';
+import {
+  acquirePersistentLock,
+  clearLocalPersistentState,
+  releasePersistentLock,
+} from '@/lib/security/persistentState';
 import { clearWorkflowIdempotencyCache, executeWorkflow } from '@/lib/workflows/engine';
 import { WORKFLOW_TEMPLATES } from '@/lib/workflows/templates';
 import { GET as workspaceMetricsGet } from '@/app/api/workspaces/[workspaceId]/metrics/route';
@@ -86,6 +90,16 @@ describe('Sprint B2 security deltas', () => {
     const lock2 = await acquirePersistentLock('lock:test', 'owner-2', 30);
     expect(lock1).toEqual({ ok: true, acquired: true });
     expect(lock2).toEqual({ ok: true, acquired: false });
+
+    // Wrong owner token must NOT release owner-1's lock (F-02)
+    await releasePersistentLock('lock:test', 'owner-2');
+    const stillHeld = await acquirePersistentLock('lock:test', 'owner-3', 30);
+    expect(stillHeld).toEqual({ ok: true, acquired: false });
+
+    // Correct owner token releases cleanly
+    await releasePersistentLock('lock:test', 'owner-1');
+    const reacquired = await acquirePersistentLock('lock:test', 'owner-3', 30);
+    expect(reacquired).toEqual({ ok: true, acquired: true });
   });
 
   it('F-03: rejects approvalDecision directly on /api/workflows/run and rejects replay on /api/approvals/[runId]/decision', async () => {
@@ -157,7 +171,7 @@ describe('Sprint B2 security deltas', () => {
 
   it('F-01/F-05: enforces global/provider kill switches and reports explicit costStatus', async () => {
     vi.stubEnv('ALLOW_PAID_INFERENCE', 'false');
-    expect(resolveCostStatus()).toBe('confirmed_free');
+    expect(resolveCostStatus()).toBe('policy_free_only');
     vi.stubEnv('ALLOW_PAID_INFERENCE', 'true');
     expect(resolveCostStatus()).toBe('unknown');
 

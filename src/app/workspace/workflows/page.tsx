@@ -3,7 +3,7 @@ import { WorkflowStudioView } from '@/components/features/workflows/WorkflowStud
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'Visual Workflow Studio | Astras AI',
+  title: 'Visual Workflow Studio',
   description:
     'Design and run validated AI automation DAGs with 16 node types, retries, idempotency, human-approval checkpoints, and per-node execution traces.',
   pathname: '/workspace/workflows',

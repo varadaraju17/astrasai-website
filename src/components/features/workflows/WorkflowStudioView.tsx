@@ -114,8 +114,8 @@ export function WorkflowStudioView() {
             label: `${n.data.label} (${n.type})${st ? ` · ${st}` : ''}`,
           },
           style: {
-            background: '#FFFFFF',
-            color: '#07212B',
+            background: 'var(--ent-surface-1, #FFFFFF)',
+            color: 'var(--ent-node-ink, #07212B)',
             border: `2px solid ${statusColor(st)}`,
             borderRadius: 12,
             padding: 10,
@@ -413,7 +413,10 @@ export function WorkflowStudioView() {
               {result.deduplicated ? ' · deduplicated' : ''})
             </h2>
             <span className="text-xs font-semibold text-[#0C7C92]">
-              Tokens: {result.totalTokensUsed} · Actual Cost: ₹0
+              Tokens: {result.totalTokensUsed} · Actual Cost:{' '}
+              {result.actualCostUsd === null
+                ? 'Untracked'
+                : `$${result.actualCostUsd.toFixed(2)} (${result.costStatus === 'policy_free_only' ? 'free-only policy' : (result.costStatus ?? 'unverified')})`}
             </span>
           </div>
 

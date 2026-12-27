@@ -3,7 +3,7 @@ import { ModelLabView } from '@/components/features/modelLab/ModelLabView';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
 export const metadata = generatePageMetadata({
-  title: 'AI Model Engineering Lab | Astras AI',
+  title: 'AI Model Engineering Lab',
   description:
     'Interactive tokenization preview, FP16/INT8/INT4 VRAM & KV cache estimator, GPU-vs-API FinOps calculator, and clearly labeled batching simulation.',
   pathname: '/workspace/model-lab',

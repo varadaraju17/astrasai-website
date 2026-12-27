@@ -175,7 +175,7 @@ ${siteContext}`;
 
     const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
-      void recordProviderTokens('gemini', totalTokens).catch(() => {});
+      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
     }
 
     const rawText =
