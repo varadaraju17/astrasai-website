@@ -96,6 +96,7 @@ describe('Phase 4 Workflow Execution Engine', () => {
       workflow: tpl,
       inputText: 'According to the 2026 report, growth reached 42%.',
       requestId: 'wf-2',
+      resumeRunId: paused.runId,
       approvalDecision: 'approved',
       dryRunNoLlm: true,
     });

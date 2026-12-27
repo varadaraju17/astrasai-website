@@ -60,6 +60,7 @@ export async function POST(req: Request) {
     workflow: parsed.data.workflow,
     inputText: parsed.data.inputText,
     idempotencyKey: parsed.data.idempotencyKey,
+    resumeRunId: parsed.data.resumeRunId,
     approvalDecision: parsed.data.approvalDecision,
     dryRunNoLlm: parsed.data.dryRunNoLlm,
     requestId: getRequestId(req),

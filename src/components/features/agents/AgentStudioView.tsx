@@ -81,6 +81,7 @@ export function AgentStudioView() {
         body: JSON.stringify({
           task,
           suppliedText: suppliedText.trim() || undefined,
+          resumeRunId: approvalDecision ? result?.runId : undefined,
           approvalDecision,
           agent: {
             name,

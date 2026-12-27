@@ -7,6 +7,7 @@ import {
   readProviderUsage,
 } from '@/lib/ai/telemetry';
 import { SYSTEM_PROMPT, extractHtmlDocument } from '@/lib/demo/prompt';
+import { isApprovedFreeModel } from '@/lib/security/providerBudget';
 
 export const GEMINI_FREE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
 
@@ -27,6 +28,10 @@ export async function callGemini(
 ): Promise<ProviderResult> {
   try {
     signal.throwIfAborted();
+    const policy = isApprovedFreeModel('gemini', model);
+    if (!policy.allowed) {
+      return { html: null, failure: policy.reason ?? 'paid_blocked' };
+    }
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
@@ -107,6 +112,10 @@ export async function callOpenRouter(
 ): Promise<ProviderResult> {
   try {
     signal.throwIfAborted();
+    const policy = isApprovedFreeModel('openrouter', 'openrouter/free');
+    if (!policy.allowed) {
+      return { html: null, failure: policy.reason ?? 'paid_blocked' };
+    }
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -123,6 +132,7 @@ export async function callOpenRouter(
         ],
         temperature: 0.72,
         max_tokens: 8192,
+        provider: { data_collection: 'deny' },
       }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     });

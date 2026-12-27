@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Semantic search is not configured.' }, { status: 503 });
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal);
+  const budget = await reserveProviderCall('gemini', req.signal, 1, { model: EMBEDDING_MODEL_ID });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {

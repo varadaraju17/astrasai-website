@@ -8,6 +8,7 @@ import {
 import {
   recordProviderTokens,
   reserveModelCall,
+  resolveActualCostUsd,
   tripModelCooldown,
 } from '@/lib/security/providerBudget';
 import { estimateShadowCostUsd, type GatewayModelSpec } from '@/lib/ai/gateway/modelRegistry';
@@ -38,9 +39,15 @@ export interface GatewayChatResponse {
   completionTokens: number;
   totalTokens: number;
   shadowCostUsd: number;
-  actualCostUsd: 0;
+  actualCostUsd: number | null;
+  currency?: 'USD';
   error?: string;
   status?: number;
+}
+
+function estimateRoughTokens(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? Math.ceil(trimmed.length / 4) : 0;
 }
 
 async function callOpenAiCompatible(params: {
@@ -53,6 +60,7 @@ async function callOpenAiCompatible(params: {
   topP: number;
   maxTokens: number;
   jsonMode: boolean;
+  extraBody?: Record<string, unknown>;
   signal: AbortSignal;
 }): Promise<{
   ok: boolean;
@@ -80,6 +88,7 @@ async function callOpenAiCompatible(params: {
       ...(params.jsonMode && params.spec.supportsJsonMode
         ? { response_format: { type: 'json_object' } }
         : {}),
+      ...(params.extraBody ?? {}),
     }),
     signal: params.signal,
   });
@@ -203,7 +212,19 @@ async function callCloudflareText(params: {
     result?: { response?: string };
   } | null;
   const text = data?.result?.response?.trim() ?? '';
-  return { ok: Boolean(text), status: text ? 200 : 502, text };
+  if (!text) return { ok: false, status: 502, text: '' };
+  const promptTokens = estimateRoughTokens(`${params.systemPrompt ?? ''}\n${params.prompt}`);
+  const completionTokens = estimateRoughTokens(text);
+  return {
+    ok: true,
+    status: 200,
+    text,
+    usage: {
+      promptTokens,
+      completionTokens,
+      totalTokens: promptTokens + completionTokens,
+    },
+  };
 }
 
 /**
@@ -235,7 +256,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
       completionTokens: 0,
       totalTokens: 0,
       shadowCostUsd: 0,
-      actualCostUsd: 0,
+      actualCostUsd: resolveActualCostUsd(),
+      currency: 'USD',
       status: 503,
       error: req.isConfidential
         ? 'No zero-training free provider is currently available for confidential prompts.'
@@ -284,6 +306,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                 topP,
                 maxTokens,
                 jsonMode,
+                extraBody: { provider: { data_collection: 'deny' } },
                 signal: attemptSignal,
               })
             : spec.provider === 'gemini'
@@ -315,7 +338,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
       const completionTokens = outcome.usage?.completionTokens ?? 0;
       const totalTokens = outcome.usage?.totalTokens ?? promptTokens + completionTokens;
       if (totalTokens > 0) {
-        void recordProviderTokens(spec.provider, totalTokens).catch(() => {});
+        await recordProviderTokens(spec.provider, totalTokens, spec.model).catch(() => {});
       }
 
       logAiTelemetry({
@@ -340,14 +363,15 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
           completionTokens,
           totalTokens,
           shadowCostUsd: estimateShadowCostUsd(spec, promptTokens, completionTokens),
-          actualCostUsd: 0,
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
           status: 200,
         };
       }
 
       if (outcome.status === 429 || outcome.status === 503) {
         const secs = parseRetryAfterSeconds(outcome.retryAfter ?? null, 45);
-        void tripModelCooldown(spec.provider, spec.model, secs, `http_${outcome.status}`).catch(
+        await tripModelCooldown(spec.provider, spec.model, secs, `http_${outcome.status}`).catch(
           () => {}
         );
       }
@@ -374,7 +398,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
     completionTokens: 0,
     totalTokens: 0,
     shadowCostUsd: 0,
-    actualCostUsd: 0,
+    actualCostUsd: resolveActualCostUsd(),
+    currency: 'USD',
     status: 503,
     error: 'All eligible free-tier providers are temporarily unavailable or at capacity.',
   };

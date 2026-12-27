@@ -65,6 +65,7 @@ export async function POST(req: Request) {
     suppliedHtml: parsed.data.suppliedHtml,
     suppliedUrl: parsed.data.suppliedUrl,
     suppliedCsv: parsed.data.suppliedCsv,
+    resumeRunId: parsed.data.resumeRunId,
     approvalDecision: parsed.data.approvalDecision,
     signal: req.signal,
   });

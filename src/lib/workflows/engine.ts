@@ -2,6 +2,13 @@ import crypto from 'node:crypto';
 import { executeRegisteredTool } from '@/lib/agent/tools/registry';
 import { executeGatewayChat } from '@/lib/ai/gateway/execute';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
+import {
+  clearLocalPersistentState,
+  deletePersistentJson,
+  readPersistentJson,
+  writePersistentJson,
+} from '@/lib/security/persistentState';
+import { resolveActualCostUsd } from '@/lib/security/providerBudget';
 import { validateWorkflowGraph } from '@/lib/workflows/validator';
 import type {
   WorkflowDefinition,
@@ -10,12 +17,51 @@ import type {
   WorkflowRunResult,
 } from '@/lib/workflows/types';
 
-// Bounded in-memory idempotency cache (Redis-backed receipts can extend this for multi-instance runs).
-const MAX_IDEMPOTENCY_ENTRIES = 100;
-const idempotencyStore = new Map<string, WorkflowRunResult>();
+const IDEMPOTENCY_TTL_SECONDS = 86_400;
+const CHECKPOINT_TTL_SECONDS = 3_600;
+
+interface PersistedWorkflowCheckpoint {
+  runId: string;
+  userId: string;
+  workspaceId: string;
+  workflowId: string;
+  workflowVersion: number;
+  checkpointNodeId: string;
+  nextIndex: number;
+  currentText: string;
+  nodeLogs: WorkflowNodeLog[];
+  totalTokensUsed: number;
+  hadRecoverableError: boolean;
+  lastErrorMessage: string;
+  idempotencyKey?: string;
+  status: 'awaiting_approval';
+  createdAt: string;
+}
+
+function hashKeySegment(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24);
+}
+
+function buildIdempotencyKey(
+  userId: string,
+  workspaceId: string | undefined,
+  idempotencyKey: string
+): string {
+  const ws = workspaceId?.trim() || 'personal';
+  return `wf:idem:${hashKeySegment(userId)}:${hashKeySegment(ws)}:${hashKeySegment(idempotencyKey)}`;
+}
+
+function buildCheckpointKey(
+  userId: string,
+  workspaceId: string | undefined,
+  runId: string
+): string {
+  const ws = workspaceId?.trim() || 'personal';
+  return `wf:ckpt:${hashKeySegment(userId)}:${hashKeySegment(ws)}:${runId}`;
+}
 
 export function clearWorkflowIdempotencyCache(): void {
-  idempotencyStore.clear();
+  clearLocalPersistentState();
 }
 
 function sleep(ms: number): Promise<void> {
@@ -23,13 +69,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.min(ms, 1_000)));
 }
 
-function saveReceipt(key: string, result: WorkflowRunResult): void {
-  while (idempotencyStore.size >= MAX_IDEMPOTENCY_ENTRIES) {
-    const oldest = idempotencyStore.keys().next().value;
-    if (oldest === undefined) break;
-    idempotencyStore.delete(oldest);
-  }
-  idempotencyStore.set(key, result);
+async function saveReceipt(key: string, result: WorkflowRunResult): Promise<void> {
+  await writePersistentJson(key, result, IDEMPOTENCY_TTL_SECONDS, { failClosedInProd: true });
 }
 
 async function runSingleNode(
@@ -156,6 +197,7 @@ async function runSingleNode(
         prompt: safePrompt,
         tier: node.data.tier ?? 'low',
         maxTokens: 512,
+        isConfidential: Boolean(node.data.isConfidential),
         requestId: opts.requestId,
         signal: opts.signal,
       });
@@ -185,16 +227,42 @@ export async function executeWorkflow(params: {
   inputText: string;
   requestId: string;
   userId?: string;
+  workspaceId?: string;
   idempotencyKey?: string;
+  resumeRunId?: string;
   approvalDecision?: 'approved' | 'rejected';
   dryRunNoLlm?: boolean;
   signal?: AbortSignal;
 }): Promise<WorkflowRunResult> {
   const createdAt = new Date().toISOString();
-  if (params.idempotencyKey && !params.approvalDecision) {
-    const cached = idempotencyStore.get(params.idempotencyKey);
-    if (cached) {
-      return { ...cached, deduplicated: true };
+  const actorId = params.userId?.trim() || 'anonymous';
+  const workspaceScope = params.workspaceId?.trim() || 'personal';
+  const scopedIdemKey = params.idempotencyKey
+    ? buildIdempotencyKey(actorId, workspaceScope, params.idempotencyKey)
+    : null;
+
+  if (scopedIdemKey && !params.approvalDecision && !params.resumeRunId) {
+    const cachedRes = await readPersistentJson<WorkflowRunResult>(scopedIdemKey, {
+      failClosedInProd: true,
+    });
+    if (!cachedRes.ok) {
+      return {
+        runId: crypto.randomUUID(),
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        idempotencyKey: params.idempotencyKey,
+        status: 'failed',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        totalTokensUsed: 0,
+        finalOutput:
+          'Idempotency receipt store is temporarily unavailable. Retry once distributed Redis is reachable.',
+        nodeLogs: [],
+        createdAt,
+      };
+    }
+    if (cachedRes.value) {
+      return { ...cachedRes.value, deduplicated: true };
     }
   }
 
@@ -205,7 +273,8 @@ export async function executeWorkflow(params: {
       workflowId: params.workflow.id,
       workflowVersion: params.workflow.version,
       status: 'failed',
-      actualCostUsd: 0,
+      actualCostUsd: resolveActualCostUsd(),
+      currency: 'USD',
       totalTokensUsed: 0,
       finalOutput: validation.errors.join(' '),
       nodeLogs: [],
@@ -215,22 +284,121 @@ export async function executeWorkflow(params: {
 
   const nodeById = new Map(params.workflow.nodes.map((n) => [n.id, n]));
   const hasErrorHandler = params.workflow.nodes.some((n) => n.type === 'error_handler');
-  const nodeLogs: WorkflowNodeLog[] = [];
+  let runId: string = crypto.randomUUID();
+  let nodeLogs: WorkflowNodeLog[] = [];
   let currentText = params.inputText;
   let totalTokensUsed = 0;
   let hadRecoverableError = false;
   let lastErrorMessage = '';
+  let startIndex = 0;
 
-  for (const nodeId of validation.executionOrder) {
+  // F-03: Never accept a client-supplied approvalDecision without a server-persisted pending checkpoint.
+  if (params.approvalDecision && params.resumeRunId) {
+    const ckptKey = buildCheckpointKey(actorId, workspaceScope, params.resumeRunId);
+    const ckptRes = await readPersistentJson<PersistedWorkflowCheckpoint>(ckptKey, {
+      failClosedInProd: true,
+    });
+    if (!ckptRes.ok) {
+      return {
+        runId: params.resumeRunId,
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        status: 'failed',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        totalTokensUsed: 0,
+        finalOutput: 'Approval checkpoint store is temporarily unavailable.',
+        nodeLogs: [],
+        createdAt,
+      };
+    }
+    const ckpt = ckptRes.value;
+    if (
+      !ckpt ||
+      ckpt.status !== 'awaiting_approval' ||
+      ckpt.userId !== actorId ||
+      ckpt.workspaceId !== workspaceScope ||
+      ckpt.workflowId !== params.workflow.id
+    ) {
+      return {
+        runId: params.resumeRunId,
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        status: 'failed',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        totalTokensUsed: 0,
+        finalOutput: 'No matching pending approval checkpoint found for this run.',
+        nodeLogs: [],
+        createdAt,
+      };
+    }
+
+    await deletePersistentJson(ckptKey);
+    runId = ckpt.runId;
+    nodeLogs = [...ckpt.nodeLogs];
+    currentText = ckpt.currentText;
+    totalTokensUsed = ckpt.totalTokensUsed;
+    hadRecoverableError = ckpt.hadRecoverableError;
+    lastErrorMessage = ckpt.lastErrorMessage;
+
+    const gateNode = nodeById.get(ckpt.checkpointNodeId);
+    if (params.approvalDecision === 'rejected') {
+      if (gateNode) {
+        nodeLogs.push({
+          nodeId: gateNode.id,
+          type: gateNode.type,
+          label: gateNode.data.label,
+          status: 'failed',
+          attempts: 1,
+          tokensUsed: 0,
+          latencyMs: 0,
+          outputPreview: 'Rejected by human reviewer.',
+        });
+      }
+      return {
+        runId,
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        idempotencyKey: params.idempotencyKey ?? ckpt.idempotencyKey,
+        status: 'rejected',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        totalTokensUsed,
+        finalOutput: 'Workflow stopped at human approval gate.',
+        nodeLogs,
+        checkpointNodeId: ckpt.checkpointNodeId,
+        createdAt,
+      };
+    }
+
+    if (gateNode) {
+      nodeLogs.push({
+        nodeId: gateNode.id,
+        type: gateNode.type,
+        label: gateNode.data.label,
+        status: 'ok',
+        attempts: 1,
+        tokensUsed: 0,
+        latencyMs: 0,
+        outputPreview: 'Approved from persisted checkpoint.',
+      });
+    }
+    startIndex = ckpt.nextIndex;
+  }
+
+  for (let idx = startIndex; idx < validation.executionOrder.length; idx++) {
+    const nodeId = validation.executionOrder[idx];
     const node = nodeById.get(nodeId)!;
     if (params.signal?.aborted) {
       return {
-        runId: crypto.randomUUID(),
+        runId,
         workflowId: params.workflow.id,
         workflowVersion: params.workflow.version,
         idempotencyKey: params.idempotencyKey,
         status: 'cancelled',
-        actualCostUsd: 0,
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
         totalTokensUsed,
         finalOutput: 'Workflow cancelled.',
         nodeLogs,
@@ -239,52 +407,42 @@ export async function executeWorkflow(params: {
     }
 
     if (node.type === 'human_approval') {
-      if (params.approvalDecision === 'rejected') {
-        nodeLogs.push({
-          nodeId: node.id,
-          type: node.type,
-          label: node.data.label,
+      const msg = node.data.approvalMessage || 'Human approval required to continue workflow.';
+      const pendingCkpt: PersistedWorkflowCheckpoint = {
+        runId,
+        userId: actorId,
+        workspaceId: workspaceScope,
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        checkpointNodeId: node.id,
+        nextIndex: idx + 1,
+        currentText,
+        nodeLogs,
+        totalTokensUsed,
+        hadRecoverableError,
+        lastErrorMessage,
+        idempotencyKey: params.idempotencyKey,
+        status: 'awaiting_approval',
+        createdAt,
+      };
+      const saved = await writePersistentJson(
+        buildCheckpointKey(actorId, workspaceScope, runId),
+        pendingCkpt,
+        CHECKPOINT_TTL_SECONDS,
+        { failClosedInProd: true }
+      );
+      if (!saved.ok) {
+        return {
+          runId,
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          idempotencyKey: params.idempotencyKey,
           status: 'failed',
-          attempts: 1,
-          tokensUsed: 0,
-          latencyMs: 0,
-          outputPreview: 'Rejected by human reviewer.',
-        });
-        return {
-          runId: crypto.randomUUID(),
-          workflowId: params.workflow.id,
-          workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey,
-          status: 'rejected',
-          actualCostUsd: 0,
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
           totalTokensUsed,
-          finalOutput: 'Workflow stopped at human approval gate.',
-          nodeLogs,
-          checkpointNodeId: node.id,
-          createdAt,
-        };
-      }
-      if (params.approvalDecision !== 'approved') {
-        const msg = node.data.approvalMessage || 'Human approval required to continue workflow.';
-        nodeLogs.push({
-          nodeId: node.id,
-          type: node.type,
-          label: node.data.label,
-          status: 'awaiting_approval',
-          attempts: 1,
-          tokensUsed: 0,
-          latencyMs: 0,
-          outputPreview: msg,
-        });
-        return {
-          runId: crypto.randomUUID(),
-          workflowId: params.workflow.id,
-          workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey,
-          status: 'awaiting_approval',
-          actualCostUsd: 0,
-          totalTokensUsed,
-          finalOutput: msg,
+          finalOutput:
+            'Unable to persist approval checkpoint. Configure distributed Redis before using human-approval gates.',
           nodeLogs,
           checkpointNodeId: node.id,
           createdAt,
@@ -294,13 +452,26 @@ export async function executeWorkflow(params: {
         nodeId: node.id,
         type: node.type,
         label: node.data.label,
-        status: 'ok',
+        status: 'awaiting_approval',
         attempts: 1,
         tokensUsed: 0,
         latencyMs: 0,
-        outputPreview: 'Approved by reviewer.',
+        outputPreview: msg,
       });
-      continue;
+      return {
+        runId,
+        workflowId: params.workflow.id,
+        workflowVersion: params.workflow.version,
+        idempotencyKey: params.idempotencyKey,
+        status: 'awaiting_approval',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        totalTokensUsed,
+        finalOutput: msg,
+        nodeLogs,
+        checkpointNodeId: node.id,
+        createdAt,
+      };
     }
 
     if (node.type === 'error_handler') {
@@ -365,18 +536,19 @@ export async function executeWorkflow(params: {
       });
       if (!hasErrorHandler) {
         const failedRes: WorkflowRunResult = {
-          runId: crypto.randomUUID(),
+          runId,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
           idempotencyKey: params.idempotencyKey,
           status: 'failed',
-          actualCostUsd: 0,
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
           totalTokensUsed,
           finalOutput: lastErrorMessage,
           nodeLogs,
           createdAt,
         };
-        if (params.idempotencyKey) saveReceipt(params.idempotencyKey, failedRes);
+        if (scopedIdemKey) await saveReceipt(scopedIdemKey, failedRes);
         return failedRes;
       }
       continue;
@@ -396,17 +568,18 @@ export async function executeWorkflow(params: {
   }
 
   const finalRes: WorkflowRunResult = {
-    runId: crypto.randomUUID(),
+    runId,
     workflowId: params.workflow.id,
     workflowVersion: params.workflow.version,
     idempotencyKey: params.idempotencyKey,
     status: 'completed',
-    actualCostUsd: 0,
+    actualCostUsd: resolveActualCostUsd(),
+    currency: 'USD',
     totalTokensUsed,
     finalOutput: currentText,
     nodeLogs,
     createdAt,
   };
-  if (params.idempotencyKey) saveReceipt(params.idempotencyKey, finalRes);
+  if (scopedIdemKey) await saveReceipt(scopedIdemKey, finalRes);
   return finalRes;
 }

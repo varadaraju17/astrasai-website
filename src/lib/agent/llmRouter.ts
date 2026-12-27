@@ -91,7 +91,9 @@ export async function classifyIntentWithLlm(
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey && groqKey !== 'your_groq_api_key_here') {
     const cooling = await isModelOnCooldown('groq', 'openai/gpt-oss-20b').catch(() => false);
-    const budget = !cooling ? await reserveProviderCall('groq', callerSignal) : null;
+    const budget = !cooling
+      ? await reserveProviderCall('groq', callerSignal, 1, { model: 'openai/gpt-oss-20b' })
+      : null;
     if (budget?.ok) {
       const started = Date.now();
       try {
@@ -175,7 +177,9 @@ export async function classifyIntentWithLlm(
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey && geminiKey !== 'your_gemini_api_key_here' && !callerSignal?.aborted) {
     const cooling = await isModelOnCooldown('gemini', 'gemini-3.5-flash-lite').catch(() => false);
-    const budget = !cooling ? await reserveProviderCall('gemini', callerSignal) : null;
+    const budget = !cooling
+      ? await reserveProviderCall('gemini', callerSignal, 1, { model: 'gemini-3.5-flash-lite' })
+      : null;
     if (budget?.ok) {
       const started = Date.now();
       try {

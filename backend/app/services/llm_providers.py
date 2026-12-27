@@ -9,7 +9,7 @@ from typing import Dict, Optional
 
 import httpx
 
-from app.core.config import OPENROUTER_DEFAULT_MODEL
+from app.core.config import OPENROUTER_DEFAULT_MODEL, is_approved_free_model
 from app.core.security import get_http_client
 from app.services.prompt import SYSTEM_PROMPT, extract_html_document
 
@@ -121,6 +121,8 @@ def _read_json(response: httpx.Response) -> dict:
 
 
 async def call_gemini(api_key: str, model: str, user_prompt: str) -> Optional[GeneratedDemo]:
+    if not is_approved_free_model("gemini", model):
+        return GeneratedDemo(None, None, "paid_model_blocked")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
@@ -185,6 +187,8 @@ async def call_gemini(api_key: str, model: str, user_prompt: str) -> Optional[Ge
 async def call_openrouter(
     api_key: str, user_prompt: str, model: str = OPENROUTER_DEFAULT_MODEL
 ) -> Optional[GeneratedDemo]:
+    if not is_approved_free_model("openrouter", model):
+        return GeneratedDemo(None, None, "paid_model_blocked")
     url = "https://openrouter.ai/api/v1/chat/completions"
     payload = {
         "model": model,
@@ -193,6 +197,7 @@ async def call_openrouter(
             {"role": "user", "content": user_prompt},
         ],
         "max_tokens": 8192,
+        "provider": {"data_collection": "deny"},
     }
     usage = None
     try:

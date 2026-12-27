@@ -125,6 +125,7 @@ export function WorkflowStudioView() {
           workflow,
           inputText,
           dryRunNoLlm,
+          resumeRunId: approvalDecision ? result?.runId : undefined,
           approvalDecision,
           idempotencyKey: approvalDecision ? undefined : `wf_${workflow.id}_${Date.now()}`,
         }),

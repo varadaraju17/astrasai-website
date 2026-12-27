@@ -107,7 +107,9 @@ export async function POST(req: Request) {
     return rateLimitedResponse('Daily semantic indexing limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal, units);
+  const budget = await reserveProviderCall('gemini', req.signal, units, {
+    model: EMBEDDING_MODEL_ID,
+  });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {

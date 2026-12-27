@@ -171,6 +171,7 @@ describe('Phase 3 Bounded Orchestrator-Worker Engine', () => {
     const rejected = await runOrchestratedTask({
       requestId: 'orch-2',
       task: 'Send email summary of the report to the client.',
+      resumeRunId: paused.runId,
       approvalDecision: 'rejected',
       agent: {
         name: 'Business Research Agent',

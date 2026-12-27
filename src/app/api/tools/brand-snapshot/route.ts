@@ -67,7 +67,9 @@ async function queryGeminiSample(
   prompt: string,
   apiKey: string
 ): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', undefined, 1, {
+    model: 'gemini-3.5-flash-lite',
+  });
   if (!budget.ok) return null;
   try {
     const res = await fetch(
@@ -109,7 +111,9 @@ async function queryGeminiSample(
 }
 
 async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('groq');
+  const budget = await reserveProviderCall('groq', undefined, 1, {
+    model: 'openai/gpt-oss-20b',
+  });
   if (!budget.ok) return null;
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -149,7 +153,9 @@ async function queryOpenRouterSample(
   prompt: string,
   apiKey: string
 ): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('openrouter');
+  const budget = await reserveProviderCall('openrouter', undefined, 1, {
+    model: 'openrouter/free',
+  });
   if (!budget.ok) return null;
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -165,6 +171,7 @@ async function queryOpenRouterSample(
         messages: [{ role: 'user', content: prompt }],
         max_tokens: 700,
         temperature: 0.35,
+        provider: { data_collection: 'deny' },
       }),
       signal: AbortSignal.timeout(15_000),
     });

@@ -82,7 +82,7 @@ export async function generateDemoLocally(params: {
 
       await params.beforeAttempt();
       const start = Date.now();
-      const geminiBudget = await reserveProviderCall('gemini', params.signal);
+      const geminiBudget = await reserveProviderCall('gemini', params.signal, 1, { model });
       if (!geminiBudget.ok) {
         logAiTelemetry({
           requestId: params.requestId,
@@ -93,6 +93,12 @@ export async function generateDemoLocally(params: {
           ok: false,
           fallbackReason: geminiBudget.reason ?? 'provider_budget_exhausted',
         });
+        if (
+          geminiBudget.reason === 'paid_blocked' ||
+          geminiBudget.reason === 'confidential_blocked'
+        ) {
+          continue;
+        }
         break;
       }
       const result = await callGemini(params.geminiKey, model, userPrompt, params.signal, budget());
@@ -147,7 +153,9 @@ export async function generateDemoLocally(params: {
 
     await params.beforeAttempt();
     const start = Date.now();
-    const openRouterBudget = await reserveProviderCall('openrouter', params.signal);
+    const openRouterBudget = await reserveProviderCall('openrouter', params.signal, 1, {
+      model: 'openrouter/free',
+    });
     if (!openRouterBudget.ok) {
       logAiTelemetry({
         requestId: params.requestId,

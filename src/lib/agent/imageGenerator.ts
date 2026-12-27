@@ -15,6 +15,7 @@ import {
 import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
+  isApprovedFreeModel,
   isModelOnCooldown,
   recordProviderTokens,
   reserveProviderCall,
@@ -52,7 +53,9 @@ async function enhanceVisualPrompt(
 ): Promise<string> {
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here' || deadline.aborted) return rawPrompt;
-  const budget = await reserveProviderCall('gemini', deadline);
+  const budget = await reserveProviderCall('gemini', deadline, 1, {
+    model: 'gemini-3.5-flash-lite',
+  });
   if (!budget.ok) return rawPrompt;
 
   const isLogo = effectiveStyle === 'logo';
@@ -155,6 +158,10 @@ async function callCloudflareModel(
   | { ok: true; buffer: Buffer; contentType: string }
   | { ok: false; status: number; code: number; retryAfter?: string | null }
 > {
+  if (!isApprovedFreeModel('cloudflare', modelId).allowed) {
+    return { ok: false, status: 403, code: 0 };
+  }
+
   const headers: Record<string, string> = { Authorization: `Bearer ${apiToken}` };
   let payload: BodyInit;
   if (mode === 'multipart') {
@@ -259,7 +266,25 @@ export async function generateStudioImage(params: {
     };
   }
 
-  const budget = await reserveProviderCall('cloudflare', deadline);
+  const aspectPreset =
+    IMAGE_ASPECT_PRESETS.find((a) => a.id === (params.aspect ?? '1:1')) ?? IMAGE_ASPECT_PRESETS[0];
+  const effectiveStyle = resolveEffectiveStyle(params.prompt, params.style ?? 'auto');
+  const stylePreset =
+    IMAGE_STYLE_PRESETS.find((s) => s.id === effectiveStyle) ?? IMAGE_STYLE_PRESETS[0];
+
+  const prefersTypography =
+    effectiveStyle === 'logo' ||
+    effectiveStyle === 'poster' ||
+    /"[^"]+"|'[^']+'/.test(params.prompt);
+
+  const primaryModelId =
+    params.quality === 'fast'
+      ? '@cf/black-forest-labs/flux-2-klein-4b'
+      : prefersTypography
+        ? '@cf/leonardo/lucid-origin'
+        : '@cf/black-forest-labs/flux-2-klein-9b';
+
+  const budget = await reserveProviderCall('cloudflare', deadline, 1, { model: primaryModelId });
   if (!budget.ok) {
     const payload = formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso);
     return {
@@ -272,21 +297,10 @@ export async function generateStudioImage(params: {
     };
   }
 
-  const aspectPreset =
-    IMAGE_ASPECT_PRESETS.find((a) => a.id === (params.aspect ?? '1:1')) ?? IMAGE_ASPECT_PRESETS[0];
-  const effectiveStyle = resolveEffectiveStyle(params.prompt, params.style ?? 'auto');
-  const stylePreset =
-    IMAGE_STYLE_PRESETS.find((s) => s.id === effectiveStyle) ?? IMAGE_STYLE_PRESETS[0];
-
   const basePrompt = params.enhancePrompt
     ? await enhanceVisualPrompt(params.prompt, effectiveStyle, deadline, requestId)
     : params.prompt;
   const finalPrompt = `${basePrompt}, ${stylePreset.suffix}`.slice(0, 1800);
-
-  const prefersTypography =
-    effectiveStyle === 'logo' ||
-    effectiveStyle === 'poster' ||
-    /"[^"]+"|'[^']+'/.test(params.prompt);
 
   const attempts: Array<{
     modelId: string;
@@ -407,6 +421,19 @@ export async function generateStudioImage(params: {
     );
 
     const attempt = attempts[i];
+    if (!isApprovedFreeModel('cloudflare', attempt.modelId).allowed) {
+      logAiTelemetry({
+        requestId,
+        route: 'image-generator',
+        provider: 'cloudflare',
+        model: attempt.label,
+        latencyMs: 0,
+        ok: false,
+        fallbackReason: 'paid_blocked',
+      });
+      continue;
+    }
+
     const cooling = await isModelOnCooldown('cloudflare', attempt.modelId).catch(() => false);
     if (cooling) {
       logAiTelemetry({

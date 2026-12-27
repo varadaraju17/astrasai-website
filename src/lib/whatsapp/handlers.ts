@@ -11,6 +11,7 @@ import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   checkAutoMaintenance,
+  isApprovedFreeModel,
   recordProviderTokens,
   reserveProviderCall,
 } from '@/lib/security/providerBudget';
@@ -186,7 +187,9 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
   if (maintenanceMsg) return maintenanceMsg;
 
   // Reserve 2 units (embed + generate)
-  const budget = await reserveProviderCall('gemini', undefined, 2);
+  const budget = await reserveProviderCall('gemini', undefined, 2, {
+    model: EMBEDDING_MODEL_ID,
+  });
   if (!budget.ok) {
     return 'We are handling high volume right now. Please share your email or try again in a minute — our team also saved your note!';
   }
@@ -236,6 +239,10 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
       text: scanForPromptInjection(h.text).sanitizedText,
     }));
     const contextBlock = cleanHits.map((h) => `[Source #${h.id}]\n${h.text}`).join('\n\n');
+
+    if (!isApprovedFreeModel('gemini', 'gemini-3.5-flash-lite').allowed) {
+      return 'Thanks for asking! Our team will follow up with you shortly.';
+    }
 
     const ansRes = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -316,7 +323,9 @@ async function handleVoiceNote(msg: ParsedWhatsAppMessage): Promise<string> {
       : 'Could not download that voice note right now. Please try again.';
   }
 
-  const budget = await reserveProviderCall('groq');
+  const budget = await reserveProviderCall('groq', undefined, 1, {
+    model: 'whisper-large-v3-turbo',
+  });
   if (!budget.ok) {
     return 'Voice processing is temporarily busy. Please try again in a minute.';
   }
@@ -346,7 +355,9 @@ async function handleVoiceNote(msg: ParsedWhatsAppMessage): Promise<string> {
     const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
     let summary = '';
     if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-      const sumBudget = await reserveProviderCall('gemini');
+      const sumBudget = await reserveProviderCall('gemini', undefined, 1, {
+        model: 'gemini-3.5-flash-lite',
+      });
       if (sumBudget.ok) {
         const sumRes = await fetch(
           'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -413,7 +424,9 @@ async function handleReceiptImage(msg: ParsedWhatsAppMessage): Promise<string> {
       : 'Could not download that image right now. Please try again.';
   }
 
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', undefined, 1, {
+    model: 'gemini-3.5-flash-lite',
+  });
   if (!budget.ok) {
     return 'Receipt scanning is temporarily busy. Please try again in a minute.';
   }

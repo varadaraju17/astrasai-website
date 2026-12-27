@@ -5,11 +5,12 @@ import {
   getProviderBudgetSnapshot,
   isDistributedBudgetConfigured,
   isFreeOnlyMode,
+  resolveActualCostUsd,
 } from '@/lib/security/providerBudget';
 import { isQStashConfigured } from '@/lib/queue/qstash';
 
 export async function GET(req: Request) {
-  const auth = await requireActiveUser(req);
+  const auth = await requireActiveUser(req, 'admin');
   if ('response' in auth) return auth.response;
 
   try {
@@ -21,7 +22,8 @@ export async function GET(req: Request) {
         freeOnlyMode: isFreeOnlyMode(),
         distributedRedisConfigured: isDistributedBudgetConfigured(),
         qstashConfigured: isQStashConfigured(),
-        actualCostUsd: 0,
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
         configuredProvidersCount: new Set(models.filter((m) => m.configured).map((m) => m.provider))
           .size,
         budgets,

@@ -19,6 +19,7 @@ import {
 import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
+  isApprovedFreeModel,
   recordProviderTokens,
   reserveProviderCall,
 } from '@/lib/security/providerBudget';
@@ -221,7 +222,7 @@ export async function POST(req: Request) {
   }
 
   // Reserve 2 units (1 for embedding + 1 for answer generation)
-  const budget = await reserveProviderCall('gemini', req.signal, 2);
+  const budget = await reserveProviderCall('gemini', req.signal, 2, { model: EMBEDDING_MODEL_ID });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
@@ -312,6 +313,13 @@ export async function POST(req: Request) {
     }));
 
     const contextBlock = cleanHits.map((h) => `[Source #${h.id}]\n${h.text}`).join('\n\n---\n\n');
+
+    if (!isApprovedFreeModel('gemini', 'gemini-3.5-flash-lite').allowed) {
+      return NextResponse.json(
+        { error: 'Assistant temporarily unavailable.' },
+        { status: 503, headers: corsHeaders(origin) }
+      );
+    }
 
     const answerRes = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',

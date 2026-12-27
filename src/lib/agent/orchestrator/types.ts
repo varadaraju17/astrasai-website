@@ -48,7 +48,8 @@ export interface OrchestratorRunResult {
   answer: string;
   modelId: string;
   provider: string;
-  actualCostUsd: 0;
+  actualCostUsd: number | null;
+  currency?: 'USD';
   shadowCostUsd: number;
   totalTokensUsed: number;
   verification?: {
@@ -78,5 +79,6 @@ export const orchestratorRunRequestSchema = z.object({
   suppliedHtml: z.string().max(80_000).optional(),
   suppliedUrl: z.string().url().max(500).optional(),
   suppliedCsv: z.string().max(60_000).optional(),
+  resumeRunId: z.string().uuid().optional(),
   approvalDecision: z.enum(['approved', 'rejected']).optional(),
 });

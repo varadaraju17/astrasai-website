@@ -19,7 +19,8 @@ interface SnapshotPayload {
   freeOnlyMode: boolean;
   distributedRedisConfigured: boolean;
   qstashConfigured: boolean;
-  actualCostUsd: number;
+  actualCostUsd: number | null;
+  currency?: 'USD';
   configuredProvidersCount: number;
   budgets: BudgetRow[];
 }
@@ -36,7 +37,12 @@ export function ObservabilityView() {
       const res = await fetch('/api/observability/snapshot', { cache: 'no-store' });
       const json = (await res.json().catch(() => ({}))) as SnapshotPayload & { error?: string };
       if (!res.ok) {
-        setError(json.error || `Sign in to view live telemetry (HTTP ${res.status}).`);
+        setError(
+          json.error ||
+            (res.status === 403
+              ? 'Admin access is required to view global platform telemetry.'
+              : `Sign in to view live telemetry (HTTP ${res.status}).`)
+        );
         setData(null);
       } else {
         setData(json);
@@ -55,7 +61,12 @@ export function ObservabilityView() {
         const json = (await res.json().catch(() => ({}))) as SnapshotPayload & { error?: string };
         if (!active) return;
         if (!res.ok) {
-          setError(json.error || `Sign in to view live telemetry (HTTP ${res.status}).`);
+          setError(
+            json.error ||
+              (res.status === 403
+                ? 'Admin access is required to view global platform telemetry.'
+                : `Sign in to view live telemetry (HTTP ${res.status}).`)
+          );
           setData(null);
         } else {
           setData(json);
@@ -100,9 +111,11 @@ export function ObservabilityView() {
         <>
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4">
-              <p className="text-[11px] font-semibold uppercase text-[#4B6470]">Actual Spend</p>
+              <p className="text-[11px] font-semibold uppercase text-[#4B6470]">
+                Actual Spend ({data.currency ?? 'USD'})
+              </p>
               <p className="mt-1 font-display text-2xl font-semibold text-[#0C7C92]">
-                ₹{data.actualCostUsd}
+                {data.actualCostUsd === null ? 'Untracked' : `$${data.actualCostUsd.toFixed(2)}`}
               </p>
             </div>
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4">

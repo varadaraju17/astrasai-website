@@ -64,6 +64,49 @@ export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = 
     freeTier: true,
     trainsOnData: false,
   },
+  // Approved free-tier non-chat models (embeddings, STT, image generation)
+  'gemini:gemini-embedding-001': {
+    rpd: 1_500,
+    tpd: 1_000_000,
+    freeTier: true,
+    trainsOnData: true,
+  },
+  'groq:whisper-large-v3-turbo': {
+    rpd: 2_000,
+    tpd: 2_000_000,
+    rpm: 20,
+    freeTier: true,
+  },
+  'cloudflare:@cf/black-forest-labs/flux-2-klein-9b': {
+    rpd: 100,
+    tpd: 100_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'cloudflare:@cf/black-forest-labs/flux-2-klein-4b': {
+    rpd: 100,
+    tpd: 100_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'cloudflare:@cf/black-forest-labs/flux-1-schnell': {
+    rpd: 100,
+    tpd: 100_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'cloudflare:@cf/leonardo/lucid-origin': {
+    rpd: 100,
+    tpd: 100_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'cloudflare:@cf/leonardo/phoenix-1.0': {
+    rpd: 100,
+    tpd: 100_000,
+    freeTier: true,
+    trainsOnData: false,
+  },
 };
 
 export const SOFT_LIMIT_PCT = 80;
@@ -217,19 +260,43 @@ export function formatMaintenanceResponse(
   };
 }
 
+function getUtcMinuteBucket(now = new Date()): { bucket: string; secondsLeft: number } {
+  const epochMin = Math.floor(now.getTime() / 60_000);
+  const secondsLeft = Math.max(1, 60 - now.getUTCSeconds());
+  return { bucket: String(epochMin), secondsLeft };
+}
+
 /**
  * Reserves slot(s) against the provider-wide UTC daily budget (including retries,
- * fallbacks, and routing calls) enforcing soft/hard maintenance thresholds.
+ * fallbacks, and routing calls) enforcing soft/hard maintenance thresholds and,
+ * when `options.model` is provided, strict free-only model allowlist checks.
  */
 export async function reserveProviderCall(
   provider: AiProviderId,
   signal?: AbortSignal,
-  units = 1
+  units = 1,
+  options?: { model?: string; isConfidential?: boolean }
 ): Promise<ReserveProviderResult> {
   const now = new Date();
   const day = getUtcDayBucket(now);
   const window = secondsUntilUtcMidnight(now, now.getTime());
   const retryAfterIso = nextUtcMidnightIso(now);
+
+  if (options?.model) {
+    const policy = isApprovedFreeModel(provider, options.model, {
+      isConfidential: options.isConfidential,
+    });
+    if (!policy.allowed) {
+      return {
+        ok: false,
+        retryAfter: window,
+        retryAfterIso,
+        underMaintenance: false,
+        reason: policy.reason ?? 'paid_blocked',
+      };
+    }
+  }
+
   const limit = getProviderDailyLimit(provider);
   const { softPct, hardPct } = getThresholds();
   const hardLimit = Math.max(1, Math.floor((limit * hardPct) / 100));
@@ -282,11 +349,26 @@ export async function reserveProviderCall(
   return { ok: true, retryAfter: 0, nearLimit };
 }
 
+function incrementLocalTokenKey(key: string, amount: number, ttlSeconds: number, nowMs: number) {
+  const existing = localTokenCounters.get(key);
+  if (!existing || nowMs >= existing.resetAt) {
+    capMap(localTokenCounters);
+    localTokenCounters.set(key, { tokens: amount, resetAt: nowMs + ttlSeconds * 1000 });
+  } else {
+    existing.tokens += amount;
+  }
+}
+
 /**
- * Records best-effort token usage against the provider's daily UTC token counter.
- * Never throws or blocks request completion.
+ * Records token usage against the provider aggregate daily counter and, when `model`
+ * is specified, independent per-model daily (TPD) and 1-minute (TPM) counters.
+ * Never throws; uses a tight 1.5s timeout so callers can safely await on serverless.
  */
-export async function recordProviderTokens(provider: AiProviderId, tokens: number): Promise<void> {
+export async function recordProviderTokens(
+  provider: AiProviderId,
+  tokens: number,
+  model?: string
+): Promise<void> {
   if (!Number.isFinite(tokens) || tokens <= 0) return;
   const amount = Math.floor(tokens);
   if (amount <= 0) return;
@@ -294,22 +376,37 @@ export async function recordProviderTokens(provider: AiProviderId, tokens: numbe
   const now = new Date();
   const day = getUtcDayBucket(now);
   const window = secondsUntilUtcMidnight(now, now.getTime());
-  const redis = getValidatedRedisConfig();
+  const safeModel = model ? sanitizeModelKey(model) : null;
+  const minute = getUtcMinuteBucket(now);
 
+  const providerKey = `provider-tokens:${provider}:${day}`;
+  const modelKey = safeModel ? `model-tokens:${provider}:${safeModel}:${day}` : null;
+  const minuteKey = safeModel ? `model-tpm:${provider}:${safeModel}:${minute.bucket}` : null;
+
+  const redis = getValidatedRedisConfig();
   if (redis) {
     try {
-      const redisKey = `${getKeyPrefix()}provider-tokens:${provider}:${day}`;
+      const prefix = getKeyPrefix();
+      const cmds: Array<[string, ...Array<string | number>]> = [
+        ['INCRBY', `${prefix}${providerKey}`, amount],
+        ['EXPIRE', `${prefix}${providerKey}`, window, 'NX'],
+      ];
+      if (modelKey) {
+        cmds.push(['INCRBY', `${prefix}${modelKey}`, amount]);
+        cmds.push(['EXPIRE', `${prefix}${modelKey}`, window, 'NX']);
+      }
+      if (minuteKey) {
+        cmds.push(['INCRBY', `${prefix}${minuteKey}`, amount]);
+        cmds.push(['EXPIRE', `${prefix}${minuteKey}`, 120, 'NX']);
+      }
       const res = await fetch(`${redis.url}/pipeline`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${redis.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify([
-          ['INCRBY', redisKey, amount],
-          ['EXPIRE', redisKey, window, 'NX'],
-        ]),
-        signal: AbortSignal.timeout(2000),
+        body: JSON.stringify(cmds),
+        signal: AbortSignal.timeout(1500),
       });
       if (res.ok) return;
       emitThrottledWarning(
@@ -329,15 +426,10 @@ export async function recordProviderTokens(provider: AiProviderId, tokens: numbe
     );
   }
 
-  const key = `provider-tokens:${provider}:${day}`;
   const nowMs = now.getTime();
-  const existing = localTokenCounters.get(key);
-  if (!existing || nowMs >= existing.resetAt) {
-    capMap(localTokenCounters);
-    localTokenCounters.set(key, { tokens: amount, resetAt: nowMs + window * 1000 });
-  } else {
-    existing.tokens += amount;
-  }
+  incrementLocalTokenKey(providerKey, amount, window, nowMs);
+  if (modelKey) incrementLocalTokenKey(modelKey, amount, window, nowMs);
+  if (minuteKey) incrementLocalTokenKey(minuteKey, amount, 120, nowMs);
 }
 
 /**
@@ -428,14 +520,14 @@ export async function isModelOnCooldown(provider: AiProviderId, model: string): 
   }
 }
 
-async function getTokenCount(provider: AiProviderId, day: string): Promise<number> {
+async function getCounterByKey(localKey: string): Promise<number> {
   const redis = getValidatedRedisConfig();
   if (redis) {
     try {
-      const redisKey = encodeURIComponent(`${getKeyPrefix()}provider-tokens:${provider}:${day}`);
+      const redisKey = encodeURIComponent(`${getKeyPrefix()}${localKey}`);
       const res = await fetch(`${redis.url}/get/${redisKey}`, {
         headers: { Authorization: `Bearer ${redis.token}` },
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.timeout(1500),
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -452,9 +544,29 @@ async function getTokenCount(provider: AiProviderId, day: string): Promise<numbe
       // Fall back to local counter
     }
   }
-  const existing = localTokenCounters.get(`provider-tokens:${provider}:${day}`);
+  const existing = localTokenCounters.get(localKey);
   if (!existing || Date.now() >= existing.resetAt) return 0;
   return existing.tokens;
+}
+
+async function getTokenCount(provider: AiProviderId, day: string): Promise<number> {
+  return getCounterByKey(`provider-tokens:${provider}:${day}`);
+}
+
+export async function getModelTokenCount(
+  provider: AiProviderId,
+  model: string,
+  day = getUtcDayBucket()
+): Promise<number> {
+  return getCounterByKey(`model-tokens:${provider}:${sanitizeModelKey(model)}:${day}`);
+}
+
+async function getModelMinuteTokenCount(
+  provider: AiProviderId,
+  model: string,
+  minuteBucket: string
+): Promise<number> {
+  return getCounterByKey(`model-tpm:${provider}:${sanitizeModelKey(model)}:${minuteBucket}`);
 }
 
 /**
@@ -546,6 +658,14 @@ export function isFreeOnlyMode(): boolean {
   return process.env.ALLOW_PAID_INFERENCE?.trim().toLowerCase() !== 'true';
 }
 
+/**
+ * Returns `0` when strict free-only mode is active; returns `null` when paid inference
+ * is enabled so callers never misrepresent potentially billed spend as `$0`.
+ */
+export function resolveActualCostUsd(): number | null {
+  return isFreeOnlyMode() ? 0 : null;
+}
+
 export function getModelFreeQuota(provider: AiProviderId, model: string): ModelFreeQuota | null {
   const key = `${provider}:${model.trim()}`;
   return MODEL_FREE_TIER_LIMITS[key] ?? null;
@@ -568,7 +688,8 @@ export function isApprovedFreeModel(
 
 /**
  * Reserves a call against BOTH the strict free-only policy and the per-(provider, model)
- * UTC daily request + token budget so free-tier exhaustion never falls back to paid models.
+ * UTC daily request/token + sliding 1-minute RPM/TPM budgets so free-tier exhaustion
+ * never falls back to paid models or cross-blocks sibling models on the same provider.
  */
 export async function reserveModelCall(
   provider: AiProviderId,
@@ -602,9 +723,9 @@ export async function reserveModelCall(
     const { hardPct } = getThresholds();
     const hardRpd = Math.max(1, Math.floor((quota.rpd * hardPct) / 100));
     const hardTpd = Math.max(1, Math.floor((quota.tpd * hardPct) / 100));
-    const usedTokens = await getTokenCount(provider, day);
+    const usedModelTokens = await getModelTokenCount(provider, model, day);
     const est = Math.max(0, Math.floor(options?.estimatedTokens ?? 0));
-    if (usedTokens + est > hardTpd) {
+    if (usedModelTokens + est > hardTpd) {
       return {
         ok: false,
         retryAfter: window,
@@ -616,6 +737,45 @@ export async function reserveModelCall(
     }
 
     const safeModel = sanitizeModelKey(model);
+    const minute = getUtcMinuteBucket(now);
+    if (quota.tpm) {
+      const hardTpm = Math.max(1, Math.floor((quota.tpm * hardPct) / 100));
+      const usedMinTokens = await getModelMinuteTokenCount(provider, model, minute.bucket);
+      if (usedMinTokens + est > hardTpm) {
+        return {
+          ok: false,
+          retryAfter: minute.secondsLeft,
+          retryAfterIso: new Date(now.getTime() + minute.secondsLeft * 1000).toISOString(),
+          nearLimit: true,
+          underMaintenance: false,
+          reason: 'token_budget',
+        };
+      }
+    }
+
+    if (quota.rpm) {
+      const rpmRes = await checkRateLimit(
+        `rpm:${provider}:${safeModel}:${minute.bucket}`,
+        'global',
+        quota.rpm,
+        60,
+        options?.signal,
+        { failClosed: true, units: 1 }
+      );
+      if (!rpmRes.ok) {
+        return {
+          ok: false,
+          retryAfter: Math.max(1, rpmRes.retryAfter),
+          retryAfterIso: new Date(
+            now.getTime() + Math.max(1, rpmRes.retryAfter) * 1000
+          ).toISOString(),
+          nearLimit: true,
+          underMaintenance: false,
+          reason: 'budget',
+        };
+      }
+    }
+
     const modelRes = await checkRateLimit(
       `model:${provider}:${safeModel}:${day}`,
       'global',

@@ -281,7 +281,9 @@ export async function POST(req: Request) {
 
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
   if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    const budget = await reserveProviderCall('groq', req.signal);
+    const budget = await reserveProviderCall('groq', req.signal, 1, {
+      model: 'openai/gpt-oss-20b',
+    });
     if (budget.ok) {
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -363,7 +365,9 @@ export async function POST(req: Request) {
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    const budget = await reserveProviderCall('gemini', req.signal);
+    const budget = await reserveProviderCall('gemini', req.signal, 1, {
+      model: 'gemini-3.5-flash-lite',
+    });
     if (budget.ok) {
       try {
         const endpoint = wantStream

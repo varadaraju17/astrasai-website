@@ -35,6 +35,7 @@ export interface WorkflowNodeConfig {
   approvalMessage?: string;
   url?: string;
   template?: string;
+  isConfidential?: boolean;
 }
 
 export interface WorkflowNodeDef {
@@ -81,7 +82,8 @@ export interface WorkflowRunResult {
   idempotencyKey?: string;
   deduplicated?: boolean;
   status: 'completed' | 'awaiting_approval' | 'rejected' | 'failed' | 'cancelled';
-  actualCostUsd: 0;
+  actualCostUsd: number | null;
+  currency?: 'USD';
   totalTokensUsed: number;
   finalOutput: string;
   nodeLogs: WorkflowNodeLog[];
@@ -109,6 +111,7 @@ export const workflowNodeSchema = z.object({
     approvalMessage: z.string().max(240).optional(),
     url: z.string().max(500).optional(),
     template: z.string().max(500).optional(),
+    isConfidential: z.boolean().optional(),
   }),
 });
 
@@ -132,6 +135,7 @@ export const workflowRunRequestSchema = z.object({
   workflow: workflowDefinitionSchema,
   inputText: z.string().max(20_000).optional().default(''),
   idempotencyKey: z.string().trim().min(4).max(80).optional(),
+  resumeRunId: z.string().uuid().optional(),
   approvalDecision: z.enum(['approved', 'rejected']).optional(),
   dryRunNoLlm: z.boolean().optional().default(true),
 });

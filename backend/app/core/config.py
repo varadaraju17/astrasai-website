@@ -11,7 +11,9 @@ load_dotenv(BACKEND_DIR / ".env", override=False)
 load_dotenv(BACKEND_DIR.parent / ".env.local", override=False)
 
 GEMINI_FREE_MODELS: Tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+APPROVED_FREE_GEMINI_MODELS: Tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 OPENROUTER_DEFAULT_MODEL = "openrouter/free"
+APPROVED_FREE_OPENROUTER_MODELS: Tuple[str, ...] = ("openrouter/free",)
 MAX_REF_HTML_BYTES = 512 * 1024
 MAX_REF_REDIRECTS = 2
 COOLDOWN_SECONDS = 30.0
@@ -55,6 +57,22 @@ def has_real_key(env_name: str, placeholder: str) -> bool:
     return bool(val and val != placeholder)
 
 
+def is_free_only_mode() -> bool:
+    return get_env("ALLOW_PAID_INFERENCE").lower() != "true"
+
+
+def is_approved_free_model(provider: str, model: str) -> bool:
+    normalized_model = model.strip()
+    if not normalized_model:
+        return False
+    if not is_free_only_mode():
+        return True
+    normalized_provider = provider.strip().lower()
+    if normalized_provider == "gemini":
+        return normalized_model in APPROVED_FREE_GEMINI_MODELS
+    if normalized_provider == "openrouter":
+        return normalized_model in APPROVED_FREE_OPENROUTER_MODELS
+    return False
 def get_redis_key_prefix() -> str:
     custom = get_env("REDIS_KEY_PREFIX")
     if custom:

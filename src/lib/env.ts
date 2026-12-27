@@ -32,7 +32,32 @@ const serverEnvSchema = z.object({
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 let cached: ServerEnv | null = null;
-let warnedInvalidEnv = false;
+const warnedInvalidKeys = new Set<string>();
+
+function parseServerEnvFieldByField(rawEnv: NodeJS.ProcessEnv): ServerEnv {
+  const shape = serverEnvSchema.shape;
+  const fallback: Record<string, unknown> = {};
+  const invalidKeys: string[] = [];
+
+  for (const [key, fieldSchema] of Object.entries(shape)) {
+    const parsedField = fieldSchema.safeParse(rawEnv[key]);
+    if (parsedField.success) {
+      fallback[key] = parsedField.data;
+    } else {
+      invalidKeys.push(key);
+      const defaultField = fieldSchema.safeParse(undefined);
+      fallback[key] = defaultField.success ? defaultField.data : '';
+    }
+  }
+
+  const freshInvalid = invalidKeys.filter((k) => !warnedInvalidKeys.has(k));
+  if (freshInvalid.length > 0) {
+    for (const k of freshInvalid) warnedInvalidKeys.add(k);
+    console.warn(`[env] Invalid environment configuration keys: ${freshInvalid.join(', ')}`);
+  }
+
+  return fallback as ServerEnv;
+}
 
 export function getServerEnv(): ServerEnv {
   if (cached && process.env.NODE_ENV !== 'test') return cached;
@@ -41,14 +66,11 @@ export function getServerEnv(): ServerEnv {
     cached = parsed.data;
     return cached;
   }
-  if (!warnedInvalidEnv) {
-    warnedInvalidEnv = true;
-    const keys = Array.from(
-      new Set(parsed.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))
-    );
-    console.warn(`[env] Invalid environment configuration keys: ${keys.join(', ') || 'unknown'}`);
+  const recovered = parseServerEnvFieldByField(process.env);
+  if (process.env.NODE_ENV !== 'test') {
+    cached = recovered;
   }
-  return serverEnvSchema.parse({});
+  return recovered;
 }
 
 export function isConfiguredValue(value: string, placeholderPrefix = 'your_'): boolean {

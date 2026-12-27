@@ -148,7 +148,9 @@ export async function POST(req: Request) {
     return rateLimitedResponse('Daily AI Document Studio limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal);
+  const budget = await reserveProviderCall('gemini', req.signal, 1, {
+    model: 'gemini-3.5-flash-lite',
+  });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {

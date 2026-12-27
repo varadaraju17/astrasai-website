@@ -17,6 +17,7 @@ import {
 } from '@/lib/ai/telemetry';
 import { TIERED_FREE_MODELS } from '@/lib/ai/tieredModels';
 import {
+  isApprovedFreeModel,
   isModelOnCooldown,
   recordProviderTokens,
   reserveProviderCall,
@@ -187,6 +188,7 @@ function fetchCompletion(
         top_p: 0.95,
         max_tokens: mode === 'authenticated' ? 1536 : 900,
         stream,
+        ...(attempt.provider === 'openrouter' ? { provider: { data_collection: 'deny' } } : {}),
       }),
       signal,
     });
@@ -271,6 +273,7 @@ async function resolveCooldownOrShift(
   if (!nearLimit || mode !== 'guest' || !attempt.isHeavy) return attempt;
   const lighterModel = getLighterModel(attempt.provider);
   if (!lighterModel || lighterModel === attempt.model) return attempt;
+  if (!isApprovedFreeModel(attempt.provider, lighterModel).allowed) return attempt;
   const lighterKey = `${attempt.provider}:${lighterModel}`;
   if (tried.has(lighterKey)) return null;
   const cooling = await isModelOnCooldown(attempt.provider, lighterModel).catch(() => false);
@@ -301,7 +304,9 @@ export async function astrasResponder(
 
     await beforeAttempt?.();
     const started = Date.now();
-    const budget = await reserveProviderCall(candidate.provider, deadline);
+    const budget = await reserveProviderCall(candidate.provider, deadline, 1, {
+      model: candidate.model,
+    });
     if (!budget.ok) {
       reportAttempt(candidate, requestId, started, budget.reason ?? 'provider_budget_exhausted');
       continue;
@@ -417,7 +422,9 @@ async function* streamReplies(
 
     await beforeAttempt?.();
     const started = Date.now();
-    const budget = await reserveProviderCall(candidate.provider, deadline);
+    const budget = await reserveProviderCall(candidate.provider, deadline, 1, {
+      model: candidate.model,
+    });
     if (!budget.ok) {
       reportAttempt(candidate, requestId, started, budget.reason ?? 'provider_budget_exhausted');
       continue;

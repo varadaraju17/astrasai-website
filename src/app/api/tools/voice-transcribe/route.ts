@@ -73,7 +73,9 @@ async function summarizeTranscript(
 ): Promise<{ summary: string; actionItems: string[] } | null> {
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey) return null;
-  const budget = await reserveProviderCall('gemini');
+  const budget = await reserveProviderCall('gemini', undefined, 1, {
+    model: 'gemini-3.5-flash-lite',
+  });
   if (!budget.ok) return null;
   try {
     const res = await fetch(
@@ -248,7 +250,9 @@ export async function POST(req: Request) {
     return rateLimitedResponse('Daily Voice Studio limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('groq', req.signal);
+  const budget = await reserveProviderCall('groq', req.signal, 1, {
+    model: 'whisper-large-v3-turbo',
+  });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
