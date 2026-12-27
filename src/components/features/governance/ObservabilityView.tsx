@@ -14,16 +14,33 @@ interface BudgetRow {
   storageMode?: string;
 }
 
+interface LatencySnapshot {
+  count: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  avgMs?: number;
+}
+
 interface SnapshotPayload {
   capturedAt: string;
   freeOnlyMode: boolean;
+  killSwitchActive?: boolean;
   distributedRedisConfigured: boolean;
   qstashConfigured: boolean;
   actualCostUsd: number | null;
+  costStatus?: 'confirmed_free' | 'estimated' | 'unknown';
   currency?: 'USD';
   configuredProvidersCount: number;
   budgets: BudgetRow[];
+  latency?: LatencySnapshot;
 }
+
+const COST_STATUS_LABEL: Record<NonNullable<SnapshotPayload['costStatus']>, string> = {
+  confirmed_free: 'Confirmed Free',
+  estimated: 'Estimated',
+  unknown: 'Unknown',
+};
 
 export function ObservabilityView() {
   const [data, setData] = useState<SnapshotPayload | null>(null);
@@ -86,9 +103,20 @@ export function ObservabilityView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#07212B]/10 bg-white/80 p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#07212B]">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#07212B]">
           <Activity className="h-4 w-4 text-[#0C7C92]" />
           Live Free-Tier FinOps &amp; Provider Health
+          {data && typeof data.killSwitchActive === 'boolean' && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+                data.killSwitchActive
+                  ? 'border border-rose-600/25 bg-rose-600/10 text-rose-700'
+                  : 'bg-[#0C7C92]/10 text-[#0C7C92]'
+              }`}
+            >
+              {data.killSwitchActive ? 'Kill Switch: ACTIVE' : 'Kill Switch: Off'}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -117,6 +145,11 @@ export function ObservabilityView() {
               <p className="mt-1 font-display text-2xl font-semibold text-[#0C7C92]">
                 {data.actualCostUsd === null ? 'Untracked' : `$${data.actualCostUsd.toFixed(2)}`}
               </p>
+              {data.costStatus && (
+                <p className="mt-1 text-[11px] font-medium text-[#3A535E]">
+                  Status: {COST_STATUS_LABEL[data.costStatus]}
+                </p>
+              )}
             </div>
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4">
               <p className="text-[11px] font-semibold uppercase text-[#4B6470]">Free-Only Lock</p>
@@ -174,6 +207,45 @@ export function ObservabilityView() {
               ))}
             </div>
           </section>
+
+          {data.latency && (
+            <section className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#07212B]">
+                  Request Latency Percentiles
+                </h2>
+                <span className="text-xs text-[#4B6470]">
+                  Samples: <strong className="text-[#07212B]">{data.latency.count}</strong>
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
+                  <p className="text-[11px] font-semibold uppercase text-[#4B6470]">Count</p>
+                  <p className="mt-1 font-display text-xl font-semibold text-[#07212B]">
+                    {data.latency.count}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
+                  <p className="text-[11px] font-semibold uppercase text-[#4B6470]">P50</p>
+                  <p className="mt-1 font-display text-xl font-semibold text-[#0C7C92]">
+                    {data.latency.count > 0 ? `${data.latency.p50Ms} ms` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
+                  <p className="text-[11px] font-semibold uppercase text-[#4B6470]">P95</p>
+                  <p className="mt-1 font-display text-xl font-semibold text-[#07212B]">
+                    {data.latency.count > 0 ? `${data.latency.p95Ms} ms` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
+                  <p className="text-[11px] font-semibold uppercase text-[#4B6470]">P99</p>
+                  <p className="mt-1 font-display text-xl font-semibold text-[#07212B]">
+                    {data.latency.count > 0 ? `${data.latency.p99Ms} ms` : '—'}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

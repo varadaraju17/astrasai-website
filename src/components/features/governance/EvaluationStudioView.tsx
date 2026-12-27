@@ -2,8 +2,40 @@
 
 import React, { useState } from 'react';
 import { Gauge, Play } from 'lucide-react';
+import { useAuth } from '@/components/features/auth/AuthContext';
 import { chunkKnowledgeText } from '@/lib/agent/skills/ragEngine';
 import { runGoldenEvaluation, type EvalSuiteReport } from '@/lib/agent/rag/evalRunner';
+
+interface EvalApiResponse {
+  tokensUsed?: number;
+  ragReport?: EvalSuiteReport;
+  evaluatedAt?: string;
+  error?: string;
+}
+
+function formatEvalHttpError(
+  status: number,
+  serverError?: string,
+  retryAfter?: string | null
+): string {
+  if (serverError) {
+    return status === 429 && retryAfter
+      ? `${serverError} (Retry after ${retryAfter}s.)`
+      : serverError;
+  }
+  if (status === 401) {
+    return 'Authentication required (HTTP 401). Please sign in to run server-side evaluations.';
+  }
+  if (status === 429) {
+    return retryAfter
+      ? `Rate limit reached (HTTP 429). Retry after ${retryAfter}s.`
+      : 'Rate limit reached (HTTP 429). Please slow down before re-running.';
+  }
+  if (status === 503) {
+    return 'Evaluation service is temporarily unavailable (HTTP 503).';
+  }
+  return `Evaluation request failed (HTTP ${status}).`;
+}
 
 const DEFAULT_CORPUS = `# Pricing
 Starter websites start at INR 25,000. Autonomous AI agents connected to CRM start at INR 75,000.
@@ -37,27 +69,73 @@ const DEFAULT_CASES = JSON.stringify(
 );
 
 export function EvaluationStudioView() {
+  const { profile } = useAuth();
   const [corpus, setCorpus] = useState(DEFAULT_CORPUS);
   const [casesJson, setCasesJson] = useState(DEFAULT_CASES);
   const [report, setReport] = useState<EvalSuiteReport | null>(null);
+  const [runMeta, setRunMeta] = useState('');
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
 
-  function handleRun() {
+  async function handleRun() {
     setError('');
+    setRunMeta('');
+    let parsed: Array<{
+      id: string;
+      question: string;
+      expectedTerms: string[];
+    }>;
     try {
-      const parsed = JSON.parse(casesJson) as Array<{
+      const raw: unknown = JSON.parse(casesJson);
+      if (!Array.isArray(raw)) {
+        setError('Golden cases must be a JSON array.');
+        return;
+      }
+      parsed = raw as Array<{
         id: string;
         question: string;
         expectedTerms: string[];
       }>;
-      if (!Array.isArray(parsed)) {
-        setError('Golden cases must be a JSON array.');
-        return;
-      }
-      const chunks = chunkKnowledgeText(corpus);
-      setReport(runGoldenEvaluation(chunks, parsed, 5));
     } catch {
       setError('Invalid JSON in Golden Dataset.');
+      return;
+    }
+
+    if (!profile) {
+      const chunks = chunkKnowledgeText(corpus);
+      setReport(runGoldenEvaluation(chunks, parsed, 5));
+      setRunMeta('Local deterministic preview (sign in to execute via POST /api/evals/run).');
+      return;
+    }
+
+    setRunning(true);
+    try {
+      const res = await fetch('/api/evals/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'rag',
+          documentText: corpus,
+          cases: parsed,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as EvalApiResponse;
+      if (!res.ok) {
+        setError(formatEvalHttpError(res.status, data.error, res.headers.get('Retry-After')));
+        return;
+      }
+      if (!data.ragReport) {
+        setError('Server response did not include a RAG evaluation report.');
+        return;
+      }
+      setReport(data.ragReport);
+      setRunMeta(
+        `Server-verified via /api/evals/run${data.evaluatedAt ? ` at ${new Date(data.evaluatedAt).toLocaleTimeString()}` : ''} · ${data.tokensUsed ?? 0} LLM tokens`
+      );
+    } catch {
+      setError('Unable to reach /api/evals/run.');
+    } finally {
+      setRunning(false);
     }
   }
 
@@ -87,14 +165,16 @@ export function EvaluationStudioView() {
           />
         </label>
         {error && <p className="text-xs text-rose-700">{error}</p>}
+        {runMeta && <p className="text-xs text-[#0C7C92]">{runMeta}</p>}
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={handleRun}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0C7C92] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0A677A]"
+            disabled={running}
+            onClick={() => void handleRun()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0C7C92] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0A677A] disabled:opacity-50"
           >
             <Play className="h-4 w-4" />
-            Run Evaluation Suite
+            {running ? 'Running...' : 'Run Evaluation Suite'}
           </button>
         </div>
       </section>

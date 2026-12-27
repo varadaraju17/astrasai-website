@@ -32,6 +32,47 @@ html:has(dialog:modal) {
   --ent-shadow: 0 18px 44px -22px rgba(7, 33, 43, 0.16);
 }
 
+[data-theme='dark'] {
+  color-scheme: dark;
+  --foreground-rgb: 230, 242, 246;
+  --background-start-rgb: 7, 26, 33;
+  --background-end-rgb: 11, 35, 44;
+  --ent-canvas: #071a21;
+  --ent-surface-1: rgba(14, 39, 49, 0.88);
+  --ent-surface-2: #0f2c38;
+  --ent-surface-3: #143644;
+  --ent-border: rgba(109, 228, 242, 0.16);
+  --ent-border-strong: rgba(109, 228, 242, 0.3);
+  --ent-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --ent-shadow: 0 18px 44px -22px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='dark'] .workspace-surface {
+  background-color: var(--ent-canvas);
+  color: rgb(var(--foreground-rgb));
+}
+
+[data-theme='dark'] .workspace-surface .bg-white\/80,
+[data-theme='dark'] .workspace-surface .bg-white\/85,
+[data-theme='dark'] .workspace-surface .bg-white {
+  background-color: var(--ent-surface-1);
+}
+
+[data-theme='dark'] .workspace-surface .text-\[\#07212B\],
+[data-theme='dark'] .workspace-surface .text-\[\#2D4652\] {
+  color: #e6f2f6;
+}
+
+[data-theme='dark'] .workspace-surface .text-\[\#3A535E\],
+[data-theme='dark'] .workspace-surface .text-\[\#4B6470\] {
+  color: #a4c1cb;
+}
+
+[data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/10,
+[data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/15 {
+  border-color: var(--ent-border);
+}
+
 @layer base {
   body {
     @apply bg-[#EFF5F7] text-[#07212B] antialiased selection:bg-[#0C7C92]/20 selection:text-[#07212B];

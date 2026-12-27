@@ -85,17 +85,34 @@ export default function WorkspacePage() {
       ))}
 
       <section
-        id="mcp"
-        className="rounded-2xl border border-dashed border-[#0C7C92]/35 bg-[#0C7C92]/5 p-5"
+        id="module-status"
+        className="rounded-2xl border border-[#0C7C92]/25 bg-[#0C7C92]/5 p-5 sm:p-6"
       >
         <h2 className="font-display text-base font-semibold text-[#07212B]">
-          Upcoming Phase 2–6 Modules
+          Current Module Readiness &amp; Scope
         </h2>
         <p className="mt-1 text-sm text-[#3A535E]">
-          Planned modules (Agent Studio, Visual Workflow Studio, MCP Hub, Model Engineering Lab, and
-          Security Lab) are intentionally feature-flagged off until implemented and verified with
-          automated tests. No placeholder data or simulated analytics are presented as live.
+          Every Phase 1–6 surface is labeled by its verified runtime maturity so no simulated or
+          partial feature is presented as production-live:
         </p>
+        <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[#3A535E]">
+          <li>
+            <strong className="text-[#07212B]">Live:</strong> Overview, Knowledge Hub, Document
+            Intelligence, Settings, and Usage &amp; Quotas.
+          </li>
+          <li>
+            <strong className="text-[#07212B]">Beta:</strong> AI Playground, Agent Studio, Workflow
+            Studio (outbound <code className="font-mono">http_request</code> blocked/unsupported;{' '}
+            <code className="font-mono">notification</code> draft-only), AI Gateway, MCP
+            Integrations (stateless read-only), Evaluation Studio, Security Lab, Observability, and
+            Team Management.
+          </li>
+          <li>
+            <strong className="text-[#07212B]">Calculator / Sim:</strong> Model Engineering Lab runs
+            deterministic tokenizer and VRAM/FinOps math calculators plus a clearly labeled batching
+            simulation (no live GPU cluster telemetry).
+          </li>
+        </ul>
       </section>
     </WorkspaceShell>
   );

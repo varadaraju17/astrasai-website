@@ -13,10 +13,12 @@ import {
   Gauge,
   LayoutDashboard,
   Menu,
+  Moon,
   Plug,
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   Users,
   Workflow,
   X,
@@ -72,6 +74,19 @@ interface WorkspaceShellProps {
 
 export function WorkspaceShell({ activeId, title, subtitle, children }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+
+  function toggleTheme() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('astras-workspace-theme', next ? 'dark' : 'light');
+      } catch {
+        // Ignore storage errors in private browsing.
+      }
+      return next;
+    });
+  }
 
   const sidebarContent = (
     <nav aria-label="Enterprise Workspace Navigation" className="space-y-6">
@@ -112,7 +127,10 @@ export function WorkspaceShell({ activeId, title, subtitle, children }: Workspac
   );
 
   return (
-    <div className="min-h-screen bg-[#EFF5F7] pt-20 pb-16 text-[#07212B]">
+    <div
+      data-theme={darkMode ? 'dark' : 'light'}
+      className="workspace-surface min-h-screen bg-[#EFF5F7] pt-20 pb-16 text-[#07212B] transition-colors"
+    >
       <div className="container-width">
         <div className="mb-6 flex items-center justify-between gap-4 border-b border-[#07212B]/10 pb-5">
           <div>
@@ -124,16 +142,28 @@ export function WorkspaceShell({ activeId, title, subtitle, children }: Workspac
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#3A535E]">{subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-expanded={mobileOpen}
-            aria-controls="workspace-mobile-nav"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#07212B]/15 bg-white/80 px-3 py-2 text-sm font-medium text-[#07212B] lg:hidden"
-          >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            Menu
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={darkMode}
+              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-white/80 px-3 py-2 text-xs font-medium text-[#07212B]"
+            >
+              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{darkMode ? 'Light' : 'Dark'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-expanded={mobileOpen}
+              aria-controls="workspace-mobile-nav"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#07212B]/15 bg-white/80 px-3 py-2 text-sm font-medium text-[#07212B] lg:hidden"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              Menu
+            </button>
+          </div>
         </div>
 
         {mobileOpen && (

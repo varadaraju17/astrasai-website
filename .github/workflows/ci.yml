@@ -82,5 +82,10 @@ jobs:
       - name: Lint (Ruff)
         run: ruff check .
 
+      - name: Security audit (pip-audit)
+        # Reports advisories with descriptions; non-blocking until upstream fixes are triaged
+        continue-on-error: true
+        run: pip install pip-audit && pip-audit -r requirements.txt --desc on
+
       - name: Unit tests (pytest)
         run: pytest tests

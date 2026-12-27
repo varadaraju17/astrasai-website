@@ -1,8 +1,21 @@
 'use client';
 
 import '@xyflow/react/dist/style.css';
-import React, { useMemo, useState } from 'react';
-import { Background, Controls, ReactFlow, type Edge, type Node } from '@xyflow/react';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  addEdge,
+  Background,
+  Controls,
+  ReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChangeset,
+  type Node,
+  type NodeChangeset,
+  type OnConnect,
+  type OnEdgesChange,
+  type OnNodesChange,
+} from '@xyflow/react';
 import { CheckCircle2, Download, Play, Plus, ShieldCheck, XCircle } from 'lucide-react';
 import { WORKFLOW_TEMPLATES } from '@/lib/workflows/templates';
 import { validateWorkflowGraph } from '@/lib/workflows/validator';
@@ -22,6 +35,49 @@ function statusColor(status?: NodeRunStatus): string {
   return 'rgba(7, 33, 43, 0.22)';
 }
 
+function fallbackHash(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    const c = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ (c + i), 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+async function computeWorkflowIdempotencyKey(
+  workflow: WorkflowDefinition,
+  inputText: string,
+  dryRunNoLlm: boolean
+): Promise<string> {
+  const canonical = JSON.stringify({
+    id: workflow.id,
+    v: workflow.version,
+    nodes: workflow.nodes,
+    edges: workflow.edges,
+    inputText,
+    dryRunNoLlm,
+  });
+  let digest = '';
+  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.subtle) {
+    try {
+      const bytes = new TextEncoder().encode(canonical);
+      const buf = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+      digest = Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 24);
+    } catch {
+      digest = fallbackHash(canonical);
+    }
+  } else {
+    digest = fallbackHash(canonical);
+  }
+  const safeId = workflow.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 24) || 'wf';
+  return `wf_${safeId}_v${workflow.version}_${digest}`.slice(0, 80);
+}
+
 export function WorkflowStudioView() {
   const [workflow, setWorkflow] = useState<WorkflowDefinition>(WORKFLOW_TEMPLATES[0]);
   const [inputText, setInputText] = useState(
@@ -29,6 +85,8 @@ export function WorkflowStudioView() {
   );
   const [dryRunNoLlm, setDryRunNoLlm] = useState(true);
   const [newNodeType, setNewNodeType] = useState<WorkflowNodeType>('transform');
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<WorkflowRunResult | null>(null);
   const [history, setHistory] = useState<WorkflowRunResult[]>([]);
@@ -51,6 +109,7 @@ export function WorkflowStudioView() {
         return {
           id: n.id,
           position: n.position,
+          selected: selectedNodeIds.includes(n.id),
           data: {
             label: `${n.data.label} (${n.type})${st ? ` · ${st}` : ''}`,
           },
@@ -66,7 +125,7 @@ export function WorkflowStudioView() {
           },
         };
       }),
-    [workflow.nodes, statusMap]
+    [workflow.nodes, statusMap, selectedNodeIds]
   );
 
   const flowEdges: Edge[] = useMemo(
@@ -75,21 +134,82 @@ export function WorkflowStudioView() {
         id: e.id,
         source: e.source,
         target: e.target,
+        selected: selectedEdgeIds.includes(e.id),
         animated: running,
         style: { stroke: '#0C7C92', strokeWidth: 2 },
       })),
-    [workflow.edges, running]
+    [workflow.edges, running, selectedEdgeIds]
+  );
+
+  const onNodesChange: OnNodesChange<Node> = useCallback(
+    (changes: NodeChangeset<Node>) => {
+      const nextNodes = changes.applyTo(flowNodes);
+      setSelectedNodeIds(nextNodes.filter((n) => Boolean(n.selected)).map((n) => n.id));
+      const posById = new Map(nextNodes.map((n) => [n.id, n.position]));
+      const survivingIds = new Set(nextNodes.map((n) => n.id));
+      setWorkflow((prev) => ({
+        ...prev,
+        nodes: prev.nodes
+          .filter((n) => survivingIds.has(n.id))
+          .map((n) => ({
+            ...n,
+            position: posById.get(n.id) ?? n.position,
+          })),
+        edges: prev.edges.filter((e) => survivingIds.has(e.source) && survivingIds.has(e.target)),
+      }));
+    },
+    [flowNodes]
+  );
+
+  const onEdgesChange: OnEdgesChange<Edge> = useCallback(
+    (changes: EdgeChangeset<Edge>) => {
+      const nextEdges = changes.applyTo(flowEdges);
+      setSelectedEdgeIds(nextEdges.filter((e) => Boolean(e.selected)).map((e) => e.id));
+      const survivingEdgeIds = new Set(nextEdges.map((e) => e.id));
+      setWorkflow((prev) => ({
+        ...prev,
+        edges: prev.edges.filter((e) => survivingEdgeIds.has(e.id)),
+      }));
+    },
+    [flowEdges]
+  );
+
+  const onConnect: OnConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target) return;
+      const nextEdges = addEdge(connection, flowEdges);
+      setWorkflow((prev) => {
+        const existingById = new Map(prev.edges.map((e) => [e.id, e]));
+        return {
+          ...prev,
+          edges: nextEdges.map((e) => {
+            const existing = existingById.get(e.id);
+            if (existing) return existing;
+            return {
+              id: e.id.slice(0, 80),
+              source: e.source,
+              target: e.target,
+              ...(typeof e.label === 'string' ? { label: e.label } : {}),
+            };
+          }),
+        };
+      });
+    },
+    [flowEdges]
   );
 
   function loadTemplate(id: string) {
     const tpl = WORKFLOW_TEMPLATES.find((t) => t.id === id);
     if (!tpl) return;
     setWorkflow(tpl);
+    setSelectedNodeIds([]);
+    setSelectedEdgeIds([]);
     setResult(null);
     setError('');
   }
 
   function addNode() {
+    if (newNodeType === 'http_request') return;
     const nextIdx = workflow.nodes.length + 1;
     const id = `n${nextIdx}_${Date.now().toString(36).slice(-3)}`;
     setWorkflow((prev) => ({
@@ -118,24 +238,26 @@ export function WorkflowStudioView() {
     setRunning(true);
     setError('');
     try {
-      const endpoint =
-        approvalDecision && result?.runId
-          ? `/api/approvals/${result.runId}/decision`
-          : '/api/workflows/run';
-      const payload =
-        approvalDecision && result?.runId
-          ? {
-              kind: 'workflow',
-              decision: approvalDecision,
-              workflow,
-              dryRunNoLlm,
-            }
-          : {
-              workflow,
-              inputText,
-              dryRunNoLlm,
-              idempotencyKey: `wf_${workflow.id}_${Date.now()}`,
-            };
+      const isApproval = Boolean(approvalDecision && result?.runId);
+      const endpoint = isApproval
+        ? `/api/approvals/${result?.runId}/decision`
+        : '/api/workflows/run';
+      const idempotencyKey = isApproval
+        ? undefined
+        : await computeWorkflowIdempotencyKey(workflow, inputText, dryRunNoLlm);
+      const payload = isApproval
+        ? {
+            kind: 'workflow',
+            decision: approvalDecision,
+            workflow,
+            dryRunNoLlm,
+          }
+        : {
+            workflow,
+            inputText,
+            dryRunNoLlm,
+            idempotencyKey,
+          };
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -189,11 +311,20 @@ export function WorkflowStudioView() {
             onChange={(e) => setNewNodeType(e.target.value as WorkflowNodeType)}
             className="rounded-lg border border-[#07212B]/15 bg-white px-2 py-1.5 text-xs text-[#07212B]"
           >
-            {WORKFLOW_NODE_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
+            {WORKFLOW_NODE_TYPES.map((t) => {
+              const isUnsupported = t === 'http_request';
+              const isDraftOnly = t === 'notification';
+              const optionLabel = isUnsupported
+                ? `${t} (Unsupported)`
+                : isDraftOnly
+                  ? `${t} (Draft-only)`
+                  : t;
+              return (
+                <option key={t} value={t} disabled={isUnsupported}>
+                  {optionLabel}
+                </option>
+              );
+            })}
           </select>
           <button
             type="button"
@@ -207,7 +338,15 @@ export function WorkflowStudioView() {
       </section>
 
       <section className="h-[360px] w-full overflow-hidden rounded-2xl border border-[#07212B]/10 bg-white">
-        <ReactFlow nodes={flowNodes} edges={flowEdges} fitView>
+        <ReactFlow
+          nodes={flowNodes}
+          edges={flowEdges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          deleteKeyCode={['Backspace', 'Delete']}
+          fitView
+        >
           <Background color="rgba(7,33,43,0.08)" gap={20} />
           <Controls />
         </ReactFlow>
@@ -270,7 +409,8 @@ export function WorkflowStudioView() {
         <section className="space-y-3 rounded-2xl border border-[#07212B]/10 bg-white/85 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-semibold text-[#07212B]">
-              Run Trace ({result.status})
+              Run Trace ({result.status}
+              {result.deduplicated ? ' · deduplicated' : ''})
             </h2>
             <span className="text-xs font-semibold text-[#0C7C92]">
               Tokens: {result.totalTokensUsed} · Actual Cost: ₹0

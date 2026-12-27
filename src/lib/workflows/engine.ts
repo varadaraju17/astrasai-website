@@ -169,8 +169,18 @@ async function runSingleNode(
 
     case 'loop': {
       const iterations = Math.min(5, Math.max(1, node.data.maxIterations ?? 1));
+      const tpl = node.data.template?.trim();
+      let acc = currentText;
+      for (let i = 1; i <= iterations; i++) {
+        acc = tpl
+          ? tpl
+              .replaceAll('{{prev}}', acc)
+              .replaceAll('{{iteration}}', String(i))
+              .replaceAll('{{chars}}', String(acc.length))
+          : acc;
+      }
       return {
-        output: `Bounded loop completed (${iterations} iteration(s)): ${currentText.slice(0, 400)}`,
+        output: tpl ? acc : `[Loop ${iterations}x completed]\n${acc.slice(0, 1_500)}`,
         tokensUsed: 0,
       };
     }
@@ -204,17 +214,49 @@ async function runSingleNode(
         node.type === 'knowledge_retrieval'
           ? 'search_supplied_text'
           : node.data.toolId || 'extract_claim_evidence';
-      const args =
-        toolId === 'search_supplied_text'
-          ? {
-              query: node.data.prompt || currentText.slice(0, 200) || 'summary',
-              documentText: currentText || 'No document text provided.',
-              topK: 4,
-            }
-          : {
-              text:
-                currentText.length >= 18 ? currentText : `${currentText} (workflow context text)`,
-            };
+
+      let args: Record<string, unknown>;
+      if (toolId === 'search_supplied_text') {
+        args = {
+          query: node.data.prompt || currentText.slice(0, 200) || 'summary',
+          documentText: currentText || 'No document text provided.',
+          topK: 4,
+        };
+      } else if (toolId === 'audit_seo_html') {
+        let parsed: { url?: string; html?: string } | null = null;
+        try {
+          parsed = JSON.parse(currentText) as { url?: string; html?: string };
+        } catch {
+          parsed = null;
+        }
+        const url = node.data.url?.trim() || parsed?.url?.trim() || '';
+        const html = parsed?.html || (currentText.includes('<') ? currentText : '');
+        if (!url || !html) {
+          return {
+            output: '',
+            tokensUsed: 0,
+            failed: true,
+            error:
+              'audit_seo_html requires a valid URL (node.data.url or JSON {url, html}) and HTML input.',
+          };
+        }
+        args = { url, html };
+      } else if (toolId === 'audit_invoice_csv') {
+        if (!currentText.includes(',') && !currentText.includes('\n')) {
+          return {
+            output: '',
+            tokensUsed: 0,
+            failed: true,
+            error: 'audit_invoice_csv requires CSV text input.',
+          };
+        }
+        args = { csvText: currentText, defaultCurrency: 'INR' };
+      } else {
+        args = {
+          text: currentText.length >= 18 ? currentText : `${currentText} (workflow context text)`,
+        };
+      }
+
       const res = await executeRegisteredTool(toolId, args, {
         requestId: opts.requestId,
         userId: opts.userId,
@@ -398,7 +440,23 @@ export async function executeWorkflow(params: {
     }
 
     const nodeById = new Map(params.workflow.nodes.map((n) => [n.id, n]));
-    const hasErrorHandler = params.workflow.nodes.some((n) => n.type === 'error_handler');
+    const incomingEdgesByTarget = new Map<string, typeof params.workflow.edges>();
+    for (const edge of params.workflow.edges) {
+      const list = incomingEdgesByTarget.get(edge.target) ?? [];
+      list.push(edge);
+      incomingEdgesByTarget.set(edge.target, list);
+    }
+    const skippedNodes = new Set<string>();
+    const errorHandledSources = new Set<string>();
+    for (const node of params.workflow.nodes) {
+      if (node.type === 'error_handler') {
+        const inc = incomingEdgesByTarget.get(node.id) ?? [];
+        for (const e of inc) errorHandledSources.add(e.source);
+      }
+    }
+    const hasGlobalFallbackHandler =
+      params.workflow.nodes.some((n) => n.type === 'error_handler') &&
+      errorHandledSources.size === 0;
     let runId: string = crypto.randomUUID();
     let nodeLogs: WorkflowNodeLog[] = [];
     let currentText = params.inputText;
@@ -512,6 +570,19 @@ export async function executeWorkflow(params: {
     for (let idx = startIndex; idx < validation.executionOrder.length; idx++) {
       const nodeId = validation.executionOrder[idx];
       const node = nodeById.get(nodeId)!;
+      if (skippedNodes.has(nodeId)) {
+        nodeLogs.push({
+          nodeId: node.id,
+          type: node.type,
+          label: node.data.label,
+          status: 'skipped',
+          attempts: 0,
+          tokensUsed: 0,
+          latencyMs: 0,
+          outputPreview: 'Skipped due to conditional branch.',
+        });
+        continue;
+      }
       if (params.signal?.aborted) {
         return {
           runId,
@@ -662,7 +733,8 @@ export async function executeWorkflow(params: {
           outputPreview: '',
           error: lastErrorMessage,
         });
-        if (!hasErrorHandler) {
+        const nodeHasHandler = hasGlobalFallbackHandler || errorHandledSources.has(node.id);
+        if (!nodeHasHandler) {
           const failedRes: WorkflowRunResult = {
             runId,
             workflowId: params.workflow.id,
@@ -681,6 +753,23 @@ export async function executeWorkflow(params: {
           return failedRes;
         }
         continue;
+      }
+
+      // Edge-aware conditional branching: mark opposite labeled branch edges as skipped.
+      if (node.type === 'conditional') {
+        try {
+          const cond = JSON.parse(outcome.output) as { matched?: boolean };
+          const branch = cond.matched ? 'true' : 'false';
+          for (const edge of params.workflow.edges) {
+            if (edge.source !== node.id || !edge.label) continue;
+            const norm = edge.label.trim().toLowerCase();
+            if ((norm === 'true' || norm === 'false') && norm !== branch) {
+              skippedNodes.add(edge.target);
+            }
+          }
+        } catch {
+          // Non-JSON conditional output falls through safely.
+        }
       }
 
       currentText = outcome.output;

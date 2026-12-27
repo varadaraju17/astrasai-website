@@ -48,3 +48,26 @@ export function computeTtftMs(startedAtMs: number, firstChunkAtMs: number | null
   }
   return Math.max(0, Math.round(firstChunkAtMs - startedAtMs));
 }
+
+const MAX_LATENCY_SAMPLES = 200;
+const gatewayLatencySamples: number[] = [];
+
+/**
+ * Records a real measured gateway execution latency (ms) into a bounded ring buffer.
+ * Zero synthetic entries are seeded; returns count=0 when no live calls have run.
+ */
+export function recordGatewayLatencySample(latencyMs: number): void {
+  if (!Number.isFinite(latencyMs) || latencyMs < 0) return;
+  if (gatewayLatencySamples.length >= MAX_LATENCY_SAMPLES) {
+    gatewayLatencySamples.shift();
+  }
+  gatewayLatencySamples.push(Math.round(latencyMs));
+}
+
+export function getGatewayLatencySnapshot(): LatencyPercentiles {
+  return computeLatencyPercentiles(gatewayLatencySamples);
+}
+
+export function resetGatewayLatencySamples(): void {
+  gatewayLatencySamples.length = 0;
+}

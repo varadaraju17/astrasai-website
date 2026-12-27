@@ -1,11 +1,47 @@
 # Astras AI — Known Limitations & Transparent Boundaries
 
-1. **Free-Tier Quotas & SLAs:** External free tiers (Groq: 100 RPD/model, OpenRouter `:free`: 50 RPD, Cloudflare: 10K Neurons/day, Gemini per-project limits) are unsuitable for high-volume commercial SLAs without upgrading or adding dedicated credits.
-2. **Confidential Data on Free Tiers:** Gemini free tier may use prompts to improve products (with human review). Use `confidentialOnly: true` to block training-eligible tiers, or run local models (Ollama / `llama.cpp`).
-3. **Single-Region & In-Memory Fallback Limits:** Workflow idempotency receipts currently use bounded per-instance memory (`src/lib/workflows/engine.ts`) — extend to Redis before scaling multi-instance concurrent workflows.
-4. **Outbound `http_request` Workflow Node:** Intentionally blocked by default until a per-workspace origin allowlist is configured.
-5. **Simulated / Approximate Lab Features:** Tokenizer preview in `/workspace/model-lab` is approximate, and vLLM batching / PagedAttention views are **educational simulations**, not live GPU telemetry.
-6. **Hardware-Dependent Capabilities:** Computer Use (#80), real LoRA/distillation/quantization training runs, and live vLLM GPU serving require local/dedicated GPUs outside the ₹0 serverless cloud stack.
-7. **Live Staging Acceptance Pending:** Deployed Firebase Auth/rules/indexes, live Upstash Redis/QStash, Cloud Run TLS/delegation, and Gmail delivery still require an authorized live staging acceptance pass before merging `staging` → `main`.
-8. **Dark Mode:** Light **Aurora Porcelain** is canonical today (`dark_mode` flag reserved for future token implementation).
-9. **Main Branch Dependabot Backlog:** GitHub reported 103 alerts on default branch `main` (older lockfiles); merging updated `staging` + targeted audits should be completed on an authorized release.
+This document records verified technical, hardware, and ₹0-tier boundaries on `staging` (`docs/concepts-160.json` tracks exact per-concept statuses across all 160 items).
+
+## 1. ₹0 External Provider Quotas & No Commercial SLAs
+
+- **Groq free tier:** `10 RPM / 100 RPD / 8K TPM / 200K TPD` per text model (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`); `gpt-oss` models do not support parallel tool calls.
+- **OpenRouter `:free`:** `20 RPM / 50 RPD` (`provider.data_collection: 'deny'` is enforced in requests, but availability depends on upstream free pools).
+- **Cloudflare Workers AI:** `10,000 Neurons/day` hard cap; text responses omit token `usage`, so `execute.ts` records estimated character-based token counts.
+- **Google Gemini free tier:** Per-project free limits; prompts may be used by Google to improve products (`trainsOnData: true`), so `isConfidential: true` and `workspace.quota.confidentialOnly` block Gemini free-tier routing.
+- **Implication:** Free tiers are suited for demos, internal validation, and low-volume pilots — **not** high-volume commercial SLAs without dedicated paid provider quotas (`ALLOW_PAID_INFERENCE=true` explicitly required).
+
+## 2. Hardware-Blocked Capabilities (`BLOCKED`)
+
+The following capabilities require dedicated GPUs or isolated browser VMs outside the ₹0 serverless stack (Vercel + Cloud Run `512Mi` CPU + Firebase Spark):
+
+- **LoRA Fine-Tuning:** No GPU training runner, adapter trainer, or weight checkpoint storage.
+- **Model Distillation:** No teacher-student GPU training pipeline.
+- **Computer Use:** No isolated remote browser/desktop VM sandbox.
+- **Real `vLLM` / GPU Serving:** No live CUDA/vLLM cluster, continuous batching engine, or real-time GPU KV-cache telemetry.
+
+## 3. Lab Calculators & Educational Simulations (`LAB` / `SIM`)
+
+- `/workspace/model-lab` tokenizer preview is **approximate** (`src/lib/modelLab/calculators.ts`), not an exact vendor BPE tokenizer.
+- `vLLM` continuous batching and `PagedAttention` views in `/workspace/model-lab` are explicitly labeled **educational simulations** (`SIM`), not live GPU telemetry.
+- `docker-compose.local.yml` provides optional local `ollama` / `postgres` / monitoring lab profiles only and is not connected to cloud production inference.
+
+## 4. Local Integration Test Skips
+
+- `tests/redis-concurrency.integration.test.ts` (2 tests) skips when `ASTRAS_REDIS_TEST_PORT` / `ASTRAS_REDIS_TEST_CLI` (`redis-server` or `valkey-server`) are absent locally.
+- `tests/firestore-rules.emulator.test.ts` (4 tests) skips when `FIRESTORE_EMULATOR_HOST` (`127.0.0.1:<port>`) and Firebase CLI emulator are unavailable.
+
+## 5. Functional, UX & Data-Model Gaps
+
+- **Workflow Nodes (`src/lib/workflows/engine.ts`):** `http_request` is blocked until per-workspace origin allowlists exist; `notification` outputs drafts only; `loop` runs bounded template iterations without dynamic subgraph branching; `conditional` evaluates conditions linearly without edge-skipping branches; React Flow canvas editing (`onNodesChange`/`onEdgesChange`/`onConnect`) is not yet wired.
+- **Evaluations:** Deterministic RAG metrics and 7-probe security checks run live, while **LLM-as-a-judge**, pairwise judge scoring, trajectory evals, and saved golden datasets in Studio remain `PLANNED`.
+- **Workspace vs RAG Tenancy:** Legacy `rag_workspaces` collections are not yet unified under Phase 1 enterprise `workspaces`.
+- **Dark Mode:** Aurora Porcelain light theme is canonical today (`0` `dark:` classes across `src/`); the `dark_mode` feature flag is reserved for future CSS variable implementation.
+- **Orphaned Helpers:** `docVersioning.ts` and parts of `observability/metrics.ts` have limited/pending UI wiring.
+
+## 6. Security, Hosting & Supply-Chain Trade-Offs
+
+- **CSP `'unsafe-inline'` (F-22):** `next.config.mjs` allows `'unsafe-inline'` in `script-src` and `style-src` to preserve static/CDN caching without per-request nonce middleware.
+- **Cloud Run Ingress (F-25):** `--allow-unauthenticated` exposes the Cloud Run URL publicly; endpoint security relies on constant-time `X-Internal-Secret` (`FASTAPI_SHARED_SECRET`) rather than GCP IAM invoker auth.
+- **Single-Region Free Hosting:** Vercel, Cloud Run (`min-instances 0`), and Firebase Spark run single-region; multi-region active-active failover and automated managed Firestore backups require paid tiers.
+- **`main` Branch Dependabot Backlog:** `staging` reports `0` `npm audit` vulnerabilities, while `main` carried `103` Dependabot alerts on older lockfiles prior to an authorized `staging` → `main` merge.
+- **Live Staging Acceptance:** Final end-to-end checks with live Firebase Auth, Upstash Redis, QStash, Cloud Run TLS, and Gmail SMTP remain gated until staging credentials are verified.

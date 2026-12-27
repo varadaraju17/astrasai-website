@@ -5,6 +5,7 @@ import {
   parseRetryAfterSeconds,
   readProviderUsage,
 } from '@/lib/ai/telemetry';
+import { recordGatewayLatencySample } from '@/lib/observability/metrics';
 import {
   recordProviderTokens,
   reserveModelCall,
@@ -334,6 +335,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                 });
 
       const latencyMs = Date.now() - started;
+      recordGatewayLatencySample(latencyMs);
       const promptTokens = outcome.usage?.promptTokens ?? 0;
       const completionTokens = outcome.usage?.completionTokens ?? 0;
       const totalTokens = outcome.usage?.totalTokens ?? promptTokens + completionTokens;

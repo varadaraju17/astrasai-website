@@ -1,7 +1,9 @@
 # Reproducible zero-cost local development & AI engineering lab stack.
+# All images below are pinned strictly for local development/lab use only.
 # Usage:
 #   Core FastAPI backend:      docker compose -f docker-compose.local.yml up backend
 #   Optional lab components:   docker compose -f docker-compose.local.yml --profile lab up -d
+#   Optional observability:    docker compose -f docker-compose.local.yml --profile observability up -d
 
 services:
   backend:
@@ -9,12 +11,13 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     ports:
-      - '8000:8000'
+      - '127.0.0.1:8000:8000'
     env_file:
       - path: ./backend/.env
         required: false
     environment:
       - APP_ENV=development
+    mem_limit: 512m
     healthcheck:
       test:
         [
@@ -27,43 +30,52 @@ services:
       timeout: 5s
       retries: 3
 
+  # Local lab images (not intended for production deployment)
   valkey:
     image: valkey/valkey:8-alpine
     profiles: ['lab']
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
+    mem_limit: 256m
 
   pgvector:
     image: pgvector/pgvector:pg16
     profiles: ['lab']
     environment:
       POSTGRES_USER: astras
-      POSTGRES_PASSWORD: astras_local_dev_only
+      # Strictly local dev only — never reuse this default in staging or production.
+      POSTGRES_PASSWORD: ${LOCAL_PG_PASSWORD:-astras_local_dev_only}
       POSTGRES_DB: astras_lab
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
+    mem_limit: 1g
     volumes:
       - pgvector_data:/var/lib/postgresql/data
 
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.6.8
     profiles: ['lab']
     ports:
-      - '11434:11434'
+      - '127.0.0.1:11434:11434'
+    mem_limit: 4g
     volumes:
       - ollama_data:/root/.ollama
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.2.1
     profiles: ['observability']
     ports:
-      - '9090:9090'
+      - '127.0.0.1:9090:9090'
+    mem_limit: 512m
+    volumes:
+      - ./infra/prometheus.local.yml:/etc/prometheus/prometheus.yml:ro
 
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana-oss:11.5.2
     profiles: ['observability']
     ports:
-      - '3001:3000'
+      - '127.0.0.1:3001:3000'
+    mem_limit: 512m
 
 volumes:
   pgvector_data:

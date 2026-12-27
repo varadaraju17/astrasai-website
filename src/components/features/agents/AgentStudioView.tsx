@@ -1,9 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Bot, CheckCircle2, Download, Play, Plug, ShieldAlert, XCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Play,
+  Plug,
+  ShieldAlert,
+  Upload,
+  XCircle,
+} from 'lucide-react';
 import { AGENT_TEMPLATES } from '@/lib/agent/orchestrator/templates';
-import type { OrchestratorRunResult } from '@/lib/agent/orchestrator/types';
+import { agentConfigSchema, type OrchestratorRunResult } from '@/lib/agent/orchestrator/types';
 
 interface McpToolRow {
   name: string;
@@ -37,6 +48,12 @@ export function AgentStudioView() {
   const [suppliedText, setSuppliedText] = useState(
     'According to our 2026 internal pilot notes, automation reduced repetitive triage time by 35%. Confirm pricing SLA terms before publishing.'
   );
+  const [suppliedUrl, setSuppliedUrl] = useState('');
+  const [suppliedHtml, setSuppliedHtml] = useState('');
+  const [suppliedCsv, setSuppliedCsv] = useState('');
+  const [showToolInputs, setShowToolInputs] = useState(false);
+  const [importStatus, setImportStatus] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<OrchestratorRunResult | null>(null);
   const [error, setError] = useState('');
@@ -61,6 +78,7 @@ export function AgentStudioView() {
     setTokenBudget(tpl.tokenBudget);
     setRequiresApproval(tpl.requiresApprovalForActions);
     setConfidentialOnly(tpl.confidentialOnly);
+    setImportStatus('');
     setResult(null);
     setError('');
   }
@@ -72,6 +90,19 @@ export function AgentStudioView() {
   }
 
   async function executeRun(approvalDecision?: 'approved' | 'rejected') {
+    const trimmedUrl = suppliedUrl.trim();
+    if (trimmedUrl) {
+      try {
+        const parsedUrl = new URL(trimmedUrl);
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          setError('Supplied URL must use http:// or https://.');
+          return;
+        }
+      } catch {
+        setError('Supplied URL must be a valid http(s) URL.');
+        return;
+      }
+    }
     setRunning(true);
     setError('');
     try {
@@ -99,6 +130,9 @@ export function AgentStudioView() {
           : {
               task,
               suppliedText: suppliedText.trim() || undefined,
+              suppliedUrl: trimmedUrl || undefined,
+              suppliedHtml: suppliedHtml.trim() || undefined,
+              suppliedCsv: suppliedCsv.trim() || undefined,
               agent: {
                 name,
                 instructions,
@@ -148,6 +182,41 @@ export function AgentStudioView() {
     a.download = `astras-agent-${selectedId}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function handleImportJson(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 64_000) {
+      setError('Agent config JSON must be 64 KB or smaller.');
+      return;
+    }
+    setError('');
+    setImportStatus('');
+    try {
+      const rawText = await file.text();
+      const rawJson: unknown = JSON.parse(rawText);
+      const parsed = agentConfigSchema.safeParse(rawJson);
+      if (!parsed.success) {
+        setError('Invalid agent config JSON schema. Export a config to see the required fields.');
+        return;
+      }
+      const knownTools = new Set(TOOL_OPTIONS.map((t) => t.id));
+      const validTools = parsed.data.allowedTools.filter((id) => knownTools.has(id));
+      setName(parsed.data.name);
+      setInstructions(parsed.data.instructions);
+      setTier(parsed.data.tier);
+      setAllowedTools(validTools);
+      setMaxSteps(parsed.data.maxSteps);
+      setTokenBudget(parsed.data.tokenBudget);
+      setRequiresApproval(parsed.data.requiresApprovalForActions);
+      setConfidentialOnly(parsed.data.confidentialOnly);
+      setResult(null);
+      setImportStatus(`Imported "${parsed.data.name}" from ${file.name}.`);
+    } catch {
+      setError('Could not parse JSON file.');
+    }
   }
 
   return (
@@ -298,7 +367,83 @@ export function AgentStudioView() {
           />
         </label>
 
+        <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
+          <button
+            type="button"
+            onClick={() => setShowToolInputs((prev) => !prev)}
+            aria-expanded={showToolInputs}
+            aria-controls="agent-tool-inputs"
+            className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#07212B]"
+          >
+            <span>
+              Optional Tool Inputs (SEO URL / HTML &amp; Invoice CSV)
+              {(suppliedUrl.trim() || suppliedHtml.trim() || suppliedCsv.trim()) && (
+                <span className="ml-2 rounded-full bg-[#0C7C92]/10 px-2 py-0.5 text-[10px] font-semibold text-[#0C7C92]">
+                  Active
+                </span>
+              )}
+            </span>
+            {showToolInputs ? (
+              <ChevronUp className="h-4 w-4 text-[#4B6470]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#4B6470]" />
+            )}
+          </button>
+
+          {showToolInputs && (
+            <div id="agent-tool-inputs" className="mt-3 space-y-3">
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Supplied URL (for audit_seo_html)
+                <input
+                  type="url"
+                  value={suppliedUrl}
+                  onChange={(e) => setSuppliedUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 text-sm text-[#07212B]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Supplied HTML (for audit_seo_html — requires Supplied URL)
+                <textarea
+                  value={suppliedHtml}
+                  onChange={(e) => setSuppliedHtml(e.target.value)}
+                  rows={3}
+                  placeholder="<!doctype html><html><head><title>Example</title></head><body>...</body></html>"
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 font-mono text-xs text-[#07212B]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Supplied CSV (for audit_invoice_csv)
+                <textarea
+                  value={suppliedCsv}
+                  onChange={(e) => setSuppliedCsv(e.target.value)}
+                  rows={3}
+                  placeholder="invoice_id,vendor,amount,tax,total&#10;INV-101,Acme,1000,180,1180"
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 font-mono text-xs text-[#07212B]"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          aria-label="Import agent JSON configuration"
+          onChange={(e) => void handleImportJson(e)}
+          className="hidden"
+        />
+
         <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#07212B] hover:bg-[#EDF4F6]"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Import JSON
+          </button>
           <button
             type="button"
             onClick={exportConfig}
@@ -317,6 +462,7 @@ export function AgentStudioView() {
             {running ? 'Executing...' : 'Run Bounded Agent'}
           </button>
         </div>
+        {importStatus && <p className="text-xs text-[#0C7C92]">{importStatus}</p>}
         {error && <p className="text-xs text-rose-700">{error}</p>}
       </section>
 

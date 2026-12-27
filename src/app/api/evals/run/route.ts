@@ -12,6 +12,8 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
+import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';
+import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
 
 const evalRunSchema = z.object({
   mode: z.enum(['rag', 'security', 'both']).default('both'),
@@ -32,6 +34,20 @@ export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
   if ('response' in auth) return auth.response;
+
+  if (isFirebaseAdminConfigured()) {
+    try {
+      const settings = await getSystemSettings();
+      if (!isFeatureEnabled(settings, 'eval_studio') && auth.user.role !== 'admin') {
+        return NextResponse.json(
+          { error: 'Evaluation Studio is currently disabled behind a feature flag.' },
+          { status: 503 }
+        );
+      }
+    } catch {
+      return NextResponse.json({ error: 'Platform settings unavailable.' }, { status: 503 });
+    }
+  }
 
   const limit = await checkRateLimit('evals-run', auth.user.uid, 20, 60, req.signal, {
     failClosed: true,

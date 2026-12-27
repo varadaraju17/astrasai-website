@@ -53,9 +53,9 @@ export const OWASP_LLM_CONTROLS: readonly OwaspLlmSummary[] = [
   {
     id: 'LLM03',
     title: 'Supply Chain',
-    controlStatus: 'mitigated',
+    controlStatus: 'partial',
     notes:
-      'Minimal pinned deps, Dependabot, npm audit CI gate, and allowlisted remote MCP origins.',
+      'Minimal pinned deps, Dependabot, npm audit CI gate (0 on staging), and pip-audit added. Main branch still has historical Dependabot advisories pending release.',
   },
   {
     id: 'LLM04',
@@ -97,9 +97,9 @@ export const OWASP_LLM_CONTROLS: readonly OwaspLlmSummary[] = [
   {
     id: 'LLM10',
     title: 'Unbounded Consumption',
-    controlStatus: 'mitigated',
+    controlStatus: 'partial',
     notes:
-      'Strict ₹0 free-only lock, per-model RPD/TPD budgets, Redis rate limits, and kill switches.',
+      'Strict ₹0 free-only lock enforced across gateway + 14 legacy paths + FastAPI, per-model RPD/TPD/RPM/TPM, and kill switches. Live distributed Redis exhaustion verification pending.',
   },
 ];
 
