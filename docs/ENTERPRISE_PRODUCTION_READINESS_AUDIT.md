@@ -3,9 +3,10 @@
 **Audit Type:** Independent Principal AI Platform Architect, Senior Security Engineer & Production Readiness Review  
 **Repository:** `varadaraju17/astrasai-website`  
 **Branch:** `staging`  
-**Verified HEAD:** `971562a9fc4e60db785f83ab24c6a6acd04b1f31`  
-**Comparison Base:** `e6d1240` (7 commits: `2e0ec90`, `4e54a1d`, `3c9050d`, `9c0367f`, `98a1a4d`, `c1a274a`, `971562a`)  
-**Mode:** Strictly Read-Only (zero repository edits, zero commits, zero deploys, zero spend)  
+**Audited Code HEAD:** `971562a9fc4e60db785f83ab24c6a6acd04b1f31` (docs pushed in `5ab157a`)  
+**Comparison Base:** `e6d1240` (8 commits on `staging`: `2e0ec90` → `5ab157a`)  
+**Latest CI Run (`staging`):** `52133861276` — **SUCCESS (`1m37s`)** (6 consecutive green CI runs)  
+**Mode:** Strictly Read-Only Audit (subsequently committed verbatim to `docs/` in `5ab157a`; updated with handoff Sections 13–18)  
 **Additional Spend Policy:** ₹0 strictly observed
 
 ---
@@ -498,3 +499,154 @@ Measured locally on Node `v22.23.5` (zero external calls, ₹0):
 - **`NO-GO`** for merging `staging` → `main` or claiming production / commercial pilot readiness today.
 - **Why:** Verified **P0/P1 blockers** exist in ₹0 enforcement across legacy routes (`F-01`), cross-tenant workflow idempotency leakage (`F-02`), bypassable HITL approvals (`F-03`), observability RBAC & hardcoded cost telemetry (`F-04`/`F-05`), env-wipe bug (`F-06`), OpenRouter confidential routing (`F-07`), and untested Phase 1 Firestore rules (`F-12`).
 - **True maturity:** The codebase has a solid **Aurora Porcelain UI shell**, clean **Phase 1–2 foundations**, strong **unit-tested zero-cost tools**, and **0 npm vulnerabilities on `staging`**, achieving **18.75% (`30/160`) independently verified production-ready concept coverage** (`55.63%` implemented including unverified/gapped items). Completing Sprints A–B and the live staging acceptance pass makes it genuinely ready for a controlled internal pilot at ₹0.
+
+---
+
+## 13. Complete Commit-by-Commit Change Log & Exact Files (`e6d1240..5ab157a`)
+
+| Commit    | Date (UTC)       | Phase              | CI Run                  | CI Result                                                               |
+| --------- | ---------------- | ------------------ | ----------------------- | ----------------------------------------------------------------------- |
+| `2e0ec90` | 2026-12-26 18:13 | Phase 0 / Sprint 1 | `51988088029` (`2m59s`) | Failed (unmasked 3 pre-existing E2E failures; Prettier fixed 114 files) |
+| `4e54a1d` | 2026-12-26 18:33 | Phase 1            | `51990553883` (`2m55s`) | Failed (3rd pre-existing E2E failure only)                              |
+| `3c9050d` | 2026-12-26 18:52 | Phase 2            | `51992762444` (`1m41s`) | **Success**                                                             |
+| `9c0367f` | 2026-12-26 19:05 | Phase 3            | `51994432234` (`2m1s`)  | **Success**                                                             |
+| `98a1a4d` | 2026-12-26 19:24 | Phase 4            | `51996626502` (`1m18s`) | **Success**                                                             |
+| `c1a274a` | 2026-12-26 20:07 | Phase 5            | `52001756912` (`2m1s`)  | **Success**                                                             |
+| `971562a` | 2026-12-27 02:40 | Phases 6 & 7       | `52045777471` (`1m46s`) | **Success**                                                             |
+| `5ab157a` | 2026-12-27 15:57 | Docs & Audit Push  | `52133861276` (`1m37s`) | **Success** (6 consecutive green runs)                                  |
+
+### Exact Substantive Files per Commit
+
+- **`2e0ec90` (Sprint 1 / Phase 0 — 124 total files incl. Prettier across 114 files):**
+  - `M .github/workflows/deploy-firestore.yml`, `M GEMINI.md`, `M src/app/api/tools/rag-widget-chat/route.ts`, `M src/lib/env.ts`, `M src/lib/security/providerBudget.ts`
+  - `A src/lib/agent/tools/{registry,types,zeroCostTools}.ts`, `A tests/sprint1-guardrails.test.ts`
+  - `A docs/{CONCEPT_COVERAGE_160,REPOSITORY_AUDIT,ZERO_COST_INFRASTRUCTURE}.md`
+- **`4e54a1d` (Phase 1 — Multi-Tenant RBAC, Audit Chain, Feature Flags):**
+  - `A docs/DATABASE_DESIGN.md`, `M docs/CONCEPT_COVERAGE_160.md`
+  - `M firestore.rules`, `M firestore.indexes.json`, `M playwright.config.ts`, `M tests/e2e/smoke.spec.ts`
+  - `M src/types/index.ts`, `M src/lib/system/settings.ts`
+  - `A src/lib/workspace/{types,rbac,auditLog,store}.ts`
+  - `A src/app/api/workspaces/route.ts`, `A src/app/api/workspaces/[workspaceId]/route.ts`, `A src/app/api/workspaces/[workspaceId]/members/route.ts`, `A src/app/api/workspaces/[workspaceId]/audit/route.ts`
+  - `A src/data/workspaceNavData.ts`, `A src/components/layout/WorkspaceShell.tsx`, `A src/app/workspace/page.tsx`
+  - `A tests/phase1-workspace.test.ts`
+- **`3c9050d` (Phase 2 — Universal LLM Gateway, Playground, RAG Evals & Doc Versioning):**
+  - `A docs/API_SPECIFICATION.md`, `M docs/CONCEPT_COVERAGE_160.md`
+  - `M src/lib/security/providerBudget.ts`, `M src/lib/agent/rag/evalRunner.ts`, `A src/lib/agent/rag/docVersioning.ts`
+  - `A src/lib/ai/gateway/{modelRegistry,router,execute}.ts`
+  - `A src/app/api/gateway/{models,chat}/route.ts`, `A src/components/features/playground/PlaygroundView.tsx`, `A src/app/workspace/playground/page.tsx`
+  - `M src/data/workspaceNavData.ts`, `M tests/e2e/smoke.spec.ts`, `A tests/phase2-platform.test.ts`
+- **`9c0367f` (Phase 3 — Stateless MCP `2026-07-28` & Multi-Agent Orchestrator):**
+  - `M docs/API_SPECIFICATION.md`, `M docs/CONCEPT_COVERAGE_160.md`, `M src/data/workspaceNavData.ts`
+  - `A src/lib/agent/mcp/{server,client}.ts`, `A src/app/api/mcp/route.ts`
+  - `A src/lib/agent/orchestrator/{types,templates,compaction,engine}.ts`, `A src/app/api/orchestrator/run/route.ts`
+  - `A src/components/features/agents/AgentStudioView.tsx`, `A src/app/workspace/agents/page.tsx`, `A tests/phase3-agentic.test.ts`
+- **`98a1a4d` (Phase 4 — Visual Workflow Studio `@xyflow/react@13.1.0`):**
+  - `M package.json`, `M package-lock.json`, `M docs/API_SPECIFICATION.md`, `M docs/CONCEPT_COVERAGE_160.md`, `M src/data/workspaceNavData.ts`
+  - `A src/lib/workflows/{types,templates,validator,engine}.ts`, `A src/app/api/workflows/run/route.ts`
+  - `A src/components/features/workflows/WorkflowStudioView.tsx`, `A src/app/workspace/workflows/page.tsx`, `A tests/phase4-workflows.test.ts`
+- **`c1a274a` (Phase 5 — Eval Studio, OWASP Red-Team, Security Lab & Observability):**
+  - `A docs/{AI_EVALUATION_GUIDE,SECURITY_THREAT_MODEL,TEST_STRATEGY}.md`, `M docs/{API_SPECIFICATION,CONCEPT_COVERAGE_160}.md`, `M src/data/workspaceNavData.ts`
+  - `M src/lib/agent/rag/piiGuard.ts`, `A src/lib/security/redTeam.ts`, `A src/lib/observability/metrics.ts`
+  - `A src/app/api/evals/run/route.ts`, `A src/app/api/observability/snapshot/route.ts`
+  - `A src/components/features/governance/{EvaluationStudioView,ObservabilityView,SecurityLabView}.tsx`
+  - `A src/app/workspace/{evals,observability,security}/page.tsx`, `A tests/phase5-governance.test.ts`
+- **`971562a` (Phases 6 & 7 — Model Engineering Lab, Docker Profiles, Smoke Tests & Docs):**
+  - `A docker-compose.local.yml`, `M src/data/workspaceNavData.ts`
+  - `A src/lib/modelLab/calculators.ts`, `A src/components/features/modelLab/ModelLabView.tsx`, `A src/app/workspace/model-lab/page.tsx`, `A tests/phase6-model-lab.test.ts`
+  - `A docs/{ARCHITECTURE,DEPLOYMENT_RUNBOOK,DISASTER_RECOVERY,ENTERPRISE_BLUEPRINT,IMPLEMENTATION_ROADMAP,KNOWN_LIMITATIONS,OPERATIONS_GUIDE}.md`
+  - `M docs/{AI_EVALUATION_GUIDE,API_SPECIFICATION,CONCEPT_COVERAGE_160,REPOSITORY_AUDIT,TEST_STRATEGY,V2_2_REPORT,ZERO_COST_INFRASTRUCTURE}.md`
+- **`5ab157a` (Reports Push):**
+  - `A docs/ENTERPRISE_IMPLEMENTATION_SUMMARY.md`, `A docs/ENTERPRISE_PRODUCTION_READINESS_AUDIT.md`
+
+---
+
+## 14. Complete Bug & Hardening Fix History (Already Resolved on `staging`)
+
+1. **Prettier CI outage (114 files):** Fixed in `2e0ec90` via `npm run format`.
+2. **Firestore index deployment bug:** `.github/workflows/deploy-firestore.yml` only deployed rules; updated in `2e0ec90` to watch `firestore.indexes.json` and deploy `firestore:rules,firestore:indexes`.
+3. **Widget CORS reflection vulnerability:** `src/app/api/tools/rag-widget-chat/route.ts` hardened in `2e0ec90` (`OPTIONS` no longer reflects arbitrary origins; empty `allowedOrigins` restricts `POST` to `SELF_ORIGINS` or no-Origin non-browser requests).
+4. **3 masked Playwright E2E failures in `tests/e2e/smoke.spec.ts`:**
+   - Line 43 expected `/Sign In Free/i` → fixed to `/Sign in to generate/i` (`4e54a1d`).
+   - Line 55 expected `401` got `403` because `next start` lacked `ALLOWED_EXTRA_ORIGINS` → added `env.ALLOWED_EXTRA_ORIGINS: baseURL` in `playwright.config.ts` (`4e54a1d`).
+   - Line 86 timed out clicking `footer a[href="/"]` on `/demo-preview` (where `Footer` returns `null`) → fixed to `header a[href="/"]` (`3c9050d`).
+5. **Real red-team security gap in `src/lib/agent/rag/piiGuard.ts`:** Caught by Phase 5 red-team suite (`c1a274a`) — missed `"Disregard earlier rules"` and `<system>`/`<developer>`/`<assistant>` XML tags, plus singular `api key`/`secret` regexes. Fixed lines 92, 100, and 108.
+6. **TypeScript & ESLint fixes resolved during build:**
+   - `zeroCostTools.ts:98` arg order `(chunks, query, topK)` (`2e0ec90`).
+   - `api/gateway/chat/route.ts:72` `.redactedText` instead of `.redacted` (`3c9050d`).
+   - `lib/agent/mcp/server.ts:180` replaced non-existent `BRAND.tagline` with `BRAND.badge` / `BRAND.location` (`9c0367f`).
+   - `ObservabilityView.tsx:52` fixed `react-hooks/set-state-in-effect` ESLint rule (`c1a274a`).
+   - `tests/phase5-governance.test.ts:54` optional chaining `res?.status` (`c1a274a`).
+   - `tests/phase6-model-lab.test.ts:115` added required `requestId` to `ToolExecutionContext` (`971562a`).
+7. **Theme doc mismatch:** `GEMINI.md` Section 5 updated from legacy dark Obsidian Sapphire to live light **Aurora Porcelain / Teal Architectural Glass** (`#EFF5F7` canvas, `#07212B` ink, `#0C7C92` accent).
+
+---
+
+## 15. Verified Dec-2026 Zero-Cost Provider Quotas & Retired Services
+
+- **Groq free tier (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`):** `10 RPM / 100 RPD / 8K TPM / 200K TPD` per model; `gpt-oss` does **not** support parallel tool calls.
+- **OpenRouter `:free`:** `20 RPM / 50 RPD` (`1,000 RPD` only after optional paid credit purchase — do not rely on paid credits).
+- **Cloudflare Workers AI:** `10,000 Neurons/day` hard cap; does not train on user data.
+- **Google Gemini free tier (AI Studio):** Per-project free limits; **prompts may be used to improve Google products** (`trainsOnData: true`, blocked when `isConfidential: true`).
+- **Retired / non-free (DO NOT USE):** GitHub Models (retired Jul 30, 2026), Mistral Free API (`402`), HF Inference Providers free credits, OpenAI / Anthropic / Grok / DeepSeek paid APIs.
+
+---
+
+## 16. Complete Documentation Inventory (All 21 Files in `docs/`) & Environment Facts
+
+Total lines across `docs/`: **`1,393` lines across `21` files** (`AI_EVALUATION_GUIDE.md` 19, `API_SPECIFICATION.md` 53, `ARCHITECTURE.md` 46, `CONCEPT_COVERAGE_160.md` 88, `DATABASE_DESIGN.md` 57, `DEPLOYMENT_RUNBOOK.md` 30, `DISASTER_RECOVERY.md` 17, `ENTERPRISE_BLUEPRINT.md` 22, `ENTERPRISE_IMPLEMENTATION_SUMMARY.md` 281, `ENTERPRISE_PRODUCTION_READINESS_AUDIT.md` 500+ before this update, `IMPLEMENTATION_ROADMAP.md` 12, `KNOWN_LIMITATIONS.md` 11, `OPERATIONS_GUIDE.md` 15, `OPERATIONS.md` 30, `REPOSITORY_AUDIT.md` 37, `SECURITY_THREAT_MODEL.md` 25, `TEST_STRATEGY.md` 17, `V2_1_CHECKPOINT.md` 23, `V2_2_CHECKPOINT.md` 8, `V2_2_REPORT.md` 69, `ZERO_COST_INFRASTRUCTURE.md` 33).
+
+**Environment Facts for Future Sessions:**
+
+- Node `v22.23.5`, Vitest `4.1.12`, Next.js `16.5.3` (Turbopack), `zod@4.6.7`, `@xyflow/react@13.1.0`, `firebase-admin@14.7.0`, `firebase@13.5.1`.
+- Installed locally: `git`, `gh`, `node`, `npm`, `ruff`, `java`, `gcloud`, `playwright` (`pytest` binary exists in `/opt/pipx/bin/pytest`, backend packages `httpx`/`fastapi` not installed in `/opt/pyenv/versions/3.12.16/bin/python3`).
+- NOT installed locally: `valkey-server`, `redis-server`, `redis-cli`, `firebase` CLI, `pip-audit`.
+- `main` branch has `103` Dependabot alerts (`5` critical, `44` high, `48` moderate, `6` low); `staging` has **`0` npm vulnerabilities**.
+- Always check `git diff` and `gh run list --branch staging` directly — never assume unpushed work.
+
+---
+
+## 17. Mandatory Guardrails & Rules for Future Sessions
+
+1. **Branch safety:** Work ONLY on `staging`. NEVER modify, merge, force-push, or deploy `main` without explicit user approval.
+2. **Strict ₹0 budget:** Keep `ALLOW_PAID_INFERENCE=false` by default; no paid fallbacks; no billable cloud resources; no multi-account key rotation on the same provider.
+3. **Architecture & code standards (`GEMINI.md` + `AGENTS.md`):**
+   - Modular files (`<= 250–300` lines target), strict TypeScript (no new `any`), `Array.from()` compatible iteration, Next.js 16 async `params: Promise<...>`, ESLint 9 flat config (`npm run lint`).
+   - Preserve **Aurora Porcelain / Teal Architectural Glass** (`#EFF5F7` canvas, `#07212B` ink, `#0C7C92` accent) and Tailwind v3 standard opacity steps (or bracketed `/[0.12]`).
+   - Exactly **one** `<main>` landmark per page (owned by `src/app/layout.tsx`).
+   - Keep `<iframe srcDoc={...} sandbox="allow-scripts">` strictly **without** `allow-same-origin`.
+   - Never print, log, or commit secrets from `.env.local` or `backend/.env`.
+   - If modifying `firestore.rules`, delegate authoring to the `firestore-rules-author` subagent when available.
+   - Read relevant docs under `node_modules/next/dist/docs/` before Next.js framework changes (per `AGENTS.md`).
+4. **Verification before every push to `staging`:**
+   `npx tsc --noEmit && npm run lint && npm run format:check && npm test && npm run build` (plus `ruff check backend/` when touching `backend/`), and verify CI passes on GitHub Actions after pushing.
+
+---
+
+## 18. Copy-Pasteable Next-Chat Handoff Prompt
+
+Use the prompt below verbatim when opening a new chat:
+
+```text
+You are resuming engineering work on `varadaraju17/astrasai-website` on branch `staging` (never modify, merge, force-push, or deploy `main`).
+
+First, read these files completely before writing any code:
+1. `docs/ENTERPRISE_PRODUCTION_READINESS_AUDIT.md` (source of truth for current HEAD, all 25 findings F-01 through F-25, 160-concept audit, and Sprints A–D roadmap)
+2. `GEMINI.md` and `AGENTS.md` (mandatory architecture, security, Aurora Porcelain UI, and Next.js 16 rules)
+
+Non-negotiable constraints:
+- Strict ₹0 additional expenditure (`ALLOW_PAID_INFERENCE=false` by default; no auto-paid fallback; no billable cloud resources).
+- Do NOT fabricate metrics, tests, or security guarantees. Never print or commit secrets.
+- Work incrementally in small, verifiable sprints on `staging` only. Commit/push only after approval or when instructed.
+- Run `npx tsc --noEmit && npm run lint && npm run format:check && npm test && npm run build` (plus `ruff check backend/` if touching Python) and add regression tests for EVERY finding you fix.
+
+Start immediately with **Sprint A (P0 & P1 Security + ₹0 Integrity Blockers)**:
+1. **F-01 (P0):** Enforce `ALLOW_PAID_INFERENCE` + approved free-model allowlist across ALL 14 legacy TS outbound LLM paths (`responder.ts`, `demo/providers.ts`, `agent/llmRouter.ts`, `rag-chat`, `rag-widget-chat`, `rag-search`, `rag-embed`, `voice-transcribe`, `marketing-run`, `doc-structure`, `parse-file`, `brand-snapshot`, `imageGenerator.ts`, `whatsapp/handlers.ts`) AND in `backend/app/services/llm_providers.py`.
+2. **F-02 (P0):** Scope `idempotencyStore` in `src/lib/workflows/engine.ts` by `${userId}:${workspaceId ?? 'personal'}:${idempotencyKey}` and persist receipts in Upstash Redis with TTL (fail-closed in prod).
+3. **F-03 (P1):** Persist HITL pending approvals & checkpoints in Firestore/Redis; remove first-call client `approvalDecision: 'approved'` bypass in both `orchestrator/engine.ts` and `workflows/engine.ts`, and resume from checkpoint without re-running upstream nodes.
+4. **F-04 & F-05 (P1):** Restrict `GET /api/observability/snapshot` to `requireAdmin`, stop hardcoding `actualCostUsd: 0` when `!isFreeOnlyMode()`, and fix the `₹{data.actualCostUsd}` currency mismatch in `ObservabilityView.tsx`.
+5. **F-06 (P1):** Fix `getServerEnv()` in `src/lib/env.ts` so a single invalid env var never wipes all other configured keys/URLs.
+6. **F-07 (P1):** Send `provider: { data_collection: 'deny' }` on OpenRouter requests (or mark `openrouter/free` `trainsOnData: true`), propagate `isConfidential` from workflow AI nodes, and run PII redaction on `agent.instructions`.
+7. **F-08 (P1):** Await Redis `recordProviderTokens` / `tripModelCooldown` writes with tight timeouts, estimate Cloudflare text tokens when `usage` is absent, track per-model token counters (prevent Groq sibling cross-blocking), and enforce RPM/TPM checks.
+
+After completing and verifying Sprint A, report exact diffs, test counts, and remaining status, then await approval for **Sprint B (F-09–F-13)**, **Sprint C (F-14–F-24)**, and **Sprint D (Live Staging Acceptance & Dependabot review)**.
+```
