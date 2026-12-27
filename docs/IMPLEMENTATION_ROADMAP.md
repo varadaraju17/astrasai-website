@@ -1,0 +1,12 @@
+# Astras AI — Implementation Roadmap
+
+| Phase                  | Scope                                                                                                                       | Status (`staging`)      | Key Evidence                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------- |
+| **Phase 0 / Sprint 1** | Audit, CI Prettier unblock, index deploy fix, widget CORS, free-only lock, per-model limits, Zod tool registry              | **Complete & CI Green** | `2e0ec90`                                               |
+| **Phase 1**            | Multi-tenant Orgs/Workspaces, 4-role RBAC, SHA-256 hash-chained audit logs, feature flags, `WorkspaceShell`, E2E fixes      | **Complete & CI Green** | `4e54a1d`, `3c9050d`                                    |
+| **Phase 2**            | Universal LLM Gateway (Groq/Gemini/OpenRouter/Cloudflare text), AI Playground, MRR/nDCG evals, doc versioning/dedup         | **Complete & CI Green** | `3c9050d` (`51992762444`)                               |
+| **Phase 3**            | Stateless MCP Server/Client (`2026-07-28`), bounded orchestrator-worker, 10 agent templates, compaction, HITL, Agent Studio | **Complete & CI Green** | `9c0367f` (`51994432234`)                               |
+| **Phase 4**            | Visual Workflow Studio (`@xyflow/react`), 16 node types, Kahn DAG validator, retries/backoff, idempotency, HITL checkpoints | **Complete & CI Green** | `98a1a4d` (`51996626502`)                               |
+| **Phase 5**            | Eval Studio, OWASP LLM red-team suite, `piiGuard` hardening, Security Lab, Observability & FinOps, threat model/test docs   | **Complete (Pushed)**   | `c1a274a`                                               |
+| **Phase 6**            | Model Engineering Lab (tokenizer, VRAM/quantization, GPU-vs-API, labeled batching sim), `docker-compose.local.yml`          | **Complete (Local)**    | Phase 6 commit                                          |
+| **Phase 7**            | Pilot readiness docs, end-to-end zero-cost business flow verification, final gap & limitations summary                      | **Complete (Local)**    | Pending user-approved live staging drill & `main` merge |

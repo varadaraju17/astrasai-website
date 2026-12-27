@@ -1,0 +1,70 @@
+# Reproducible zero-cost local development & AI engineering lab stack.
+# Usage:
+#   Core FastAPI backend:      docker compose -f docker-compose.local.yml up backend
+#   Optional lab components:   docker compose -f docker-compose.local.yml --profile lab up -d
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - '8000:8000'
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      - APP_ENV=development
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    profiles: ['lab']
+    ports:
+      - '6379:6379'
+
+  pgvector:
+    image: pgvector/pgvector:pg16
+    profiles: ['lab']
+    environment:
+      POSTGRES_USER: astras
+      POSTGRES_PASSWORD: astras_local_dev_only
+      POSTGRES_DB: astras_lab
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ['lab']
+    ports:
+      - '11434:11434'
+    volumes:
+      - ollama_data:/root/.ollama
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ['observability']
+    ports:
+      - '9090:9090'
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    profiles: ['observability']
+    ports:
+      - '3001:3000'
+
+volumes:
+  pgvector_data:
+  ollama_data:

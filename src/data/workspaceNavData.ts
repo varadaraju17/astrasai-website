@@ -101,10 +101,10 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       {
         id: 'model-lab',
         label: 'Model Engineering Lab',
-        href: '/workspace#model-lab',
-        status: 'planned',
+        href: '/workspace/model-lab',
+        status: 'beta',
         phase: 'Phase 6',
-        description: 'Tokenization, attention, VRAM/cost calculators, and Ollama experiments.',
+        description: 'Tokenizer, VRAM/quantization, GPU-vs-API & labeled batching sim.',
       },
       {
         id: 'security-lab',

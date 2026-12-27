@@ -19,14 +19,14 @@ flowchart TB
 
 ## Sprint 1 Remediations Applied
 
-| ID | Finding | Resolution |
-|---|---|---|
-| SEC-01 | 114 files failed Prettier, skipping Vitest, `npm audit`, `build`, and Playwright on `staging` | Formatted repository with `npm run format` and re-verified full suite locally. |
-| REL-01 | `.github/workflows/deploy-firestore.yml` omitted `firestore.indexes.json` | Updated workflow to trigger on `firestore.indexes.json` and deploy `firestore:rules,firestore:indexes`. |
-| COST-01 | `providerBudget.ts` defaults (`groq: 1500`, `openrouter: 400`) exceeded free-tier RPD caps; no per-model TPD or paid lock | Reconciled defaults (`gemini: 500`, `groq: 300` across 3 models, `openrouter: 50`, `cloudflare: 100`), added `MODEL_FREE_TIER_LIMITS`, `isFreeOnlyMode()`, `isApprovedFreeModel()`, and `reserveModelCall()`. |
-| SEC-02 | `rag-widget-chat` reflected arbitrary `Origin` in `OPTIONS` and permitted open cross-origin calls when `allowedOrigins` was empty | Restricted `OPTIONS` to `SELF_ORIGINS` or explicit `?widgetId=` allowlist match; empty `allowedOrigins` in `POST` now permits only `SELF_ORIGINS` (or non-browser no-Origin requests). |
-| DOC-01 | `GEMINI.md` listed Obsidian Sapphire instead of Aurora Porcelain | Updated `GEMINI.md` Section 5 to Aurora Porcelain. |
-| TOOL-01 | No shared tool contract for Agent Loop / MCP / Workflows | Added `src/lib/agent/tools/` (`types.ts`, `zeroCostTools.ts`, `registry.ts`) wrapping 4 deterministic zero-token tools with Zod schemas, allowlists, auth, and HITL flags. |
+| ID      | Finding                                                                                                                           | Resolution                                                                                                                                                                                                    |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-01  | 114 files failed Prettier, skipping Vitest, `npm audit`, `build`, and Playwright on `staging`                                     | Formatted repository with `npm run format` and re-verified full suite locally.                                                                                                                                |
+| REL-01  | `.github/workflows/deploy-firestore.yml` omitted `firestore.indexes.json`                                                         | Updated workflow to trigger on `firestore.indexes.json` and deploy `firestore:rules,firestore:indexes`.                                                                                                       |
+| COST-01 | `providerBudget.ts` defaults (`groq: 1500`, `openrouter: 400`) exceeded free-tier RPD caps; no per-model TPD or paid lock         | Reconciled defaults (`gemini: 500`, `groq: 300` across 3 models, `openrouter: 50`, `cloudflare: 100`), added `MODEL_FREE_TIER_LIMITS`, `isFreeOnlyMode()`, `isApprovedFreeModel()`, and `reserveModelCall()`. |
+| SEC-02  | `rag-widget-chat` reflected arbitrary `Origin` in `OPTIONS` and permitted open cross-origin calls when `allowedOrigins` was empty | Restricted `OPTIONS` to `SELF_ORIGINS` or explicit `?widgetId=` allowlist match; empty `allowedOrigins` in `POST` now permits only `SELF_ORIGINS` (or non-browser no-Origin requests).                        |
+| DOC-01  | `GEMINI.md` listed Obsidian Sapphire instead of Aurora Porcelain                                                                  | Updated `GEMINI.md` Section 5 to Aurora Porcelain.                                                                                                                                                            |
+| TOOL-01 | No shared tool contract for Agent Loop / MCP / Workflows                                                                          | Added `src/lib/agent/tools/` (`types.ts`, `zeroCostTools.ts`, `registry.ts`) wrapping 4 deterministic zero-token tools with Zod schemas, allowlists, auth, and HITL flags.                                    |
 
 ## Remaining Backlog (Post-Sprint 1)
 
