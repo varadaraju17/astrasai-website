@@ -40,6 +40,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Verify 160-concept SSOT
+        run: node scripts/check-concepts.mjs
+
       - name: Unit tests (Vitest)
         run: npm test
 
