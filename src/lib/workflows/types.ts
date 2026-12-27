@@ -84,6 +84,8 @@ export interface WorkflowRunResult {
   status: 'completed' | 'awaiting_approval' | 'rejected' | 'failed' | 'cancelled';
   actualCostUsd: number | null;
   currency?: 'USD';
+  costStatus?: 'confirmed_free' | 'estimated' | 'unknown';
+  conflict?: boolean;
   totalTokensUsed: number;
   finalOutput: string;
   nodeLogs: WorkflowNodeLog[];
@@ -134,6 +136,7 @@ export const workflowDefinitionSchema = z.object({
 export const workflowRunRequestSchema = z.object({
   workflow: workflowDefinitionSchema,
   inputText: z.string().max(20_000).optional().default(''),
+  workspaceId: z.string().trim().min(1).max(80).optional(),
   idempotencyKey: z.string().trim().min(4).max(80).optional(),
   resumeRunId: z.string().uuid().optional(),
   approvalDecision: z.enum(['approved', 'rejected']).optional(),

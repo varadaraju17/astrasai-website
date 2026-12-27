@@ -12,6 +12,7 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
@@ -55,18 +56,39 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid orchestrator request.' }, { status: 400 });
   }
+  if (parsed.data.approvalDecision) {
+    return NextResponse.json(
+      { error: 'Submit approval decisions via POST /api/approvals/[runId]/decision.' },
+      { status: 400 }
+    );
+  }
+
+  let forceConfidential = false;
+  if (parsed.data.workspaceId) {
+    const summary = await getWorkspaceForMember(
+      parsed.data.workspaceId,
+      auth.user.uid,
+      auth.user.role === 'admin'
+    );
+    if (!summary) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    forceConfidential = summary.workspace.quota.confidentialOnly;
+  }
 
   const result = await runOrchestratedTask({
     requestId: getRequestId(req),
     userId: auth.user.uid,
+    workspaceId: parsed.data.workspaceId,
     task: parsed.data.task,
-    agent: parsed.data.agent,
+    agent: {
+      ...parsed.data.agent,
+      confidentialOnly: parsed.data.agent.confidentialOnly || forceConfidential,
+    },
     suppliedText: parsed.data.suppliedText,
     suppliedHtml: parsed.data.suppliedHtml,
     suppliedUrl: parsed.data.suppliedUrl,
     suppliedCsv: parsed.data.suppliedCsv,
-    resumeRunId: parsed.data.resumeRunId,
-    approvalDecision: parsed.data.approvalDecision,
     signal: req.signal,
   });
 

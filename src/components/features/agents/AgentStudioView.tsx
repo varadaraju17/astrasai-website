@@ -75,25 +75,45 @@ export function AgentStudioView() {
     setRunning(true);
     setError('');
     try {
-      const res = await fetch('/api/orchestrator/run', {
+      const endpoint =
+        approvalDecision && result?.runId
+          ? `/api/approvals/${result.runId}/decision`
+          : '/api/orchestrator/run';
+      const payload =
+        approvalDecision && result?.runId
+          ? {
+              kind: 'orchestrator',
+              decision: approvalDecision,
+              task,
+              agent: {
+                name,
+                instructions,
+                tier,
+                allowedTools,
+                maxSteps,
+                tokenBudget,
+                requiresApprovalForActions: requiresApproval,
+                confidentialOnly,
+              },
+            }
+          : {
+              task,
+              suppliedText: suppliedText.trim() || undefined,
+              agent: {
+                name,
+                instructions,
+                tier,
+                allowedTools,
+                maxSteps,
+                tokenBudget,
+                requiresApprovalForActions: requiresApproval,
+                confidentialOnly,
+              },
+            };
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          task,
-          suppliedText: suppliedText.trim() || undefined,
-          resumeRunId: approvalDecision ? result?.runId : undefined,
-          approvalDecision,
-          agent: {
-            name,
-            instructions,
-            tier,
-            allowedTools,
-            maxSteps,
-            tokenBudget,
-            requiresApprovalForActions: requiresApproval,
-            confidentialOnly,
-          },
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as OrchestratorRunResult & {
         error?: string;

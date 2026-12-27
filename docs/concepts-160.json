@@ -1,0 +1,1137 @@
+{
+  "generatedFrom": "docs/ENTERPRISE_PRODUCTION_READINESS_AUDIT.md",
+  "updatedAt": "2026-12-27",
+  "concepts": [
+    {
+      "id": 1,
+      "domain": "Backend Engineering",
+      "concept": "HTTP & REST",
+      "status": "VERIFIED",
+      "evidence": "Next.js App Router + FastAPI routers"
+    },
+    {
+      "id": 2,
+      "domain": "Backend Engineering",
+      "concept": "API Design",
+      "status": "VERIFIED",
+      "evidence": "Zod + Pydantic schemas, consistent status codes"
+    },
+    {
+      "id": 3,
+      "domain": "Backend Engineering",
+      "concept": "JWT/OAuth",
+      "status": "UNVERIFIED",
+      "evidence": "Firebase Auth verified in code; live staging pass pending"
+    },
+    {
+      "id": 4,
+      "domain": "Backend Engineering",
+      "concept": "PostgreSQL",
+      "status": "LAB",
+      "evidence": "Only in optional `docker-compose.local.yml` `lab` profile"
+    },
+    {
+      "id": 5,
+      "domain": "Backend Engineering",
+      "concept": "Indexes",
+      "status": "UNVERIFIED",
+      "evidence": "`firestore.indexes.json` + deploy workflow fixed; live deploy pending"
+    },
+    {
+      "id": 6,
+      "domain": "Backend Engineering",
+      "concept": "Transactions",
+      "status": "UNVERIFIED",
+      "evidence": "Used in `auditLog.ts` & `previews`; missing on member CRUD (`store.ts`)"
+    },
+    {
+      "id": 7,
+      "domain": "Backend Engineering",
+      "concept": "Redis Caching",
+      "status": "UNVERIFIED",
+      "evidence": "Upstash REST + Lua verified in code; live test skipped locally"
+    },
+    {
+      "id": 8,
+      "domain": "Backend Engineering",
+      "concept": "Rate Limiting",
+      "status": "VERIFIED",
+      "evidence": "`rateLimit.ts` atomic Lua (note F-10 gaps on new routes)"
+    },
+    {
+      "id": 9,
+      "domain": "Backend Engineering",
+      "concept": "Message Queues",
+      "status": "UNVERIFIED",
+      "evidence": "QStash wired for WhatsApp; optional/unconfigured locally"
+    },
+    {
+      "id": 10,
+      "domain": "Backend Engineering",
+      "concept": "Background Jobs",
+      "status": "UNVERIFIED",
+      "evidence": "`/api/jobs/whatsapp-process` exists; live staging check pending"
+    },
+    {
+      "id": 11,
+      "domain": "Backend Engineering",
+      "concept": "Webhooks",
+      "status": "UNVERIFIED",
+      "evidence": "`/api/webhooks/whatsapp-rag`; live Meta verification pending"
+    },
+    {
+      "id": 12,
+      "domain": "Backend Engineering",
+      "concept": "Idempotency",
+      "status": "UNVERIFIED",
+      "evidence": "Redis AI quota idempotency strong; workflow cache has **F-02 leak**"
+    },
+    {
+      "id": 13,
+      "domain": "Backend Engineering",
+      "concept": "Retries & Backoff",
+      "status": "VERIFIED",
+      "evidence": "`workflows/engine.ts:326-347` bounded exponential backoff"
+    },
+    {
+      "id": 14,
+      "domain": "Backend Engineering",
+      "concept": "Timeouts",
+      "status": "VERIFIED",
+      "evidence": "`AbortSignal.timeout` + `httpx.Timeout` across routes"
+    },
+    {
+      "id": 15,
+      "domain": "Backend Engineering",
+      "concept": "WebSockets/SSE",
+      "status": "VERIFIED",
+      "evidence": "SSE in `/api/ask` & `/api/tools/rag-chat` (not in `/api/gateway/chat`)"
+    },
+    {
+      "id": 16,
+      "domain": "Backend Engineering",
+      "concept": "Docker",
+      "status": "UNVERIFIED",
+      "evidence": "`backend/Dockerfile` + `docker-compose.local.yml` (F-18 issues)"
+    },
+    {
+      "id": 17,
+      "domain": "Backend Engineering",
+      "concept": "CI/CD",
+      "status": "VERIFIED",
+      "evidence": "`ci.yml` passes (5 consecutive green runs; no staging CD)"
+    },
+    {
+      "id": 18,
+      "domain": "Backend Engineering",
+      "concept": "Logging",
+      "status": "UNVERIFIED",
+      "evidence": "Structured AI telemetry + Sentry; no log aggregation/retention proof"
+    },
+    {
+      "id": 19,
+      "domain": "Backend Engineering",
+      "concept": "Metrics",
+      "status": "PLANNED",
+      "evidence": "No `/metrics` / Prometheus exporter; `metrics.ts` orphaned"
+    },
+    {
+      "id": 20,
+      "domain": "Backend Engineering",
+      "concept": "Load Balancing",
+      "status": "PLANNED",
+      "evidence": "Managed implicitly by Cloud Run/Vercel; no active LB config"
+    },
+    {
+      "id": 21,
+      "domain": "LLM Engineering",
+      "concept": "Tokenization",
+      "status": "LAB",
+      "evidence": "Approximate preview only (`calculators.ts:15-38`)"
+    },
+    {
+      "id": 22,
+      "domain": "LLM Engineering",
+      "concept": "Transformers",
+      "status": "PLANNED",
+      "evidence": "No transformer architecture module"
+    },
+    {
+      "id": 23,
+      "domain": "LLM Engineering",
+      "concept": "Self-Attention",
+      "status": "PLANNED",
+      "evidence": "No interactive self-attention visualizer"
+    },
+    {
+      "id": 24,
+      "domain": "LLM Engineering",
+      "concept": "Context Window",
+      "status": "UNVERIFIED",
+      "evidence": "Registry metadata + compaction caps; no live Playground counter"
+    },
+    {
+      "id": 25,
+      "domain": "LLM Engineering",
+      "concept": "KV Cache",
+      "status": "LAB",
+      "evidence": "Formula estimator in `calculators.ts:62` (not live engine)"
+    },
+    {
+      "id": 26,
+      "domain": "LLM Engineering",
+      "concept": "Temperature/Top-p",
+      "status": "VERIFIED",
+      "evidence": "`/workspace/playground` → `execute.ts`"
+    },
+    {
+      "id": 27,
+      "domain": "LLM Engineering",
+      "concept": "System Prompts",
+      "status": "VERIFIED",
+      "evidence": "Configurable in Playground & Agent Studio"
+    },
+    {
+      "id": 28,
+      "domain": "LLM Engineering",
+      "concept": "Few-Shot Prompting",
+      "status": "PLANNED",
+      "evidence": "No structured few-shot template editor"
+    },
+    {
+      "id": 29,
+      "domain": "LLM Engineering",
+      "concept": "Structured Outputs",
+      "status": "VERIFIED",
+      "evidence": "`jsonMode` in gateway + Zod schemas"
+    },
+    {
+      "id": 30,
+      "domain": "LLM Engineering",
+      "concept": "Function Calling",
+      "status": "PLANNED",
+      "evidence": "Deterministic tool pre-planning only; no native LLM tool-call loop"
+    },
+    {
+      "id": 31,
+      "domain": "LLM Engineering",
+      "concept": "Reasoning Models",
+      "status": "UNVERIFIED",
+      "evidence": "`gpt-oss-120b` / `high` tier registered; live key test pending"
+    },
+    {
+      "id": 32,
+      "domain": "LLM Engineering",
+      "concept": "Prompt Caching",
+      "status": "PLANNED",
+      "evidence": "No provider prefix caching headers/API used"
+    },
+    {
+      "id": 33,
+      "domain": "LLM Engineering",
+      "concept": "Token Pricing",
+      "status": "LAB",
+      "evidence": "`shadowInputUsdPerM` estimates in `modelRegistry.ts` (static table)"
+    },
+    {
+      "id": 34,
+      "domain": "LLM Engineering",
+      "concept": "Hallucinations",
+      "status": "UNVERIFIED",
+      "evidence": "Deterministic `citationVerifier.ts` flags mismatches (heuristic)"
+    },
+    {
+      "id": 35,
+      "domain": "LLM Engineering",
+      "concept": "Multimodal Input",
+      "status": "UNVERIFIED",
+      "evidence": "Legacy Voice/Image/Doc tools exist; missing in Playground"
+    },
+    {
+      "id": 36,
+      "domain": "LLM Engineering",
+      "concept": "Streaming",
+      "status": "UNVERIFIED",
+      "evidence": "Legacy `/api/ask` & `rag-chat` stream; gateway does not"
+    },
+    {
+      "id": 37,
+      "domain": "LLM Engineering",
+      "concept": "Fine-Tuning vs Prompting",
+      "status": "PLANNED",
+      "evidence": "Docs mention only; no interactive comparison/lab"
+    },
+    {
+      "id": 38,
+      "domain": "LLM Engineering",
+      "concept": "LoRA",
+      "status": "BLOCKED",
+      "evidence": "Requires GPU hardware outside ₹0 cloud stack"
+    },
+    {
+      "id": 39,
+      "domain": "LLM Engineering",
+      "concept": "Quantization",
+      "status": "LAB",
+      "evidence": "VRAM math calculator for FP16/INT8/INT4 (`calculators.ts`)"
+    },
+    {
+      "id": 40,
+      "domain": "LLM Engineering",
+      "concept": "Distillation",
+      "status": "BLOCKED",
+      "evidence": "Requires GPU training outside ₹0 cloud stack"
+    },
+    {
+      "id": 41,
+      "domain": "RAG Engineering",
+      "concept": "Embeddings",
+      "status": "UNVERIFIED",
+      "evidence": "`gemini-embedding-001` in legacy RAG (bypasses F-01 check)"
+    },
+    {
+      "id": 42,
+      "domain": "RAG Engineering",
+      "concept": "Cosine Similarity",
+      "status": "VERIFIED",
+      "evidence": "`rag/rrf.ts` L2 normalize & cosine (unit tested)"
+    },
+    {
+      "id": 43,
+      "domain": "RAG Engineering",
+      "concept": "Chunking",
+      "status": "VERIFIED",
+      "evidence": "`ragEngine.ts` chunker (unit tested)"
+    },
+    {
+      "id": 44,
+      "domain": "RAG Engineering",
+      "concept": "Vector Databases",
+      "status": "UNVERIFIED",
+      "evidence": "Firestore vector store configured; live index test pending"
+    },
+    {
+      "id": 45,
+      "domain": "RAG Engineering",
+      "concept": "pgvector",
+      "status": "LAB",
+      "evidence": "Optional `docker-compose.local.yml` image only (unused by app)"
+    },
+    {
+      "id": 46,
+      "domain": "RAG Engineering",
+      "concept": "HNSW Index",
+      "status": "PLANNED",
+      "evidence": "Firestore uses `flat: {}` index (`firestore.indexes.json:28`)"
+    },
+    {
+      "id": 47,
+      "domain": "RAG Engineering",
+      "concept": "Metadata Filters",
+      "status": "UNVERIFIED",
+      "evidence": "`workspaceId`/`aclTag` in `firestoreVectorStore.ts`"
+    },
+    {
+      "id": 48,
+      "domain": "RAG Engineering",
+      "concept": "BM25",
+      "status": "VERIFIED",
+      "evidence": "`ragEngine.ts` lexical BM25 ranking"
+    },
+    {
+      "id": 49,
+      "domain": "RAG Engineering",
+      "concept": "Hybrid Search",
+      "status": "VERIFIED",
+      "evidence": "RRF fusion of BM25 + vector (`tests/rag-phase2.test.ts`)"
+    },
+    {
+      "id": 50,
+      "domain": "RAG Engineering",
+      "concept": "Reranking",
+      "status": "PLANNED",
+      "evidence": "No cross-encoder or LLM reranker"
+    },
+    {
+      "id": 51,
+      "domain": "RAG Engineering",
+      "concept": "Query Rewriting",
+      "status": "UNVERIFIED",
+      "evidence": "Local query rewriter in legacy RAG"
+    },
+    {
+      "id": 52,
+      "domain": "RAG Engineering",
+      "concept": "HyDE",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 53,
+      "domain": "RAG Engineering",
+      "concept": "Contextual Retrieval",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 54,
+      "domain": "RAG Engineering",
+      "concept": "Parent-Child Chunks",
+      "status": "VERIFIED",
+      "evidence": "Tested in `tests/rag-phase2.test.ts`"
+    },
+    {
+      "id": 55,
+      "domain": "RAG Engineering",
+      "concept": "Document Parsing",
+      "status": "UNVERIFIED",
+      "evidence": "`file_parser.py` + `parse-file/route.ts` (live check pending)"
+    },
+    {
+      "id": 56,
+      "domain": "RAG Engineering",
+      "concept": "Citations",
+      "status": "VERIFIED",
+      "evidence": "`citationVerifier.ts` & `citationHighlight.ts`"
+    },
+    {
+      "id": 57,
+      "domain": "RAG Engineering",
+      "concept": "GraphRAG",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 58,
+      "domain": "RAG Engineering",
+      "concept": "Agentic RAG",
+      "status": "PLANNED",
+      "evidence": "No multi-hop iterative retrieval loop"
+    },
+    {
+      "id": 59,
+      "domain": "RAG Engineering",
+      "concept": "Recall@k",
+      "status": "VERIFIED",
+      "evidence": "`evalRunner.ts` (unit tested)"
+    },
+    {
+      "id": 60,
+      "domain": "RAG Engineering",
+      "concept": "MRR & nDCG",
+      "status": "VERIFIED",
+      "evidence": "`evalRunner.ts` (combined item per repo numbering)"
+    },
+    {
+      "id": 61,
+      "domain": "AI Agents",
+      "concept": "Tool Calling",
+      "status": "UNVERIFIED",
+      "evidence": "Registry (`tools/registry.ts`) works; no native LLM tool-call loop"
+    },
+    {
+      "id": 62,
+      "domain": "AI Agents",
+      "concept": "Agent Loop",
+      "status": "UNVERIFIED",
+      "evidence": "Linear bounded supervisor pipeline (not iterative ReAct loop)"
+    },
+    {
+      "id": 63,
+      "domain": "AI Agents",
+      "concept": "ReAct",
+      "status": "PLANNED",
+      "evidence": "No Reason+Act+Observe LLM cycle"
+    },
+    {
+      "id": 64,
+      "domain": "AI Agents",
+      "concept": "Planning",
+      "status": "UNVERIFIED",
+      "evidence": "Deterministic rule-based tool planner (`engine.ts:62-95`)"
+    },
+    {
+      "id": 65,
+      "domain": "AI Agents",
+      "concept": "Reflection",
+      "status": "PLANNED",
+      "evidence": "No self-critique/retry-synthesis loop"
+    },
+    {
+      "id": 66,
+      "domain": "AI Agents",
+      "concept": "Short-Term Memory",
+      "status": "PLANNED",
+      "evidence": "Stateless single-turn requests"
+    },
+    {
+      "id": 67,
+      "domain": "AI Agents",
+      "concept": "Long-Term Memory",
+      "status": "PLANNED",
+      "evidence": "No persistent agent memory store"
+    },
+    {
+      "id": 68,
+      "domain": "AI Agents",
+      "concept": "MCP Servers",
+      "status": "UNVERIFIED",
+      "evidence": "`/api/mcp` exists; fails `notifications/initialized` (**F-13**)"
+    },
+    {
+      "id": 69,
+      "domain": "AI Agents",
+      "concept": "MCP Clients",
+      "status": "PLANNED",
+      "evidence": "`mcp/client.ts` **orphaned** + **F-09** OOM bug"
+    },
+    {
+      "id": 70,
+      "domain": "AI Agents",
+      "concept": "Context Engineering",
+      "status": "VERIFIED",
+      "evidence": "`<evidence untrusted=\"true\">` delimiters + prompt templates"
+    },
+    {
+      "id": 71,
+      "domain": "AI Agents",
+      "concept": "Context Compaction",
+      "status": "VERIFIED",
+      "evidence": "`orchestrator/compaction.ts` (unit tested)"
+    },
+    {
+      "id": 72,
+      "domain": "AI Agents",
+      "concept": "Agent Handoffs",
+      "status": "PLANNED",
+      "evidence": "Fixed single-synthesizer pipeline"
+    },
+    {
+      "id": 73,
+      "domain": "AI Agents",
+      "concept": "Orchestrator-Worker",
+      "status": "UNVERIFIED",
+      "evidence": "Deterministic workers + 1 LLM synthesizer (no parallel workers)"
+    },
+    {
+      "id": 74,
+      "domain": "AI Agents",
+      "concept": "State & Checkpoints",
+      "status": "PLANNED",
+      "evidence": "Returned inline only — **zero persistence** (**F-03**)"
+    },
+    {
+      "id": 75,
+      "domain": "AI Agents",
+      "concept": "Human in the Loop",
+      "status": "UNVERIFIED",
+      "evidence": "Gate exists, **bypassable via client payload** (**F-03**)"
+    },
+    {
+      "id": 76,
+      "domain": "AI Agents",
+      "concept": "Stop Conditions",
+      "status": "VERIFIED",
+      "evidence": "`maxSteps` & `tokenBudget` enforced in `orchestrator/engine.ts`"
+    },
+    {
+      "id": 77,
+      "domain": "AI Agents",
+      "concept": "Error Recovery",
+      "status": "UNVERIFIED",
+      "evidence": "Retries + global `error_handler` (ignores edges, **F-14**)"
+    },
+    {
+      "id": 78,
+      "domain": "AI Agents",
+      "concept": "Agent Frameworks",
+      "status": "PLANNED",
+      "evidence": "Custom TS only (no LangGraph integration despite spec stack list)"
+    },
+    {
+      "id": 79,
+      "domain": "AI Agents",
+      "concept": "A2A Protocol",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 80,
+      "domain": "AI Agents",
+      "concept": "Computer Use",
+      "status": "BLOCKED",
+      "evidence": "Requires isolated browser VM outside ₹0 serverless"
+    },
+    {
+      "id": 81,
+      "domain": "AI Evaluations",
+      "concept": "Golden Datasets",
+      "status": "UNVERIFIED",
+      "evidence": "In-browser defaults + `rag_eval_cases` (not persisted in Studio)"
+    },
+    {
+      "id": 82,
+      "domain": "AI Evaluations",
+      "concept": "Error Analysis",
+      "status": "PLANNED",
+      "evidence": "Shows `missingTerms` only; no error taxonomy/dashboard"
+    },
+    {
+      "id": 83,
+      "domain": "AI Evaluations",
+      "concept": "LLM as a Judge",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 84,
+      "domain": "AI Evaluations",
+      "concept": "Pairwise Comparison",
+      "status": "PLANNED",
+      "evidence": "Playground side-by-side only; no judge/scoring"
+    },
+    {
+      "id": 85,
+      "domain": "AI Evaluations",
+      "concept": "Rubric Scoring",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 86,
+      "domain": "AI Evaluations",
+      "concept": "Faithfulness",
+      "status": "UNVERIFIED",
+      "evidence": "Heuristic number/date/citation check (`citationVerifier.ts`)"
+    },
+    {
+      "id": 87,
+      "domain": "AI Evaluations",
+      "concept": "Answer Relevance",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 88,
+      "domain": "AI Evaluations",
+      "concept": "Context Precision",
+      "status": "VERIFIED",
+      "evidence": "`evalRunner.ts` `avgContextPrecision` (unit tested)"
+    },
+    {
+      "id": 89,
+      "domain": "AI Evaluations",
+      "concept": "Context Recall",
+      "status": "VERIFIED",
+      "evidence": "`evalRunner.ts` term recall (unit tested)"
+    },
+    {
+      "id": 90,
+      "domain": "AI Evaluations",
+      "concept": "Tool-Call Accuracy",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 91,
+      "domain": "AI Evaluations",
+      "concept": "Trajectory Evals",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 92,
+      "domain": "AI Evaluations",
+      "concept": "Regression Suites",
+      "status": "VERIFIED",
+      "evidence": "`tests/phase*.test.ts` + `redTeam.ts` run in CI"
+    },
+    {
+      "id": 93,
+      "domain": "AI Evaluations",
+      "concept": "Evals in CI",
+      "status": "VERIFIED",
+      "evidence": "Phase 5/7 deterministic evals execute in `vitest` CI step"
+    },
+    {
+      "id": 94,
+      "domain": "AI Evaluations",
+      "concept": "Online Evals",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 95,
+      "domain": "AI Evaluations",
+      "concept": "A/B Tests",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 96,
+      "domain": "AI Evaluations",
+      "concept": "User Feedback",
+      "status": "UNVERIFIED",
+      "evidence": "Legacy RAG feedback bar exists; none in Enterprise Workspace"
+    },
+    {
+      "id": 97,
+      "domain": "AI Evaluations",
+      "concept": "Tracing",
+      "status": "UNVERIFIED",
+      "evidence": "`X-Request-Id` header + Sentry; no distributed OTel spans"
+    },
+    {
+      "id": 98,
+      "domain": "AI Evaluations",
+      "concept": "Prompt Versioning",
+      "status": "PLANNED",
+      "evidence": "Templates are static TS constants"
+    },
+    {
+      "id": 99,
+      "domain": "AI Evaluations",
+      "concept": "Cost & Latency Evals",
+      "status": "PLANNED",
+      "evidence": "`metrics.ts` orphaned; no eval suite runner"
+    },
+    {
+      "id": 100,
+      "domain": "AI Evaluations",
+      "concept": "Red-Team Evals",
+      "status": "VERIFIED",
+      "evidence": "7 deterministic heuristic probes (`redTeam.ts`, unit tested)"
+    },
+    {
+      "id": 101,
+      "domain": "AI System Design",
+      "concept": "Model Routing",
+      "status": "UNVERIFIED",
+      "evidence": "Works in `gateway/router.ts`; **bypassed by 14 legacy routes (F-01)**"
+    },
+    {
+      "id": 102,
+      "domain": "AI System Design",
+      "concept": "Fallbacks",
+      "status": "VERIFIED",
+      "evidence": "Multi-provider free fallback loop (`execute.ts:246-365`)"
+    },
+    {
+      "id": 103,
+      "domain": "AI System Design",
+      "concept": "Semantic Caching",
+      "status": "PLANNED",
+      "evidence": "Exact-match Redis cache only; no semantic embedding cache"
+    },
+    {
+      "id": 104,
+      "domain": "AI System Design",
+      "concept": "Prefix Caching",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 105,
+      "domain": "AI System Design",
+      "concept": "Token Budgets",
+      "status": "UNVERIFIED",
+      "evidence": "Per-provider TPD only, Cloudflare 0-token & race bugs (**F-08**)"
+    },
+    {
+      "id": 106,
+      "domain": "AI System Design",
+      "concept": "Streaming Replies",
+      "status": "UNVERIFIED",
+      "evidence": "Legacy `/api/ask` & `rag-chat` only; missing in gateway"
+    },
+    {
+      "id": 107,
+      "domain": "AI System Design",
+      "concept": "TTFT",
+      "status": "PLANNED",
+      "evidence": "`computeTtftMs` in `metrics.ts` is **orphaned** (0 callers)"
+    },
+    {
+      "id": 108,
+      "domain": "AI System Design",
+      "concept": "Throughput & Latency",
+      "status": "PLANNED",
+      "evidence": "`computeLatencyPercentiles` in `metrics.ts` is **orphaned**"
+    },
+    {
+      "id": 109,
+      "domain": "AI System Design",
+      "concept": "LLM Gateway",
+      "status": "UNVERIFIED",
+      "evidence": "New `/api/gateway/*` clean, **14 legacy routes bypass it (F-01)**"
+    },
+    {
+      "id": 110,
+      "domain": "AI System Design",
+      "concept": "Provider Rate Limits",
+      "status": "UNVERIFIED",
+      "evidence": "Daily RPD caps set; **RPM/TPM not enforced (F-08)**"
+    },
+    {
+      "id": 111,
+      "domain": "AI System Design",
+      "concept": "Batch Inference",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 112,
+      "domain": "AI System Design",
+      "concept": "Asynchronous Pipelines",
+      "status": "UNVERIFIED",
+      "evidence": "QStash WhatsApp job only; workflows run synchronously"
+    },
+    {
+      "id": 113,
+      "domain": "AI System Design",
+      "concept": "Multi-Tenant Design",
+      "status": "UNVERIFIED",
+      "evidence": "RBAC backend exists; **RAG decoupled & F-02 workflow leak**"
+    },
+    {
+      "id": 114,
+      "domain": "AI System Design",
+      "concept": "RAG vs Fine-Tuning",
+      "status": "PLANNED",
+      "evidence": "Conceptual docs only"
+    },
+    {
+      "id": 115,
+      "domain": "AI System Design",
+      "concept": "Context Management",
+      "status": "VERIFIED",
+      "evidence": "Compaction + truncation bounds in `orchestrator`"
+    },
+    {
+      "id": 116,
+      "domain": "AI System Design",
+      "concept": "Queue-Based Agents",
+      "status": "PLANNED",
+      "evidence": "Orchestrator executes synchronously inside HTTP request"
+    },
+    {
+      "id": 117,
+      "domain": "AI System Design",
+      "concept": "Idempotent Tools",
+      "status": "UNVERIFIED",
+      "evidence": "Zero-cost tools are pure/read-only; workflow cache has **F-02**"
+    },
+    {
+      "id": 118,
+      "domain": "AI System Design",
+      "concept": "Observability",
+      "status": "UNVERIFIED",
+      "evidence": "Budget counters only; **F-04 auth & F-05 hardcoded cost**"
+    },
+    {
+      "id": 119,
+      "domain": "AI System Design",
+      "concept": "Cost per Request",
+      "status": "UNVERIFIED",
+      "evidence": "`shadowCostUsd` calculated; **`actualCostUsd: 0` hardcoded (F-05)**"
+    },
+    {
+      "id": 120,
+      "domain": "AI System Design",
+      "concept": "Cost Optimization",
+      "status": "VERIFIED",
+      "evidence": "Deterministic 0-token workers execute before LLM synthesis"
+    },
+    {
+      "id": 121,
+      "domain": "AI Security",
+      "concept": "Prompt Injection",
+      "status": "VERIFIED",
+      "evidence": "Heuristic scan + untrusted XML wrappers (`piiGuard.ts`)"
+    },
+    {
+      "id": 122,
+      "domain": "AI Security",
+      "concept": "Indirect Injection",
+      "status": "VERIFIED",
+      "evidence": "Ingest scan + chunk quarantine + `<evidence untrusted=\"true\">`"
+    },
+    {
+      "id": 123,
+      "domain": "AI Security",
+      "concept": "Jailbreaks",
+      "status": "VERIFIED",
+      "evidence": "Heuristic role-hijack rules tested in `redTeam.ts`"
+    },
+    {
+      "id": 124,
+      "domain": "AI Security",
+      "concept": "OWASP LLM Top 10",
+      "status": "UNVERIFIED",
+      "evidence": "Matrix exists; overstates `LLM03`/`LLM10` as `mitigated` (**F-24**)"
+    },
+    {
+      "id": 125,
+      "domain": "AI Security",
+      "concept": "Input Guardrails",
+      "status": "VERIFIED",
+      "evidence": "Zod schemas, byte caps, Origin checks (except F-10)"
+    },
+    {
+      "id": 126,
+      "domain": "AI Security",
+      "concept": "Output Validation",
+      "status": "VERIFIED",
+      "evidence": "HTML sanitizer + `sandbox=\"allow-scripts\"` (no same-origin)"
+    },
+    {
+      "id": 127,
+      "domain": "AI Security",
+      "concept": "PII Redaction",
+      "status": "VERIFIED",
+      "evidence": "Luhn, Verhoeff Aadhaar, PAN, SSN, phone, keys (`piiGuard.ts`)"
+    },
+    {
+      "id": 128,
+      "domain": "AI Security",
+      "concept": "Data Leakage",
+      "status": "UNVERIFIED",
+      "evidence": "Confidential gate misses OpenRouter `data_collection` (**F-07**)"
+    },
+    {
+      "id": 129,
+      "domain": "AI Security",
+      "concept": "Least-Privilege Tools",
+      "status": "VERIFIED",
+      "evidence": "Explicit `allowedTools` + `exposeOverMcp` enforcement"
+    },
+    {
+      "id": 130,
+      "domain": "AI Security",
+      "concept": "Tool Sandboxing",
+      "status": "UNVERIFIED",
+      "evidence": "Pure TS read-only tools + iframe sandbox; no OS/process sandbox"
+    },
+    {
+      "id": 131,
+      "domain": "AI Security",
+      "concept": "Secrets Management",
+      "status": "UNVERIFIED",
+      "evidence": "Env-based, never printed; `env.ts` wipe bug (**F-06**)"
+    },
+    {
+      "id": 132,
+      "domain": "AI Security",
+      "concept": "Agent Authorization",
+      "status": "UNVERIFIED",
+      "evidence": "Per-route auth OK; **HITL approval unauthenticated/bypassable (F-03)**"
+    },
+    {
+      "id": 133,
+      "domain": "AI Security",
+      "concept": "Human Approval",
+      "status": "UNVERIFIED",
+      "evidence": "Bypassable via client JSON flag (**F-03**)"
+    },
+    {
+      "id": 134,
+      "domain": "AI Security",
+      "concept": "RAG Access Control",
+      "status": "UNVERIFIED",
+      "evidence": "`aclTag` + owner check in legacy RAG; decoupled from workspaces"
+    },
+    {
+      "id": 135,
+      "domain": "AI Security",
+      "concept": "MCP Server Trust",
+      "status": "UNVERIFIED",
+      "evidence": "`mcp/client.ts` **orphaned** + **F-09** OOM / DNS rebinding"
+    },
+    {
+      "id": 136,
+      "domain": "AI Security",
+      "concept": "Data Poisoning",
+      "status": "UNVERIFIED",
+      "evidence": "Ingest injection quarantine only; no anomaly/poisoning tests"
+    },
+    {
+      "id": 137,
+      "domain": "AI Security",
+      "concept": "Content Moderation",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 138,
+      "domain": "AI Security",
+      "concept": "Audit Logs",
+      "status": "UNVERIFIED",
+      "evidence": "SHA-256 chain implemented; **non-atomic & 200-entry cap (F-11)**"
+    },
+    {
+      "id": 139,
+      "domain": "AI Security",
+      "concept": "Rate-Limit Abuse",
+      "status": "UNVERIFIED",
+      "evidence": "Widget CORS fixed; `/api/mcp` `failClosed: false` (**F-10**)"
+    },
+    {
+      "id": 140,
+      "domain": "AI Security",
+      "concept": "Red Teaming",
+      "status": "VERIFIED",
+      "evidence": "7-probe deterministic suite (not adversarial LLM red-teaming)"
+    },
+    {
+      "id": 141,
+      "domain": "AI Deployment",
+      "concept": "API vs Self-Hosting",
+      "status": "LAB",
+      "evidence": "`compareGpuVsApiCost()` calculator in `/workspace/model-lab`"
+    },
+    {
+      "id": 142,
+      "domain": "AI Deployment",
+      "concept": "vLLM",
+      "status": "SIM",
+      "evidence": "Explicitly labeled simulation only (no live vLLM)"
+    },
+    {
+      "id": 143,
+      "domain": "AI Deployment",
+      "concept": "Continuous Batching",
+      "status": "SIM",
+      "evidence": "`simulateContinuousBatching()` simulation only"
+    },
+    {
+      "id": 144,
+      "domain": "AI Deployment",
+      "concept": "PagedAttention",
+      "status": "SIM",
+      "evidence": "Heuristic % estimate inside batching simulation"
+    },
+    {
+      "id": 145,
+      "domain": "AI Deployment",
+      "concept": "INT8/4-bit Quantization",
+      "status": "LAB",
+      "evidence": "VRAM formula calculator (`calculators.ts`)"
+    },
+    {
+      "id": 146,
+      "domain": "AI Deployment",
+      "concept": "GGUF & Local Models",
+      "status": "LAB",
+      "evidence": "`ollama` service in `docker-compose.local.yml` (untested locally)"
+    },
+    {
+      "id": 147,
+      "domain": "AI Deployment",
+      "concept": "GPU Types & Memory",
+      "status": "LAB",
+      "evidence": "Recommended GPU lookup in `estimateVramGb()`"
+    },
+    {
+      "id": 148,
+      "domain": "AI Deployment",
+      "concept": "GPU vs API Cost",
+      "status": "LAB",
+      "evidence": "Break-even request calculator (`calculators.ts`)"
+    },
+    {
+      "id": 149,
+      "domain": "AI Deployment",
+      "concept": "Autoscaling",
+      "status": "UNVERIFIED",
+      "evidence": "Cloud Run `min-instances 0`, `max-instances 5` (no load test)"
+    },
+    {
+      "id": 150,
+      "domain": "AI Deployment",
+      "concept": "Cold Starts",
+      "status": "PLANNED",
+      "evidence": "No cold-start benchmark script or telemetry"
+    },
+    {
+      "id": 151,
+      "domain": "AI Deployment",
+      "concept": "Serverless Inference",
+      "status": "UNVERIFIED",
+      "evidence": "Vercel + Cloud Run configured; no live staging acceptance"
+    },
+    {
+      "id": 152,
+      "domain": "AI Deployment",
+      "concept": "Speculative Decoding",
+      "status": "PLANNED",
+      "evidence": "Mentioned in docs only — not even simulated in UI"
+    },
+    {
+      "id": 153,
+      "domain": "AI Deployment",
+      "concept": "Model Versioning",
+      "status": "PLANNED",
+      "evidence": "No model registry DB/rollout version history"
+    },
+    {
+      "id": 154,
+      "domain": "AI Deployment",
+      "concept": "Canary Releases",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 155,
+      "domain": "AI Deployment",
+      "concept": "Shadow Traffic",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 156,
+      "domain": "AI Deployment",
+      "concept": "Drift Monitoring",
+      "status": "PLANNED",
+      "evidence": "Not implemented"
+    },
+    {
+      "id": 157,
+      "domain": "AI Deployment",
+      "concept": "Latency SLOs",
+      "status": "PLANNED",
+      "evidence": "No SLO tracking/alerting (`metrics.ts` orphaned)"
+    },
+    {
+      "id": 158,
+      "domain": "AI Deployment",
+      "concept": "Multi-Region Deployment",
+      "status": "PLANNED",
+      "evidence": "Docs only (single-region on free tier)"
+    },
+    {
+      "id": 159,
+      "domain": "AI Deployment",
+      "concept": "Fallback Providers",
+      "status": "VERIFIED",
+      "evidence": "Implemented in `gateway/execute.ts`, `responder.ts`, `llm_providers.py`"
+    },
+    {
+      "id": 160,
+      "domain": "AI Deployment",
+      "concept": "Cost Dashboards",
+      "status": "UNVERIFIED",
+      "evidence": "UI exists, **`actualCostUsd: 0` hardcoded + `₹` bug (F-05)**"
+    }
+  ],
+  "summary": {
+    "total": 160,
+    "counts": {
+      "VERIFIED": 38,
+      "UNVERIFIED": 55,
+      "LAB": 11,
+      "SIM": 3,
+      "PLANNED": 50,
+      "BLOCKED": 3
+    }
+  }
+}

@@ -139,9 +139,60 @@ export interface ProviderBudgetStatus {
   pct: number;
   softLimited?: boolean;
   autoMaintenance?: boolean;
+  killSwitched?: boolean;
   retryAfterIso?: string;
   tokensUsed?: number;
-  storageMode?: 'redis' | 'local-fallback';
+  storageMode?: 'redis' | 'redis-degraded' | 'local-fallback';
+}
+
+export type CostStatus = 'confirmed_free' | 'estimated' | 'unknown';
+
+const RESERVE_TPM_LUA = `
+local key = KEYS[1]
+local est = tonumber(ARGV[1])
+local max_tpm = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[3])
+local current = tonumber(redis.call('GET', key) or '0')
+if current + est > max_tpm then
+  local rem = redis.call('TTL', key)
+  if rem < 1 then rem = ttl end
+  return {0, current, rem}
+end
+local updated = redis.call('INCRBY', key, est)
+if redis.call('TTL', key) < 0 then
+  redis.call('EXPIRE', key, ttl)
+end
+return {1, updated, ttl}
+`;
+
+let lastRedisFailureMs = 0;
+let lastRedisSuccessMs = 0;
+
+function markRedisOk(): void {
+  lastRedisSuccessMs = Date.now();
+}
+
+function markRedisFail(): void {
+  lastRedisFailureMs = Date.now();
+}
+
+export function isGlobalAiKillSwitchActive(): boolean {
+  return process.env.AI_GLOBAL_KILL_SWITCH?.trim().toLowerCase() === 'true';
+}
+
+export function isProviderDisabledByKillSwitch(provider: AiProviderId): boolean {
+  if (isGlobalAiKillSwitchActive()) return true;
+  const raw = process.env.AI_DISABLED_PROVIDERS?.trim().toLowerCase() || '';
+  if (!raw) return false;
+  return raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .includes(provider);
+}
+
+export function resolveCostStatus(): CostStatus {
+  return isFreeOnlyMode() ? 'confirmed_free' : 'unknown';
 }
 
 function isProductionLike(): boolean {
@@ -282,6 +333,16 @@ export async function reserveProviderCall(
   const window = secondsUntilUtcMidnight(now, now.getTime());
   const retryAfterIso = nextUtcMidnightIso(now);
 
+  if (isProviderDisabledByKillSwitch(provider)) {
+    return {
+      ok: false,
+      retryAfter: 300,
+      retryAfterIso,
+      underMaintenance: true,
+      reason: 'maintenance',
+    };
+  }
+
   if (options?.model) {
     const policy = isApprovedFreeModel(provider, options.model, {
       isConfidential: options.isConfidential,
@@ -408,12 +469,17 @@ export async function recordProviderTokens(
         body: JSON.stringify(cmds),
         signal: AbortSignal.timeout(1500),
       });
-      if (res.ok) return;
+      if (res.ok) {
+        markRedisOk();
+        return;
+      }
+      markRedisFail();
       emitThrottledWarning(
         `redis-tokens:${provider}:http`,
         `Provider token counter degraded to per-instance memory (${provider}, HTTP ${res.status}).`
       );
     } catch {
+      markRedisFail();
       emitThrottledWarning(
         `redis-tokens:${provider}:error`,
         `Provider token counter degraded to per-instance memory (${provider}, network error).`
@@ -561,14 +627,6 @@ export async function getModelTokenCount(
   return getCounterByKey(`model-tokens:${provider}:${sanitizeModelKey(model)}:${day}`);
 }
 
-async function getModelMinuteTokenCount(
-  provider: AiProviderId,
-  model: string,
-  minuteBucket: string
-): Promise<number> {
-  return getCounterByKey(`model-tpm:${provider}:${sanitizeModelKey(model)}:${minuteBucket}`);
-}
-
 /**
  * Checks whether ALL supplied providers are at/above the hard threshold (or manually flagged).
  * Never exposes vendor or model names in the returned user-facing message.
@@ -629,9 +687,12 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
     Promise.all(ALL_PROVIDERS.map((provider) => getTokenCount(provider, day))),
   ]);
 
-  const storageMode: 'redis' | 'local-fallback' = getValidatedRedisConfig()
-    ? 'redis'
-    : 'local-fallback';
+  const redisConfigured = Boolean(getValidatedRedisConfig());
+  const storageMode: 'redis' | 'redis-degraded' | 'local-fallback' = !redisConfigured
+    ? 'local-fallback'
+    : lastRedisFailureMs > lastRedisSuccessMs && Date.now() - lastRedisFailureMs < 300_000
+      ? 'redis-degraded'
+      : 'redis';
 
   return ALL_PROVIDERS.map((provider, idx) => {
     const limit = getProviderDailyLimit(provider);
@@ -639,7 +700,8 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
     const hardLimit = Math.max(1, Math.floor((limit * hardPct) / 100));
     const softLimit = Math.max(1, Math.floor((limit * softPct) / 100));
     const softLimited = used >= softLimit;
-    const autoMaintenance = used >= hardLimit;
+    const killSwitched = isProviderDisabledByKillSwitch(provider);
+    const autoMaintenance = used >= hardLimit || killSwitched;
     return {
       provider,
       used,
@@ -647,6 +709,7 @@ export async function getProviderBudgetSnapshot(): Promise<ProviderBudgetStatus[
       pct: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
       softLimited,
       autoMaintenance,
+      killSwitched,
       ...(autoMaintenance ? { retryAfterIso } : {}),
       tokensUsed: tokenCounts[idx] ?? 0,
       storageMode,
@@ -686,9 +749,63 @@ export function isApprovedFreeModel(
   return { allowed: true };
 }
 
+async function reserveMinuteTokensAtomic(
+  provider: AiProviderId,
+  safeModel: string,
+  minuteBucket: string,
+  est: number,
+  hardTpm: number,
+  secondsLeft: number
+): Promise<{ ok: boolean; retryAfter: number }> {
+  if (est <= 0) return { ok: true, retryAfter: 0 };
+  const localKey = `model-tpm-res:${provider}:${safeModel}:${minuteBucket}`;
+  const redis = getValidatedRedisConfig();
+  if (redis) {
+    try {
+      const redisKey = `${getKeyPrefix()}${localKey}`;
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['EVAL', RESERVE_TPM_LUA, 1, redisKey, est, hardTpm, 120]]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (res.ok) {
+        const rows = (await res.json()) as Array<{
+          result?: [number, number, number];
+          error?: unknown;
+        }> | null;
+        const result = rows?.[0]?.result;
+        if (Array.isArray(result) && !rows?.[0]?.error) {
+          markRedisOk();
+          return result[0] === 1
+            ? { ok: true, retryAfter: 0 }
+            : { ok: false, retryAfter: Math.max(1, Number(result[2]) || secondsLeft) };
+        }
+      }
+      markRedisFail();
+      if (isProductionLike()) return { ok: false, retryAfter: 60 };
+    } catch {
+      markRedisFail();
+      if (isProductionLike()) return { ok: false, retryAfter: 60 };
+    }
+  } else if (isProductionLike()) {
+    return { ok: false, retryAfter: 60 };
+  }
+
+  const nowMs = Date.now();
+  const existing = localTokenCounters.get(localKey);
+  const current = existing && nowMs < existing.resetAt ? existing.tokens : 0;
+  if (current + est > hardTpm) return { ok: false, retryAfter: secondsLeft };
+  incrementLocalTokenKey(localKey, est, 120, nowMs);
+  return { ok: true, retryAfter: 0 };
+}
+
 /**
- * Reserves a call against BOTH the strict free-only policy and the per-(provider, model)
- * UTC daily request/token + sliding 1-minute RPM/TPM budgets so free-tier exhaustion
+ * Reserves a call against BOTH the strict free-only policy, kill switches, and the per-(provider, model)
+ * UTC daily request/token + atomic sliding 1-minute RPM/TPM budgets so free-tier exhaustion
  * never falls back to paid models or cross-blocks sibling models on the same provider.
  */
 export async function reserveModelCall(
@@ -704,6 +821,16 @@ export async function reserveModelCall(
   const day = getUtcDayBucket(now);
   const window = secondsUntilUtcMidnight(now, now.getTime());
   const retryAfterIso = nextUtcMidnightIso(now);
+
+  if (isProviderDisabledByKillSwitch(provider)) {
+    return {
+      ok: false,
+      retryAfter: 300,
+      retryAfterIso,
+      underMaintenance: true,
+      reason: 'maintenance',
+    };
+  }
 
   const policy = isApprovedFreeModel(provider, model, {
     isConfidential: options?.isConfidential,
@@ -740,15 +867,22 @@ export async function reserveModelCall(
     const minute = getUtcMinuteBucket(now);
     if (quota.tpm) {
       const hardTpm = Math.max(1, Math.floor((quota.tpm * hardPct) / 100));
-      const usedMinTokens = await getModelMinuteTokenCount(provider, model, minute.bucket);
-      if (usedMinTokens + est > hardTpm) {
+      const tpmRes = await reserveMinuteTokensAtomic(
+        provider,
+        safeModel,
+        minute.bucket,
+        est,
+        hardTpm,
+        minute.secondsLeft
+      );
+      if (!tpmRes.ok) {
         return {
           ok: false,
-          retryAfter: minute.secondsLeft,
-          retryAfterIso: new Date(now.getTime() + minute.secondsLeft * 1000).toISOString(),
+          retryAfter: tpmRes.retryAfter,
+          retryAfterIso: new Date(now.getTime() + tpmRes.retryAfter * 1000).toISOString(),
           nearLimit: true,
           underMaintenance: false,
-          reason: 'token_budget',
+          reason: tpmRes.retryAfter === 60 ? 'unavailable' : 'token_budget',
         };
       }
     }
@@ -804,4 +938,6 @@ export function resetInMemoryProviderBudgets(): void {
   localCooldowns.clear();
   localTokenCounters.clear();
   lastAlertAt.clear();
+  lastRedisFailureMs = 0;
+  lastRedisSuccessMs = 0;
 }

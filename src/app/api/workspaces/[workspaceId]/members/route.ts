@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth/authorize';
+import { getAdminAuth } from '@/lib/firebase/admin';
 import {
   forbiddenOriginResponse,
   isAllowedOrigin,
@@ -76,6 +77,24 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
     }
     if (!canAssignWorkspaceRole(summary.role, parsed.data.role)) {
       return NextResponse.json({ error: 'Insufficient role to assign member.' }, { status: 403 });
+    }
+    // F-19: Verify member identity against Firebase Auth when Admin Auth is configured.
+    const adminAuth = getAdminAuth();
+    if (adminAuth) {
+      try {
+        const userRecord = await adminAuth.getUserByEmail(parsed.data.email);
+        if (userRecord.uid !== parsed.data.userId) {
+          return NextResponse.json(
+            { error: 'Supplied userId does not match the registered account for that email.' },
+            { status: 400 }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: 'No registered user account found for the supplied email.' },
+          { status: 404 }
+        );
+      }
     }
     const res = await upsertWorkspaceMember({
       workspace: summary.workspace,

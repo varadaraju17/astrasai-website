@@ -152,3 +152,55 @@ export async function deletePersistentJson(key: string): Promise<void> {
     // Best-effort cleanup after approval consumption.
   }
 }
+
+/**
+ * Atomically acquires an exclusive lock using Redis `SET key value NX EX ttl`.
+ * Returns `{ acquired: true }` if this caller owns the lock, `{ acquired: false }` if held,
+ * or `{ ok: false }` when Redis is unavailable and failClosedInProd applies.
+ */
+export async function acquirePersistentLock(
+  key: string,
+  ownerToken: string,
+  ttlSeconds: number,
+  options?: { failClosedInProd?: boolean }
+): Promise<{ ok: true; acquired: boolean } | { ok: false }> {
+  const ttl = Math.max(5, Math.min(300, Math.floor(ttlSeconds)));
+  const failClosed = options?.failClosedInProd ?? true;
+  const redis = getValidatedRedisConfig();
+
+  if (redis) {
+    try {
+      const redisKey = `${getStatePrefix()}${key}`;
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['SET', redisKey, ownerToken, 'NX', 'EX', ttl]]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, acquired: true };
+      }
+      const rows = (await res.json()) as Array<{ result?: string | null; error?: unknown }> | null;
+      if (!Array.isArray(rows) || !rows[0] || rows[0].error) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, acquired: true };
+      }
+      return { ok: true, acquired: rows[0].result === 'OK' };
+    } catch {
+      return failClosed && isProductionLike() ? { ok: false } : { ok: true, acquired: true };
+    }
+  } else if (failClosed && isProductionLike()) {
+    return { ok: false };
+  }
+
+  const nowMs = Date.now();
+  pruneLocalStore(nowMs);
+  const existing = localStore.get(key);
+  if (existing && nowMs < existing.expiresAt) {
+    return { ok: true, acquired: false };
+  }
+  localStore.set(key, { value: ownerToken, expiresAt: nowMs + ttl * 1000 });
+  return { ok: true, acquired: true };
+}

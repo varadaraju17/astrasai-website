@@ -1,0 +1,125 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireActiveUser } from '@/lib/auth/authorize';
+import { runOrchestratedTask } from '@/lib/agent/orchestrator/engine';
+import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
+import { executeWorkflow } from '@/lib/workflows/engine';
+import { workflowDefinitionSchema } from '@/lib/workflows/types';
+import {
+  forbiddenOriginResponse,
+  getRequestId,
+  isAllowedOrigin,
+  payloadTooLargeResponse,
+  rateLimitedResponse,
+  readJsonWithLimit,
+} from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rateLimit';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
+
+const approvalDecisionSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('workflow'),
+    decision: z.enum(['approved', 'rejected']),
+    workspaceId: z.string().trim().min(1).max(80).optional(),
+    workflow: workflowDefinitionSchema,
+    dryRunNoLlm: z.boolean().optional().default(true),
+  }),
+  z.object({
+    kind: z.literal('orchestrator'),
+    decision: z.enum(['approved', 'rejected']),
+    workspaceId: z.string().trim().min(1).max(80).optional(),
+    task: z.string().trim().min(3).max(4_000),
+    agent: agentConfigSchema,
+  }),
+]);
+
+/**
+ * Dedicated authorized HITL approval decision endpoint (F-03 delta).
+ * Validates workspace reviewer rank when workspace-scoped, enforces server-side
+ * `confidentialOnly` policy, and resumes from the persisted checkpoint.
+ */
+export async function POST(req: Request, context: { params: Promise<{ runId: string }> }) {
+  if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
+  const auth = await requireActiveUser(req);
+  if ('response' in auth) return auth.response;
+  const { runId } = await context.params;
+  if (!z.string().uuid().safeParse(runId).success) {
+    return NextResponse.json({ error: 'Invalid approval runId.' }, { status: 400 });
+  }
+
+  const limit = await checkRateLimit('approval-decision', auth.user.uid, 30, 60, req.signal, {
+    failClosed: true,
+  });
+  if (!limit.ok) {
+    return rateLimitedResponse('Too many approval requests. Please slow down.', limit.retryAfter);
+  }
+
+  const body = await readJsonWithLimit(req, 128_000);
+  if (!body.ok) {
+    return body.reason === 'too_large'
+      ? payloadTooLargeResponse()
+      : NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
+  }
+
+  const parsed = approvalDecisionSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid approval decision payload.' }, { status: 400 });
+  }
+
+  let forceConfidential = false;
+  if (parsed.data.workspaceId) {
+    const summary = await getWorkspaceForMember(
+      parsed.data.workspaceId,
+      auth.user.uid,
+      auth.user.role === 'admin'
+    );
+    if (!summary) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (!isRoleAtLeast(summary.role, 'admin')) {
+      return NextResponse.json(
+        { error: 'Admin or owner role required to approve gated actions.' },
+        { status: 403 }
+      );
+    }
+    forceConfidential = summary.workspace.quota.confidentialOnly;
+  }
+
+  if (parsed.data.kind === 'workflow') {
+    const result = await executeWorkflow({
+      workflow: parsed.data.workflow,
+      inputText: '',
+      workspaceId: parsed.data.workspaceId,
+      forceConfidential,
+      resumeRunId: runId,
+      approvalDecision: parsed.data.decision,
+      dryRunNoLlm: parsed.data.dryRunNoLlm,
+      requestId: getRequestId(req),
+      userId: auth.user.uid,
+      signal: req.signal,
+    });
+    return NextResponse.json(result, {
+      status: result.status === 'failed' ? 409 : 200,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const result = await runOrchestratedTask({
+    requestId: getRequestId(req),
+    userId: auth.user.uid,
+    workspaceId: parsed.data.workspaceId,
+    task: parsed.data.task,
+    agent: {
+      ...parsed.data.agent,
+      confidentialOnly: parsed.data.agent.confidentialOnly || forceConfidential,
+    },
+    resumeRunId: runId,
+    approvalDecision: parsed.data.decision,
+    signal: req.signal,
+  });
+  return NextResponse.json(result, {
+    status: result.status === 'failed' ? 409 : 200,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}

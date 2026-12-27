@@ -5,7 +5,9 @@ import {
   getProviderBudgetSnapshot,
   isDistributedBudgetConfigured,
   isFreeOnlyMode,
+  isGlobalAiKillSwitchActive,
   resolveActualCostUsd,
+  resolveCostStatus,
 } from '@/lib/security/providerBudget';
 import { isQStashConfigured } from '@/lib/queue/qstash';
 
@@ -20,9 +22,11 @@ export async function GET(req: Request) {
       {
         capturedAt: new Date().toISOString(),
         freeOnlyMode: isFreeOnlyMode(),
+        killSwitchActive: isGlobalAiKillSwitchActive(),
         distributedRedisConfigured: isDistributedBudgetConfigured(),
         qstashConfigured: isQStashConfigured(),
         actualCostUsd: resolveActualCostUsd(),
+        costStatus: resolveCostStatus(),
         currency: 'USD',
         configuredProvidersCount: new Set(models.filter((m) => m.configured).map((m) => m.provider))
           .size,

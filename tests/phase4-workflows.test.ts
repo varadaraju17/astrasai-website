@@ -105,7 +105,7 @@ describe('Phase 4 Workflow Execution Engine', () => {
     expect(approved.nodeLogs.length).toBe(tpl.nodes.length);
   });
 
-  it('deduplicates repeated runs using idempotencyKey', async () => {
+  it('deduplicates identical retries and rejects conflicting payloads for the same idempotencyKey', async () => {
     const tpl = WORKFLOW_TEMPLATES[1];
     const first = await executeWorkflow({
       workflow: tpl,
@@ -114,16 +114,25 @@ describe('Phase 4 Workflow Execution Engine', () => {
       idempotencyKey: 'idem-key-12345',
       dryRunNoLlm: true,
     });
-    const second = await executeWorkflow({
+    const duplicate = await executeWorkflow({
       workflow: tpl,
-      inputText: 'Different text should be ignored on duplicate key.',
+      inputText: 'Customer asks about refund policy within 7 business days.',
       requestId: 'wf-4',
       idempotencyKey: 'idem-key-12345',
       dryRunNoLlm: true,
     });
+    const conflicting = await executeWorkflow({
+      workflow: tpl,
+      inputText: 'Different payload must be rejected as conflict.',
+      requestId: 'wf-5',
+      idempotencyKey: 'idem-key-12345',
+      dryRunNoLlm: true,
+    });
     expect(first.status).toBe('completed');
-    expect(second.deduplicated).toBe(true);
-    expect(second.runId).toBe(first.runId);
+    expect(duplicate.deduplicated).toBe(true);
+    expect(duplicate.runId).toBe(first.runId);
+    expect(conflicting.status).toBe('failed');
+    expect(conflicting.conflict).toBe(true);
   });
 
   it('retries failing nodes and recovers via error_handler', async () => {

@@ -118,17 +118,28 @@ export function WorkflowStudioView() {
     setRunning(true);
     setError('');
     try {
-      const res = await fetch('/api/workflows/run', {
+      const endpoint =
+        approvalDecision && result?.runId
+          ? `/api/approvals/${result.runId}/decision`
+          : '/api/workflows/run';
+      const payload =
+        approvalDecision && result?.runId
+          ? {
+              kind: 'workflow',
+              decision: approvalDecision,
+              workflow,
+              dryRunNoLlm,
+            }
+          : {
+              workflow,
+              inputText,
+              dryRunNoLlm,
+              idempotencyKey: `wf_${workflow.id}_${Date.now()}`,
+            };
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workflow,
-          inputText,
-          dryRunNoLlm,
-          resumeRunId: approvalDecision ? result?.runId : undefined,
-          approvalDecision,
-          idempotencyKey: approvalDecision ? undefined : `wf_${workflow.id}_${Date.now()}`,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as WorkflowRunResult & { error?: string };
       if (!res.ok && !data.nodeLogs) {

@@ -165,41 +165,48 @@ export async function updateWorkspaceSettings(params: {
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable.');
 
+  const wsRef = db.collection('workspaces').doc(params.workspace.id);
   const updatedAt = new Date().toISOString();
-  const next: WorkspaceRecord = {
-    ...params.workspace,
-    ...(params.patch.name !== undefined
-      ? { name: params.patch.name, slug: slugify(params.patch.name) }
-      : {}),
-    ...(params.patch.description !== undefined ? { description: params.patch.description } : {}),
-    quota: {
-      ...params.workspace.quota,
-      ...(params.patch.confidentialOnly !== undefined
-        ? { confidentialOnly: params.patch.confidentialOnly }
+
+  return db.runTransaction(async (tx) => {
+    const wsSnap = await tx.get(wsRef);
+    if (!wsSnap.exists) throw new Error('Workspace not found.');
+    const current = wsSnap.data() as WorkspaceRecord;
+    const next: WorkspaceRecord = {
+      ...current,
+      ...(params.patch.name !== undefined
+        ? { name: params.patch.name, slug: slugify(params.patch.name) }
         : {}),
-    },
-    updatedAt,
-  };
+      ...(params.patch.description !== undefined ? { description: params.patch.description } : {}),
+      quota: {
+        ...current.quota,
+        ...(params.patch.confidentialOnly !== undefined
+          ? { confidentialOnly: params.patch.confidentialOnly }
+          : {}),
+      },
+      updatedAt,
+    };
 
-  await db.collection('workspaces').doc(params.workspace.id).update({
-    name: next.name,
-    slug: next.slug,
-    description: next.description,
-    quota: next.quota,
-    updatedAt,
+    tx.update(wsRef, {
+      name: next.name,
+      slug: next.slug,
+      description: next.description,
+      quota: next.quota,
+      updatedAt,
+    });
+
+    appendAuditInTransaction(db, tx, wsRef, wsSnap.data(), {
+      orgId: next.orgId,
+      workspaceId: next.id,
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+      action: 'workspace.updated',
+      target: next.id,
+      details: `Updated fields: ${Object.keys(params.patch).join(', ') || 'none'}`,
+    });
+
+    return next;
   });
-
-  await appendWorkspaceAuditLog({
-    orgId: next.orgId,
-    workspaceId: next.id,
-    actorUid: params.actorUid,
-    actorEmail: params.actorEmail,
-    action: 'workspace.updated',
-    target: next.id,
-    details: `Updated fields: ${Object.keys(params.patch).join(', ') || 'none'}`,
-  });
-
-  return next;
 }
 
 export async function listWorkspaceMembers(workspaceId: string): Promise<WorkspaceMemberRecord[]> {
@@ -354,11 +361,28 @@ export async function listWorkspaceAuditEntries(
   const entries = pageDocs.map((d) => d.data() as WorkspaceAuditEntry);
   const nextAfterSeq = hasMore && entries.length > 0 ? entries[entries.length - 1].seq : null;
 
-  // Verify full chain starting from seq 1; for paged slices verify internal links only.
-  const integrity =
-    typeof options?.afterSeq === 'number' && options.afterSeq > 0
-      ? { valid: true, checked: entries.length }
-      : verifyAuditChain(entries);
+  // Verify full chain from seq 1; for paged slices verify consecutive prevHash & seq continuity.
+  let integrity = verifyAuditChain(entries);
+  if (typeof options?.afterSeq === 'number' && options.afterSeq > 0) {
+    let valid = true;
+    let brokenAtSeq: number | undefined;
+    let reason: string | undefined;
+    for (let i = 1; i < entries.length; i++) {
+      if (entries[i].seq !== entries[i - 1].seq + 1) {
+        valid = false;
+        brokenAtSeq = entries[i].seq;
+        reason = `Sequence gap inside page: expected ${entries[i - 1].seq + 1}, found ${entries[i].seq}`;
+        break;
+      }
+      if (entries[i].prevHash !== entries[i - 1].hash) {
+        valid = false;
+        brokenAtSeq = entries[i].seq;
+        reason = 'prevHash mismatch inside page';
+        break;
+      }
+    }
+    integrity = { valid, checked: entries.length, ...(brokenAtSeq ? { brokenAtSeq, reason } : {}) };
+  }
 
   return { entries, nextAfterSeq, integrity };
 }

@@ -12,6 +12,7 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
@@ -55,21 +56,41 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid workflow definition.' }, { status: 400 });
   }
+  if (parsed.data.approvalDecision) {
+    return NextResponse.json(
+      { error: 'Submit approval decisions via POST /api/approvals/[runId]/decision.' },
+      { status: 400 }
+    );
+  }
+
+  let forceConfidential = false;
+  if (parsed.data.workspaceId) {
+    const summary = await getWorkspaceForMember(
+      parsed.data.workspaceId,
+      auth.user.uid,
+      auth.user.role === 'admin'
+    );
+    if (!summary) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    forceConfidential = summary.workspace.quota.confidentialOnly;
+  }
 
   const result = await executeWorkflow({
     workflow: parsed.data.workflow,
     inputText: parsed.data.inputText,
+    workspaceId: parsed.data.workspaceId,
+    forceConfidential,
     idempotencyKey: parsed.data.idempotencyKey,
-    resumeRunId: parsed.data.resumeRunId,
-    approvalDecision: parsed.data.approvalDecision,
     dryRunNoLlm: parsed.data.dryRunNoLlm,
     requestId: getRequestId(req),
     userId: auth.user.uid,
     signal: req.signal,
   });
 
+  const status = result.conflict ? 409 : result.status === 'failed' ? 400 : 200;
   return NextResponse.json(result, {
-    status: result.status === 'failed' ? 400 : 200,
+    status,
     headers: { 'Cache-Control': 'no-store' },
   });
 }

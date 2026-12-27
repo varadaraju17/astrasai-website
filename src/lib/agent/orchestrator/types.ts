@@ -74,6 +74,7 @@ export const agentConfigSchema = z.object({
 
 export const orchestratorRunRequestSchema = z.object({
   task: z.string().trim().min(3).max(4_000),
+  workspaceId: z.string().trim().min(1).max(80).optional(),
   agent: agentConfigSchema,
   suppliedText: z.string().max(40_000).optional(),
   suppliedHtml: z.string().max(80_000).optional(),
