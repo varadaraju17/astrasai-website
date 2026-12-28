@@ -171,3 +171,87 @@ export function runGoldenEvaluation(
     outcomes,
   };
 }
+
+export interface EvidenceCheckChunk {
+  score: number;
+  text?: string;
+}
+
+export interface EvidenceSufficiencyResult {
+  sufficient: boolean;
+  reason?: string;
+}
+
+const COMPARISON_SIGNAL_RE =
+  /\b(?:compare|comparison|versus|vs\.?|difference|differences|between|contrast|pros\s+and\s+cons|trade-?offs?|contradict(?:s|ory|ion)?|conflict(?:s|ing)?)\b/i;
+
+const MULTI_SYNTHESIS_SIGNAL_RE =
+  /\b(?:all|every|across|summarize|summary|overview|synthesize|breakdown|list|multiple|both|combine|each)\b/i;
+
+const CONJUNCTION_CLAUSE_RE = /\b(?:and|or|as\s+well\s+as|plus|while|whereas)\b/i;
+
+/**
+ * Computes an adaptive topK in [3, 8] based on query complexity,
+ * comparison/multi-hop signals, and corpus size.
+ */
+export function computeAdaptiveTopK(query: string, corpusSize: number): number {
+  const trimmed = query.trim();
+  if (!trimmed) return 3;
+
+  let k = 3;
+  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+  const questionMarks = (trimmed.match(/\?/g) ?? []).length;
+
+  if (COMPARISON_SIGNAL_RE.test(trimmed)) k += 2;
+  if (MULTI_SYNTHESIS_SIGNAL_RE.test(trimmed)) k += 1;
+  if (CONJUNCTION_CLAUSE_RE.test(trimmed) || questionMarks > 1) k += 1;
+  if (wordCount >= 10) k += 1;
+  if (wordCount >= 18) k += 1;
+
+  if (Number.isFinite(corpusSize)) {
+    if (corpusSize >= 20) k += 1;
+    if (corpusSize >= 50) k += 1;
+  }
+
+  return Math.max(3, Math.min(8, k));
+}
+
+/**
+ * Deterministic abstention guard: checks whether retrieved chunks provide
+ * sufficient grounded evidence above `minScore` (default 25).
+ */
+export function detectInsufficientEvidence(
+  chunks: ReadonlyArray<EvidenceCheckChunk>,
+  minScore = 25
+): EvidenceSufficiencyResult {
+  if (!chunks || chunks.length === 0) {
+    return {
+      sufficient: false,
+      reason: 'No matching evidence chunks were retrieved for this query.',
+    };
+  }
+
+  const readableChunks = chunks.filter((c) => c.text === undefined || c.text.trim().length > 0);
+  if (readableChunks.length === 0) {
+    return {
+      sufficient: false,
+      reason: 'Retrieved chunks contain no readable text content.',
+    };
+  }
+
+  const threshold = Number.isFinite(minScore) ? minScore : 25;
+  const topScore = readableChunks.reduce(
+    (max, c) => (Number.isFinite(c.score) && c.score > max ? c.score : max),
+    -Infinity
+  );
+
+  if (!Number.isFinite(topScore) || topScore < threshold) {
+    const formattedScore = Number.isFinite(topScore) ? topScore : 0;
+    return {
+      sufficient: false,
+      reason: `Highest evidence score (${formattedScore}) is below the minimum threshold (${threshold}).`,
+    };
+  }
+
+  return { sufficient: true };
+}

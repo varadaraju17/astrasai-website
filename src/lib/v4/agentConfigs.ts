@@ -33,6 +33,7 @@ export interface SavedAgentConfigRecord {
   confidentialOnly: boolean;
   version: number;
   status: 'active' | 'archived';
+  lifecycleStatus?: 'draft' | 'published';
   createdAt: string;
   updatedAt: string;
 }
@@ -86,6 +87,67 @@ export function parseImportedAgentConfig(
     };
   }
   return { ok: true, data: parsed.data };
+}
+
+/**
+ * Creates a clean draft copy of a saved agent configuration for a new owner.
+ */
+export function duplicateAgentConfig(
+  record: SavedAgentConfigRecord,
+  newOwnerUid: string
+): SavedAgentConfigRecord {
+  const now = new Date().toISOString();
+  const baseName = record.name.trim();
+  const copyName = (baseName.endsWith('(Copy)') ? baseName : `${baseName} (Copy)`).slice(0, 80);
+
+  return {
+    id: crypto.randomUUID(),
+    workspaceId: record.workspaceId,
+    ownerUid: newOwnerUid.trim() || record.ownerUid,
+    name: copyName,
+    description: record.description,
+    instructions: record.instructions,
+    tier: record.tier,
+    allowedTools: [...record.allowedTools],
+    maxSteps: record.maxSteps,
+    tokenBudget: record.tokenBudget,
+    requiresApprovalForActions: record.requiresApprovalForActions,
+    confidentialOnly: record.confidentialOnly,
+    version: 1,
+    status: 'active',
+    lifecycleStatus: 'draft',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Filters saved agent configurations by case-insensitive multi-token search
+ * across name, description, instructions, tier, lifecycleStatus, and allowed tools.
+ */
+export function searchAgentConfigs(
+  records: readonly SavedAgentConfigRecord[],
+  query: string
+): SavedAgentConfigRecord[] {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return [...records];
+  }
+
+  return records.filter((record) => {
+    const haystack = [
+      record.name,
+      record.description,
+      record.instructions,
+      record.tier,
+      record.status,
+      record.lifecycleStatus ?? '',
+      ...record.allowedTools,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
 }
 
 export async function createSavedAgentConfig(params: {

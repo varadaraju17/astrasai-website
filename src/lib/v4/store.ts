@@ -8,10 +8,19 @@ import {
   type ConversationMessageRecord,
   type ConversationRecord,
   type ConversationRole,
-  type MemoryScope,
+  type MemoryScope as FoundationMemoryScope,
   type ProjectRecord,
   type ProjectVisibility,
 } from '@/lib/v4/foundation';
+
+export type MemoryScope = 'conversation' | FoundationMemoryScope;
+export type MemorySensitivity = 'public' | 'internal' | 'confidential';
+
+export interface ScopedAgentMemoryRecord extends Omit<AgentMemoryRecord, 'scope'> {
+  scope: MemoryScope;
+  sensitivity?: MemorySensitivity;
+  conversationId?: string;
+}
 
 export class MemoryPolicyError extends Error {
   constructor(message: string) {
@@ -231,21 +240,8 @@ export async function deleteConversation(conversationId: string): Promise<boolea
   return true;
 }
 
-export async function saveAgentMemory(params: {
-  scope: MemoryScope;
-  ownerUid: string;
-  workspaceId?: string;
-  orgId?: string;
-  projectId?: string;
-  agentId?: string;
-  fact: string;
-  sourceRef?: string;
-  ttlDays?: number;
-}): Promise<AgentMemoryRecord> {
-  const db = getAdminDb();
-  if (!db) throw new Error('Database not configured.');
-
-  const scan = scanForPromptInjection(params.fact);
+function sanitizeMemoryFact(rawFact: string): string {
+  const scan = scanForPromptInjection(rawFact);
   if (!scan.safe) {
     throw new MemoryPolicyError('Memory entry rejected due to potential prompt injection.');
   }
@@ -254,6 +250,53 @@ export async function saveAgentMemory(params: {
   if (cleanFact.length < 4) {
     throw new MemoryPolicyError('Memory fact is empty after safety filtering.');
   }
+  return cleanFact;
+}
+
+/** Returns true when a memory record has an `expiresAt` timestamp at or before `nowMs`. */
+export function isMemoryExpired(
+  mem: Pick<ScopedAgentMemoryRecord, 'expiresAt'>,
+  nowMs: number = Date.now()
+): boolean {
+  if (!mem.expiresAt) return false;
+  const expiresMs = Date.parse(mem.expiresAt);
+  return Number.isFinite(expiresMs) && expiresMs <= nowMs;
+}
+
+/**
+ * Purely returns a corrected copy of a memory record after scanning for prompt
+ * injection and redacting PII from `newFact`.
+ */
+export function correctMemoryFact<T extends ScopedAgentMemoryRecord>(
+  mem: T,
+  newFact: string,
+  nowIso: string = new Date().toISOString()
+): T {
+  const cleanFact = sanitizeMemoryFact(newFact);
+  return {
+    ...mem,
+    fact: cleanFact,
+    updatedAt: nowIso,
+  };
+}
+
+export async function saveAgentMemory(params: {
+  scope: MemoryScope;
+  ownerUid: string;
+  workspaceId?: string;
+  orgId?: string;
+  projectId?: string;
+  agentId?: string;
+  conversationId?: string;
+  sensitivity?: MemorySensitivity;
+  fact: string;
+  sourceRef?: string;
+  ttlDays?: number;
+}): Promise<ScopedAgentMemoryRecord> {
+  const db = getAdminDb();
+  if (!db) throw new Error('Database not configured.');
+
+  const cleanFact = sanitizeMemoryFact(params.fact);
 
   const factKey = crypto
     .createHash('sha256')
@@ -263,6 +306,7 @@ export async function saveAgentMemory(params: {
         params.workspaceId ?? params.ownerUid,
         params.projectId ?? '',
         params.agentId ?? '',
+        params.conversationId ?? '',
         normalizeMemoryFactKey(cleanFact),
       ])
     )
@@ -274,7 +318,7 @@ export async function saveAgentMemory(params: {
     ? new Date(Date.now() + params.ttlDays * 86_400_000).toISOString()
     : undefined;
   const ref = db.collection('agent_memories').doc(factKey);
-  const record: AgentMemoryRecord = {
+  const record: ScopedAgentMemoryRecord = {
     id: ref.id,
     scope: params.scope,
     ownerUid: params.ownerUid,
@@ -283,6 +327,8 @@ export async function saveAgentMemory(params: {
     ...(params.orgId ? { orgId: params.orgId } : {}),
     ...(params.projectId ? { projectId: params.projectId } : {}),
     ...(params.agentId ? { agentId: params.agentId } : {}),
+    ...(params.conversationId ? { conversationId: params.conversationId } : {}),
+    ...(params.sensitivity ? { sensitivity: params.sensitivity } : {}),
     ...(params.sourceRef ? { sourceRef: params.sourceRef } : {}),
     consentedAt: now,
     ...(expiresAt ? { expiresAt } : {}),
@@ -293,11 +339,13 @@ export async function saveAgentMemory(params: {
   return record;
 }
 
-export async function getAgentMemoryById(memoryId: string): Promise<AgentMemoryRecord | null> {
+export async function getAgentMemoryById(
+  memoryId: string
+): Promise<ScopedAgentMemoryRecord | null> {
   const db = getAdminDb();
   if (!db) return null;
   const snap = await db.collection('agent_memories').doc(memoryId).get();
-  return snap.exists ? (snap.data() as AgentMemoryRecord) : null;
+  return snap.exists ? (snap.data() as ScopedAgentMemoryRecord) : null;
 }
 
 export async function listAgentMemories(params: {

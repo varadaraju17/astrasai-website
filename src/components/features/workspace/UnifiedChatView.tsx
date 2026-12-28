@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   BookmarkPlus,
   Brain,
   Check,
@@ -10,12 +11,15 @@ import {
   FolderPlus,
   Loader2,
   MessageSquare,
+  Pencil,
   Plus,
   RotateCcw,
+  Search,
   Send,
   ShieldCheck,
   Square,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { AgentMemoryRecord, ConversationRecord, ProjectRecord } from '@/lib/v4/foundation';
 
@@ -99,6 +103,20 @@ export function buildMemoryContextSystemPrompt(memories: AgentMemoryRecord[]): s
   return `You are Astras AI Enterprise Assistant. Respect these consented workspace/user memories when relevant:\n${facts}`;
 }
 
+export function filterConversationsByQuery(
+  conversations: readonly ConversationRecord[],
+  query: string,
+  archivedIds: readonly string[] = []
+): ConversationRecord[] {
+  const archivedSet = archivedIds.length > 0 ? new Set(archivedIds) : null;
+  const normalized = query.trim().toLowerCase();
+  return conversations.filter((conv) => {
+    if (archivedSet?.has(conv.id)) return false;
+    if (!normalized) return true;
+    return conv.title.toLowerCase().includes(normalized);
+  });
+}
+
 function createLocalMessage(
   params: Omit<UnifiedChatMessage, 'id' | 'createdAt'>
 ): UnifiedChatMessage {
@@ -137,6 +155,11 @@ export function UnifiedChatView() {
   const [newProjectName, setNewProjectName] = useState('');
   const [creatingProject, setCreatingProject] = useState(false);
 
+  const [conversationSearch, setConversationSearch] = useState('');
+  const [archivedConvIds, setArchivedConvIds] = useState<string[]>([]);
+  const [renamingConvId, setRenamingConvId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
   const [memoryDraft, setMemoryDraft] = useState('');
   const [memoryConsent, setMemoryConsent] = useState(false);
   const [savingMemory, setSavingMemory] = useState(false);
@@ -155,6 +178,10 @@ export function UnifiedChatView() {
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeConvId) ?? null,
     [conversations, activeConvId]
+  );
+  const visibleConversations = useMemo(
+    () => filterConversationsByQuery(conversations, conversationSearch, archivedConvIds),
+    [conversations, conversationSearch, archivedConvIds]
   );
 
   useEffect(() => {
@@ -530,10 +557,46 @@ export function UnifiedChatView() {
     });
     if (!res.ok) return;
     setConversations((prev) => prev.filter((c) => c.id !== id));
+    if (renamingConvId === id) {
+      setRenamingConvId(null);
+      setRenameDraft('');
+    }
     if (activeConvId === id) {
       setActiveConvId('');
       setMessages([]);
     }
+  }
+
+  function handleStartRename(conv: ConversationRecord) {
+    setRenamingConvId(conv.id);
+    setRenameDraft(conv.title);
+  }
+
+  function handleSaveRename(id: string) {
+    const nextTitle = renameDraft.trim().slice(0, 100);
+    if (nextTitle) {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === id ? { ...c, title: nextTitle, updatedAt: new Date().toISOString() } : c
+        )
+      );
+      setStatusMessage('Conversation renamed.');
+    }
+    setRenamingConvId(null);
+    setRenameDraft('');
+  }
+
+  function handleArchiveConversation(id: string) {
+    setArchivedConvIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (renamingConvId === id) {
+      setRenamingConvId(null);
+      setRenameDraft('');
+    }
+    if (activeConvId === id) {
+      setActiveConvId('');
+      setMessages([]);
+    }
+    setStatusMessage('Conversation archived from list.');
   }
 
   async function handleSaveMemory(e: React.FormEvent) {
@@ -683,14 +746,42 @@ export function UnifiedChatView() {
             )}
           </div>
 
-          <div className="mt-4 max-h-56 space-y-1 overflow-y-auto pr-1">
+          <div className="relative mt-3">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#4B6470]"
+            />
+            <input
+              type="search"
+              value={conversationSearch}
+              onChange={(e) => setConversationSearch(e.target.value)}
+              placeholder="Filter conversations..."
+              aria-label="Filter conversations"
+              className="w-full rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] py-1.5 pl-8 pr-7 text-xs text-[#07212B] placeholder:text-[#4B6470]/70"
+            />
+            {conversationSearch && (
+              <button
+                type="button"
+                onClick={() => setConversationSearch('')}
+                aria-label="Clear conversation filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#4B6470] hover:text-[#07212B]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 max-h-56 space-y-1 overflow-y-auto pr-1">
             {loadingInit ? (
               <p className="text-xs text-[#4B6470]">Loading conversations...</p>
             ) : conversations.length === 0 ? (
               <p className="text-xs text-[#4B6470]">No saved conversations yet.</p>
+            ) : visibleConversations.length === 0 ? (
+              <p className="text-xs text-[#4B6470]">No matching conversations.</p>
             ) : (
-              conversations.map((conv) => {
+              visibleConversations.map((conv) => {
                 const selected = conv.id === activeConvId;
+                const isRenaming = renamingConvId === conv.id;
                 return (
                   <div
                     key={conv.id}
@@ -700,26 +791,106 @@ export function UnifiedChatView() {
                         : 'text-[#2D4652] hover:bg-[#EDF4F6]'
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setActiveConvId(conv.id)}
-                      className="min-w-0 flex-1 truncate text-left"
-                    >
-                      {conv.title}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteConversation(conv.id)}
-                      aria-label={`Delete conversation ${conv.title}`}
-                      className="rounded p-1 text-[#4B6470] opacity-70 hover:text-rose-700 group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isRenaming ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleSaveRename(conv.id);
+                        }}
+                        className="flex flex-1 items-center gap-1"
+                      >
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setRenamingConvId(null);
+                              setRenameDraft('');
+                            }
+                          }}
+                          maxLength={100}
+                          autoFocus
+                          aria-label={`Rename conversation ${conv.title}`}
+                          className="min-w-0 flex-1 rounded-lg border border-[#0C7C92]/40 bg-white px-2 py-1 text-xs font-normal text-[#07212B]"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Save conversation title"
+                          className="rounded p-1 text-[#0C7C92] hover:bg-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingConvId(null);
+                            setRenameDraft('');
+                          }}
+                          aria-label="Cancel rename"
+                          className="rounded p-1 text-[#4B6470] hover:text-[#07212B]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setActiveConvId(conv.id)}
+                          className="min-w-0 flex-1 truncate text-left"
+                        >
+                          {conv.title}
+                        </button>
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => handleStartRename(conv)}
+                            aria-label={`Rename conversation ${conv.title}`}
+                            title="Rename"
+                            className="rounded p-1 text-[#4B6470] hover:text-[#0C7C92]"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleArchiveConversation(conv.id)}
+                            aria-label={`Archive conversation ${conv.title}`}
+                            title="Archive"
+                            className="rounded p-1 text-[#4B6470] hover:text-[#0C7C92]"
+                          >
+                            <Archive className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteConversation(conv.id)}
+                            aria-label={`Delete conversation ${conv.title}`}
+                            title="Delete"
+                            className="rounded p-1 text-[#4B6470] hover:text-rose-700"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 );
               })
             )}
           </div>
+
+          {archivedConvIds.length > 0 && (
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#4B6470]">
+              <span>{archivedConvIds.length} archived</span>
+              <button
+                type="button"
+                onClick={() => setArchivedConvIds([])}
+                className="font-medium text-[#0C7C92] hover:underline"
+              >
+                Restore
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Consented Memory Panel */}

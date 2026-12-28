@@ -11,6 +11,7 @@ export interface SemanticCacheKeyParams {
   query: string;
   systemPrompt?: string;
   jsonMode?: boolean;
+  promptVersion?: string;
 }
 
 export interface SemanticCacheEntry<T = string> {
@@ -20,6 +21,7 @@ export interface SemanticCacheEntry<T = string> {
   workspaceId: string;
   aclTag: string;
   modelId: string;
+  promptVersion?: string;
   createdAtMs: number;
   expiresAtMs: number;
 }
@@ -127,18 +129,24 @@ export function normalizeSemanticQuery(
 
 /**
  * Builds the canonical permission-scoped cache key:
- * `${workspaceId ?? 'personal'}:${aclTag ?? 'public'}:${modelId}:${normalizedHash}`.
+ * `${workspaceId ?? 'personal'}:${aclTag ?? 'public'}:${modelId}:${normalizedHash}`
+ * (inserting `:${promptVersion}` before `${normalizedHash}` when `promptVersion !== 'v1'`).
  */
 export function buildSemanticCacheKey(params: {
   workspaceId?: string | null;
   aclTag?: string | null;
   modelId: string;
   normalizedHash: string;
+  promptVersion?: string | null;
 }): string {
   const workspaceKey = sanitizeSegment(params.workspaceId, 'personal');
   const aclKey = sanitizeSegment(params.aclTag, 'public');
   const modelKey = sanitizeSegment(params.modelId, 'unknown');
-  return `${workspaceKey}:${aclKey}:${modelKey}:${params.normalizedHash}`;
+  const promptVersionKey = sanitizeSegment(params.promptVersion, 'v1');
+  if (promptVersionKey === 'v1') {
+    return `${workspaceKey}:${aclKey}:${modelKey}:${params.normalizedHash}`;
+  }
+  return `${workspaceKey}:${aclKey}:${modelKey}:${promptVersionKey}:${params.normalizedHash}`;
 }
 
 export function computeSemanticCacheKey(params: SemanticCacheKeyParams): {
@@ -149,10 +157,12 @@ export function computeSemanticCacheKey(params: SemanticCacheKeyParams): {
   workspaceKey: string;
   aclKey: string;
   modelKey: string;
+  promptVersionKey: string;
 } {
   const workspaceKey = sanitizeSegment(params.workspaceId, 'personal');
   const aclKey = sanitizeSegment(params.aclTag, 'public');
   const modelKey = sanitizeSegment(params.modelId, 'unknown');
+  const promptVersionKey = sanitizeSegment(params.promptVersion, 'v1');
   const normalizedQuery = normalizeSemanticQuery(
     params.query,
     params.systemPrompt,
@@ -167,6 +177,7 @@ export function computeSemanticCacheKey(params: SemanticCacheKeyParams): {
     aclTag: aclKey,
     modelId: modelKey,
     normalizedHash,
+    promptVersion: promptVersionKey,
   });
   return {
     key,
@@ -176,6 +187,7 @@ export function computeSemanticCacheKey(params: SemanticCacheKeyParams): {
     workspaceKey,
     aclKey,
     modelKey,
+    promptVersionKey,
   };
 }
 
@@ -214,11 +226,12 @@ export async function getSemanticCache<T = string>(
 
   if (!entry) return null;
 
-  // Defense-in-depth tenant/ACL/model boundary verification.
+  // Defense-in-depth tenant/ACL/model/promptVersion boundary verification.
   if (
     entry.workspaceId !== computed.workspaceKey ||
     entry.aclTag !== computed.aclKey ||
-    entry.modelId !== computed.modelKey
+    entry.modelId !== computed.modelKey ||
+    sanitizeSegment(entry.promptVersion, 'v1') !== computed.promptVersionKey
   ) {
     return null;
   }
@@ -262,6 +275,7 @@ export async function setSemanticCache<T = string>(
     workspaceId: computed.workspaceKey,
     aclTag: computed.aclKey,
     modelId: computed.modelKey,
+    promptVersion: computed.promptVersionKey,
     createdAtMs: nowMs,
     expiresAtMs: nowMs + ttlSeconds * 1000,
   };

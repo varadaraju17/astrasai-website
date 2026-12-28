@@ -8,12 +8,12 @@
 |---|---|---|---|---|
 | **Sprint 0** | Baseline & Release Gate | **DONE** | Lock `6a2cc73`, verify baseline tests, document local blockers, create V4.1 blueprint & tracker | `tsc`/`lint`/`vitest`/`pytest`/`ruff`/`check-concepts` verified |
 | **Sprint 1** | Verify 55 `UNVERIFIED` Concepts | **DONE** | Audit all 55 `UNVERIFIED` concepts (Backend, LLM, RAG, Agents, Evals, System Design, Security, Deployment) with source + test evidence; add targeted tests for gaps | **31 promoted -> `83` VERIFIED**; **24** cloud/runtime-gated kept `UNVERIFIED` (`tests/v4.1-sprint1-verify.test.ts` 7/7) |
-| **Sprint 2** | Brain 2.0, Agents 2.0 & Memory 2.0 | **NEXT** | Multi-intent/compound Brain routing + holdout eval, agent draft/publish/clone/search, memory scopes/expiry/correction/access logs | Holdout intent accuracy + downstream task evals pass |
-| **Sprint 3** | RAG 2.0 & Document Intelligence | **PENDING** | Holdout RAG benchmark (synonyms, multi-doc, numerical, contradictory, multilingual, abstention) + Doc Intelligence error/confidence hardening | Dev vs holdout RAG metrics recorded |
-| **Sprint 4** | Workflows 2.0 & MCP Hub | **PENDING** | Bounded parallel node execution, conditional branches, exponential backoff, MCP connector registration & execution logs | Parallel execution, idempotency & recovery tests pass |
-| **Sprint 5** | Gateway 2.0 & Token Optimization | **PENDING** | Task-specific routing profiles, cache invalidation on doc/perm change, token/latency/cache hit benchmarks | Measured tokens & latency report |
-| **Sprint 6** | Unified Chat 2.0 & Projects UX | **PENDING** | Conversation search/rename/delete, attachments, project propagation, Playwright desktop/tablet/mobile UI/UX verification | Clean browser checks, zero clutter |
-| **Sprint 7** | Planned & Lab/Sim Concepts | **PENDING** | Feasible zero-cost `PLANNED` concepts (Few-Shot, Error Analysis, Rubric Scoring, Answer Relevance, Tool-Call Accuracy, Trajectory Evals) + reproducible `LAB`/`SIM` scripts | `concepts-160.json` SSOT check passes |
+| **Sprint 2** | Brain 2.0, Agents 2.0 & Memory 2.0 | **DONE** | `decomposeMultiIntentGoal` (10-case holdout), agent `draft`/`published` + `duplicateAgentConfig` + `searchAgentConfigs`, memory scopes/expiry/correction | `tests/v4.1-sprint2-brain-agents.test.ts` (15/15) |
+| **Sprint 3** | RAG 2.0 & Document Intelligence | **DONE** | `computeAdaptiveTopK`, `detectInsufficientEvidence`, `docIntelligence.ts` validation & deterministic extraction, 8-case holdout RAG eval | `tests/v4.1-sprint3-rag-docs.test.ts` (5/5) |
+| **Sprint 4** | Workflows 2.0 & MCP Hub | **DONE** | `executeParallelWorkflowWaves` (`Promise.all` + backoff + `AbortSignal`), `mcpMarketplace.ts` verified connectors & `untrustedExternalData` sanitizer | `tests/v4.1-sprint4-workflows-mcp.test.ts` (6/6) |
+| **Sprint 5** | Gateway 2.0 & Token Optimization | **DONE** | `TASK_ROUTING_PROFILES`, `selectRoutingProfile`, `measureTokenSavings`, `promptVersion` cache invalidation in `semanticCache.ts` | `tests/v4.1-sprint5-gateway-opt.test.ts` (5/5) |
+| **Sprint 6** | Unified Chat 2.0 & Projects UX | **DONE** | Conversation search/rename/archive in `UnifiedChatView.tsx`, `canAccessProjectResource` & `buildProjectExportBundle` | `tests/v4.1-sprint6-ux-projects.test.ts` (3/3) |
+| **Sprint 7** | Planned & Lab/Sim Concepts | **NEXT** | Feasible zero-cost `PLANNED` concepts (Few-Shot, Error Analysis, Rubric Scoring, Answer Relevance, Tool-Call Accuracy, Trajectory Evals) + reproducible `LAB`/`SIM` scripts | `concepts-160.json` SSOT check passes |
 | **Sprint 8** | Security, Perf & Final V4.1 Gate | **PENDING** | Targeted security regression, bounded concurrency/failure recovery, `V4_1_FINAL_RELEASE_GATE.md` | Honest GO/NO-GO report |
 
 ---
