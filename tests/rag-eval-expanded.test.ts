@@ -216,4 +216,21 @@ describe('Expanded RAG Evaluation & Security (22 cases)', () => {
     expect(verification.unsupportedClaims.length).toBeGreaterThan(0);
     expect(verification.status).not.toBe('verified');
   });
+
+  it('parses live Groq 【Source #1】 and Gemini [Source #1, #2] citation formats', () => {
+    const groqRes = verifyAnswerCitations(
+      'Starter price: INR 15,000; free post-launch support: 30 days【Source #1】.',
+      [{ id: 1, text: CORPUS[0].text }]
+    );
+    expect(groqRes.verifiedCitations).toEqual([1]);
+    expect(groqRes.invalidCitations).toEqual([]);
+    expect(groqRes.status).toBe('verified');
+
+    const geminiRes = verifyAnswerCitations('Insufficient evidence [Source #1, #2].', [
+      { id: 1, text: CORPUS[0].text },
+      { id: 2, text: CORPUS[1].text },
+    ]);
+    expect(geminiRes.verifiedCitations).toEqual([1, 2]);
+    expect(geminiRes.invalidCitations).toEqual([]);
+  });
 });

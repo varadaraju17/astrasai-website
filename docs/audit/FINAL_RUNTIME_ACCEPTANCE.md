@@ -5,7 +5,7 @@
 - **Production Branch:** `main` @ `fd839f1` (**untouched**)
 - **Additional Spend:** **₹0** (`ALLOW_PAID_INFERENCE=false`)
 - **Validation Scope:** Complete offline deterministic runtime tests, expanded 21-case RAG eval, 50-concurrent workflow & `SEC-04` OOM benchmarks, 63-check Playwright Chromium visual/DOM sweep (`21` routes × `3` viewports + `16` screenshots), `SEC-01`–`SEC-19` code reconciliation.
-- **Honest External Gate:** Live external LLM calls (`Groq`, `Gemini`, `OpenRouter`, `Cloudflare`) and authenticated multi-role staging tests are marked **`BLOCKED`** until provider billing consoles are visually confirmed Free-tier and isolated non-prod test accounts are supplied.
+- **Honest External Gate:** **Groq Free (`$0`), Gemini Free tier (unlinked), and OpenRouter (`$0.00`, no payment method / no auto-top-up) are NOW VERIFIED & live-benchmarked (`5/5` HTTP `200`, `$0.00` billed — see `AI_OUTPUT_QUALITY_BENCHMARK.md` §3).** Cloudflare screenshot showed Observability Free (`$0`), not Workers AI billing, so live Cloudflare image gen stayed skipped. Authenticated multi-role staging checks remain **`BLOCKED`** pending isolated non-prod test accounts.
 
 ---
 

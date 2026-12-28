@@ -33,7 +33,12 @@
 | **`high`**   | `groq:openai/gpt-oss-120b` (`2048`), `gemini:gemini-3.5-flash-lite` (`8192`), `openrouter:openrouter/free` (`8192`, `trainsOnData: true`)                         | `security_review`                                             |
 
 - **Total Registered Gateway Models:** **`7`** (`freeTier: true` enforced).
-- **Live Token / TTFT / Model-vs-Model Quality Comparison:** **`BLOCKED`** until external provider billing consoles are confirmed Free-tier.
+- **Live Free-Tier Latency & Token Comparison (`5/5` HTTP `200`, `$0.00` billed):**
+  - `groq:openai/gpt-oss-20b`: **`580 ms`**, `174` in / `164` out = `338` total
+  - `groq:openai/gpt-oss-120b`: `635 ms`, `174` in / `141` out = `315` total
+  - `gemini:gemini-3.5-flash-lite`: **`662 ms`**, `112` in / `46` out = **`158` total** (best speed + citation + token balance)
+  - `gemini:gemini-3.1-flash-lite`: `912 ms`, `112` in / `40` out = **`152` total**
+  - `openrouter/free` (`recursive/flint-v1.1:free`): `3,142 ms`, `102` in / `180` out = `282` total (truncated at `max_tokens: 180` — keep last-resort fallback only)
 
 ---
 

@@ -55,15 +55,20 @@ export function verifyAnswerCitations(
     .toLowerCase();
   const combinedDigits = normalizeTextForDigits(combinedText);
 
-  // 1) Validate inline [Source #N] references
-  const citeRe = /\[Source #(\d+)\]/g;
+  // 1) Validate inline [Source #N], [Source #1, #2], and CJK-bracketed 【Source #N】 references
+  const citeRe = /[\[【]Source\s*#?(\d+(?:\s*,\s*#?\d+)*)[\]】]/gi;
   const verifiedCitations = new Set<number>();
   const invalidCitations = new Set<number>();
   let match: RegExpExecArray | null;
   while ((match = citeRe.exec(answer)) !== null) {
-    const id = Number(match[1]);
-    if (sourceMap.has(id)) verifiedCitations.add(id);
-    else invalidCitations.add(id);
+    const ids = match[1]
+      .split(',')
+      .map((part) => Number(part.replace(/[^0-9]/g, '')))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    for (const id of ids) {
+      if (sourceMap.has(id)) verifiedCitations.add(id);
+      else invalidCitations.add(id);
+    }
   }
 
   // When valid citations exist, scope fact verification strictly to the cited sources

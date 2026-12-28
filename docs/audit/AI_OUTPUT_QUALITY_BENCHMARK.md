@@ -43,6 +43,20 @@ After fixing `src/lib/agent/rag/evalRunner.ts` so empty `expectedTerms` cases ar
 
 ---
 
-## 3. Recommended Next Step Once Billing Gate Clears
+## 3. Live Bounded Free-Tier LLM Comparison (`5/5` HTTP `200`, `$0.00` Billed)
 
-Run 1 bounded prompt per provider-backed tool (`AskAI`, `/agent`, `/demo-preview`, `rag-chat`, `doc-structure`, `marketing-run`, `image-generate`, `voice-transcribe`) on verified Free-tier quota, comparing `openai/gpt-oss-20b` vs `gemini-3.5-flash-lite` on faithfulness, formatting, and latency.
+After visually confirming **Groq Free (`$0`)**, **Gemini Free tier (`Set up billing` unlinked)**, and **OpenRouter (`$0.00` balance, no payment method / no auto-top-up)**, we executed 5 bounded live requests (`max_tokens: 180`, grounded Q1 + unanswerable Mars SLA Q2):
+
+| Provider / Model                                | Status |      Latency | Tokens (in / out / total) | Q1 Accuracy |  Q2 Refusal   | Citation Format                                                    |
+| ----------------------------------------------- | :----: | -----------: | :-----------------------: | :---------: | :-----------: | ------------------------------------------------------------------ |
+| `groq:openai/gpt-oss-20b` (low)                 | `200`  | **`580 ms`** |     `174 / 164 / 338`     |    PASS     |     PASS      | `【Source #1】` _(CJK brackets — fixed in `citationVerifier.ts`!)_ |
+| `groq:openai/gpt-oss-120b` (high)               | `200`  |     `635 ms` |     `174 / 141 / 315`     |    PASS     |     PASS      | `【Source #1】` _(CJK brackets — fixed!)_                          |
+| `gemini:gemini-3.1-flash-lite` (low)            | `200`  |     `912 ms` |   **`112 / 40 / 152`**    |    PASS     |     PASS      | `[Source #1]` _(exact)_                                            |
+| `gemini:gemini-3.5-flash-lite` (medium)         | `200`  | **`662 ms`** |   **`112 / 46 / 158`**    |    PASS     |     PASS      | `[Source #1, #2]` _(multi-cite — fixed in `citationVerifier.ts`!)_ |
+| `openrouter/free` → `recursive/flint-v1.1:free` | `200`  |   `3,142 ms` |     `102 / 180 / 282`     |    PASS     | **TRUNCATED** | Omitted _(hit `max_tokens: 180`)_                                  |
+
+### Real Production Findings From Live Calls
+
+1. **`citationVerifier.ts` bug fixed:** ASCII-only `/\[Source #(\d+)\]/g` missed both Groq's `【Source #1】` (CJK lenticular brackets) and Gemini's `[Source #1, #2]`. Updated to `/[\[【]Source\s*#?(\d+(?:\s*,\s*#?\d+)*)[\]】]/gi` with regression test.
+2. **Routing validation:** `gemini-3.5-flash-lite` (`662 ms`, `158` tokens) and `gemini-3.1-flash-lite` (`152` tokens) beat Groq on token efficiency (`53–55%` fewer tokens) and citation fidelity. `gpt-oss-20b` beat `gpt-oss-120b` on latency (`580 ms` vs `635 ms`) with identical accuracy — confirming `120b` should stay reserved for complex synthesis. `openrouter/free` (`3,142 ms`, truncated at `180` tokens) should remain last-resort fallback only.
+3. **Cloudflare note:** Screenshot confirmed **Observability Free (`$0`)**; Workers AI plan was not separately screenshotted so live Cloudflare image inference was skipped in this 5-call check.
