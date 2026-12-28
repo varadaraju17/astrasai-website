@@ -32,69 +32,120 @@ html:has(dialog:modal) {
   --ent-shadow: 0 18px 44px -22px rgba(7, 33, 43, 0.16);
 }
 
-[data-theme='dark'] {
+[data-theme='dark'],
+.dark {
   color-scheme: dark;
   --foreground-rgb: 230, 242, 246;
   --background-start-rgb: 7, 26, 33;
   --background-end-rgb: 11, 35, 44;
   --ent-canvas: #071a21;
-  --ent-surface-1: rgba(14, 39, 49, 0.88);
+  --ent-surface-1: rgba(14, 39, 49, 0.92);
   --ent-surface-2: #0f2c38;
   --ent-surface-3: #143644;
   --ent-node-ink: #e6f2f6;
-  --ent-border: rgba(109, 228, 242, 0.16);
-  --ent-border-strong: rgba(109, 228, 242, 0.3);
+  --ent-border: rgba(109, 228, 242, 0.18);
+  --ent-border-strong: rgba(109, 228, 242, 0.34);
   --ent-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
   --ent-shadow: 0 18px 44px -22px rgba(0, 0, 0, 0.55);
 }
 
-[data-theme='dark'] .workspace-surface {
+[data-theme='dark'] .workspace-surface,
+.dark .workspace-surface,
+.dark {
   background-color: var(--ent-canvas);
   color: rgb(var(--foreground-rgb));
 }
 
 [data-theme='dark'] .workspace-surface .bg-white\/80,
 [data-theme='dark'] .workspace-surface .bg-white\/85,
-[data-theme='dark'] .workspace-surface .bg-white {
+[data-theme='dark'] .workspace-surface .bg-white\/90,
+[data-theme='dark'] .workspace-surface .bg-white,
+.dark .bg-white\/80,
+.dark .bg-white\/85,
+.dark .bg-white\/90,
+.dark .bg-white {
   background-color: var(--ent-surface-1);
 }
 
 [data-theme='dark'] .workspace-surface .bg-\[\#F7FAFB\],
 [data-theme='dark'] .workspace-surface .bg-\[\#EDF4F6\],
-[data-theme='dark'] .workspace-surface .bg-\[\#EFF5F7\] {
+[data-theme='dark'] .workspace-surface .bg-\[\#EFF5F7\],
+.dark .bg-\[\#F7FAFB\],
+.dark .bg-\[\#EDF4F6\],
+.dark .bg-\[\#EFF5F7\] {
   background-color: var(--ent-surface-2);
 }
 
-[data-theme='dark'] .workspace-surface .hover\:bg-\[\#EDF4F6\]:hover {
+[data-theme='dark'] .workspace-surface .hover\:bg-\[\#EDF4F6\]:hover,
+[data-theme='dark'] .workspace-surface .hover\:bg-white:hover,
+[data-theme='dark'] .workspace-surface .hover\:bg-\[\#07212B\]\/5:hover,
+.dark .hover\:bg-\[\#EDF4F6\]:hover,
+.dark .hover\:bg-white:hover,
+.dark .hover\:bg-\[\#07212B\]\/5:hover {
   background-color: var(--ent-surface-3);
 }
 
 [data-theme='dark'] .workspace-surface .text-\[\#07212B\],
-[data-theme='dark'] .workspace-surface .text-\[\#2D4652\] {
+[data-theme='dark'] .workspace-surface .text-\[\#2D4652\],
+.dark .text-\[\#07212B\],
+.dark .text-\[\#2D4652\] {
   color: #e6f2f6;
 }
 
 [data-theme='dark'] .workspace-surface .text-\[\#3A535E\],
-[data-theme='dark'] .workspace-surface .text-\[\#4B6470\] {
-  color: #a4c1cb;
+[data-theme='dark'] .workspace-surface .text-\[\#4B6470\],
+.dark .text-\[\#3A535E\],
+.dark .text-\[\#4B6470\] {
+  color: #b4ced7;
 }
 
-[data-theme='dark'] .workspace-surface .text-\[\#0C7C92\] {
+[data-theme='dark'] .workspace-surface .text-\[\#0C7C92\],
+.dark .text-\[\#0C7C92\] {
   color: #5ee2f0;
 }
 
-[data-theme='dark'] .workspace-surface .text-rose-700 {
+[data-theme='dark'] .workspace-surface .text-rose-700,
+.dark .text-rose-700 {
   color: #fda4af;
 }
 
+[data-theme='dark'] .workspace-surface .bg-rose-50,
+.dark .bg-rose-50 {
+  background-color: rgba(159, 18, 57, 0.22);
+}
+
 [data-theme='dark'] .workspace-surface .text-\[\#9A5B10\],
-[data-theme='dark'] .workspace-surface .text-\[\#C97A1B\] {
+[data-theme='dark'] .workspace-surface .text-\[\#C97A1B\],
+.dark .text-\[\#9A5B10\],
+.dark .text-\[\#C97A1B\] {
   color: #f6c477;
 }
 
 [data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/10,
-[data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/15 {
+[data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/15,
+[data-theme='dark'] .workspace-surface .border-\[\#07212B\]\/20,
+.dark .border-\[\#07212B\]\/10,
+.dark .border-\[\#07212B\]\/15,
+.dark .border-\[\#07212B\]\/20 {
   border-color: var(--ent-border);
+}
+
+[data-theme='dark'] .workspace-surface input:not([type='checkbox']):not([type='radio']),
+[data-theme='dark'] .workspace-surface textarea,
+[data-theme='dark'] .workspace-surface select,
+.dark input:not([type='checkbox']):not([type='radio']),
+.dark textarea,
+.dark select {
+  background-color: var(--ent-surface-2);
+  color: #e6f2f6;
+  border-color: var(--ent-border-strong);
+}
+
+[data-theme='dark'] .workspace-surface input::placeholder,
+[data-theme='dark'] .workspace-surface textarea::placeholder,
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #92b2bd;
 }
 
 @layer base {

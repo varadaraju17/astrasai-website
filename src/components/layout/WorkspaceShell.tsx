@@ -6,16 +6,14 @@ import {
   Activity,
   Bot,
   ChevronRight,
-  Cpu,
   Database,
   FileSearch,
   FlaskConical,
   Gauge,
   LayoutDashboard,
   Menu,
+  MessageSquare,
   Moon,
-  Plug,
-  Settings,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -27,20 +25,17 @@ import { WORKSPACE_NAV_GROUPS, type WorkspaceNavStatus } from '@/data/workspaceN
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   overview: LayoutDashboard,
+  'ai-chat': MessageSquare,
   playground: Sparkles,
   'agent-studio': Bot,
   'workflow-studio': Workflow,
   'knowledge-hub': Database,
   'document-intelligence': FileSearch,
-  'ai-gateway': Cpu,
-  'mcp-integrations': Plug,
   'evaluation-studio': Gauge,
   'model-lab': FlaskConical,
   'security-lab': ShieldCheck,
   observability: Activity,
   'team-management': Users,
-  settings: Settings,
-  'usage-quotas': Gauge,
 };
 
 function StatusBadge({ status }: { status: WorkspaceNavStatus }) {
@@ -150,7 +145,9 @@ export function WorkspaceShell({ activeId, title, subtitle, children }: Workspac
   return (
     <div
       data-theme={darkMode ? 'dark' : 'light'}
-      className="workspace-surface min-h-screen bg-[#EFF5F7] pt-20 pb-16 text-[#07212B] transition-colors"
+      className={`workspace-surface min-h-screen bg-[#EFF5F7] pt-20 pb-16 text-[#07212B] transition-colors ${
+        darkMode ? 'dark' : ''
+      }`}
     >
       <div className="container-width">
         <div className="mb-6 flex items-center justify-between gap-4 border-b border-[#07212B]/10 pb-5">
