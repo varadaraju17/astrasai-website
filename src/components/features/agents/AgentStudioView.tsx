@@ -60,9 +60,15 @@ export function AgentStudioView() {
   const [mcpTools, setMcpTools] = useState<McpToolRow[]>([]);
 
   useEffect(() => {
-    fetch('/api/mcp')
-      .then((r) => r.json())
-      .then((d: { tools?: McpToolRow[] }) => setMcpTools(d.tools ?? []))
+    fetch('/api/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { result?: { tools?: McpToolRow[] } } | null) =>
+        setMcpTools(d?.result?.tools ?? [])
+      )
       .catch(() => {});
   }, []);
 

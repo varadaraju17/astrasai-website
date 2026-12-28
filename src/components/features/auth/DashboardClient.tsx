@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -47,7 +47,19 @@ export default function DashboardClient() {
     sessionExpired,
     expireSession,
   } = useAuth();
-  const [activeTab, setActiveTab] = useState<DashTab>('overview');
+  const [manualTab, setManualTab] = useState<DashTab | null>(null);
+  const urlTab = useSyncExternalStore<DashTab>(
+    () => () => {},
+    () => {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      return t === 'overview' || t === 'previews' || t === 'activity' || t === 'profile'
+        ? t
+        : 'overview';
+    },
+    () => 'overview'
+  );
+  const activeTab = manualTab ?? urlTab;
+  const setActiveTab = (tab: DashTab) => setManualTab(tab);
   const [actionError, setActionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const dashboard = useDashboardData(profile?.uid, expireSession);

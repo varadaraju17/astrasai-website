@@ -75,7 +75,7 @@ export const OWASP_LLM_CONTROLS: readonly OwaspLlmSummary[] = [
     title: 'Excessive Agency',
     controlStatus: 'partial',
     notes:
-      'Least-privilege tool allowlists, maxSteps/tokenBudget caps, and HITL approval gates triggered via ACTION_INTENT_RE regex (paraphrased intents can bypass heuristic matching).',
+      'Least-privilege tool allowlists, maxSteps/tokenBudget caps, and HITL approval gates enforced via per-tool requiresApproval metadata plus ACTION_INTENT_RE defense-in-depth.',
   },
   {
     id: 'LLM07',

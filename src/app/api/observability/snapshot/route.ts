@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (isFirebaseAdminConfigured()) {
     try {
       const settings = await getSystemSettings();
-      if (!isFeatureEnabled(settings, 'observability')) {
+      if (!isFeatureEnabled(settings, 'observability') && auth.user.role !== 'admin') {
         return NextResponse.json(
           { error: 'Observability is currently disabled behind a feature flag.' },
           { status: 503 }
