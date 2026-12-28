@@ -62,7 +62,7 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       },
       {
         id: 'document-intelligence',
-        label: 'Document Intelligence',
+        label: 'Doc Intelligence',
         href: '/tools/doc-studio',
         status: 'live',
         phase: 'Phase 2',
@@ -100,7 +100,7 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
       },
       {
         id: 'model-lab',
-        label: 'Model Engineering Lab',
+        label: 'Model Lab',
         href: '/workspace/model-lab',
         status: 'beta',
         phase: 'Phase 6',

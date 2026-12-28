@@ -1,7 +1,7 @@
 'use client';
 
 import '@xyflow/react/dist/style.css';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   addEdge,
   Background,
@@ -80,6 +80,11 @@ async function computeWorkflowIdempotencyKey(
 }
 
 export function WorkflowStudioView() {
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [workflow, setWorkflow] = useState<WorkflowDefinition>(WORKFLOW_TEMPLATES[0]);
   const [inputText, setInputText] = useState(
     'According to our 2026 pilot, automated triage reduced response time by 35%. Refund policy is 7 business days.'
@@ -88,6 +93,7 @@ export function WorkflowStudioView() {
   const [newNodeType, setNewNodeType] = useState<WorkflowNodeType>('transform');
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
+  const [measuredById, setMeasuredById] = useState<Record<string, Node['measured']>>({});
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<WorkflowRunResult | null>(null);
   const [history, setHistory] = useState<WorkflowRunResult[]>([]);
@@ -110,6 +116,7 @@ export function WorkflowStudioView() {
         return {
           id: n.id,
           position: n.position,
+          measured: measuredById[n.id],
           selected: selectedNodeIds.includes(n.id),
           data: {
             label: `${n.data.label} (${n.type})${st ? ` · ${st}` : ''}`,
@@ -126,7 +133,7 @@ export function WorkflowStudioView() {
           },
         };
       }),
-    [workflow.nodes, statusMap, selectedNodeIds]
+    [workflow.nodes, statusMap, selectedNodeIds, measuredById]
   );
 
   const flowEdges: Edge[] = useMemo(
@@ -173,6 +180,20 @@ export function WorkflowStudioView() {
   const onNodesChange: OnNodesChange<Node> = useCallback(
     (changes: NodeChangeset<Node>) => {
       const nextNodes = changes.applyTo(flowNodes);
+      setMeasuredById((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const n of nextNodes) {
+          if (
+            n.measured &&
+            (prev[n.id]?.width !== n.measured.width || prev[n.id]?.height !== n.measured.height)
+          ) {
+            next[n.id] = n.measured;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
       setSelectedNodeIds(nextNodes.filter((n) => Boolean(n.selected)).map((n) => n.id));
       const posById = new Map(nextNodes.map((n) => [n.id, n.position]));
       const survivingIds = new Set(nextNodes.map((n) => n.id));
@@ -369,19 +390,33 @@ export function WorkflowStudioView() {
         </div>
       </section>
 
-      <section className="h-[360px] w-full overflow-hidden rounded-2xl border border-[#07212B]/10 bg-white">
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          deleteKeyCode={['Backspace', 'Delete']}
-          fitView
-        >
-          <Background color="rgba(7,33,43,0.08)" gap={20} />
-          <Controls />
-        </ReactFlow>
+      <section className="h-[360px] min-h-[360px] w-full overflow-hidden rounded-2xl border border-[#07212B]/10 bg-white">
+        {mounted ? (
+          <ReactFlow
+            key={workflow.id}
+            nodes={flowNodes}
+            edges={flowEdges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onInit={(instance) => {
+              requestAnimationFrame(() => {
+                void instance.fitView({ padding: 0.16, duration: 0 });
+              });
+            }}
+            deleteKeyCode={['Backspace', 'Delete']}
+            fitView
+            fitViewOptions={{ padding: 0.16 }}
+            minZoom={0.25}
+          >
+            <Background color="rgba(7,33,43,0.08)" gap={20} />
+            <Controls />
+          </ReactFlow>
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-xs text-[#3A535E]">
+            Loading workflow canvas…
+          </div>
+        )}
       </section>
 
       {selectedNode && (

@@ -92,7 +92,7 @@ export default function RagSandboxView() {
   const [workspaces, setWorkspaces] = useState<string[]>(['Default']);
   const [activeWorkspace, setActiveWorkspace] = useState<string>('Default');
   const [activeTab, setActiveTab] = useState<'chat' | 'eval' | 'deploy'>('chat');
-  const [mobilePanel, setMobilePanel] = useState<'sources' | 'chat' | 'eval'>('chat');
+  const [mobilePanel, setMobilePanel] = useState<'sources' | 'chat' | 'eval' | 'deploy'>('chat');
   const [pasteText, setPasteText] = useState('');
   const [question, setQuestion] = useState('');
   const [useAi, setUseAi] = useState(false);
@@ -766,13 +766,14 @@ export default function RagSandboxView() {
         <div
           role="tablist"
           aria-label="RAG workspace view"
-          className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-xl border border-[#07212B]/10 bg-white"
+          className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-xl border border-[#07212B]/10 bg-white"
         >
           {(
             [
-              { id: 'sources', label: `Sources (${workspaceDocs.length})` },
+              { id: 'sources', label: `Docs (${workspaceDocs.length})` },
               { id: 'chat', label: 'Chat' },
               { id: 'eval', label: 'Eval' },
+              { id: 'deploy', label: 'Deploy' },
             ] as const
           ).map((t) => (
             <button
@@ -784,6 +785,7 @@ export default function RagSandboxView() {
                 setMobilePanel(t.id);
                 if (t.id === 'chat') setActiveTab('chat');
                 if (t.id === 'eval') setActiveTab('eval');
+                if (t.id === 'deploy') setActiveTab('deploy');
               }}
               className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 mobilePanel === t.id ? 'bg-[#07212B] text-white' : 'text-[#385763]'
@@ -885,8 +887,8 @@ export default function RagSandboxView() {
               }
               badge={sourceBadge}
             >
-              {/* Enterprise Console Tabs */}
-              <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
+              {/* Enterprise Console Tabs (desktop; mobile uses top 4-tab bar) */}
+              <div className="hidden lg:flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
                 {(
                   [
                     { id: 'chat', label: 'Chat' },
@@ -1146,7 +1148,7 @@ export default function RagSandboxView() {
                     <div className="flex gap-2.5">
                       <input
                         type="text"
-                        placeholder="Ask across all active documents (or request counts/totals)..."
+                        placeholder="Ask your active docs..."
                         value={question}
                         onChange={(e) => setQuestion(e.target.value)}
                         className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
-import { executeRegisteredTool } from '@/lib/agent/tools/registry';
+import { executeRegisteredTool, getRegisteredTool } from '@/lib/agent/tools/registry';
 import { executeGatewayChat } from '@/lib/ai/gateway/execute';
 import { compactEvidenceSections, estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import {
@@ -396,11 +396,17 @@ export async function runOrchestratedTask(
     compacted = comp.compacted;
     truncated = comp.truncated;
 
-    // Step 4: Human-in-the-Loop Gate (enforced server-side regardless of client requiresApprovalForActions — F-03)
-    const needsApproval = ACTION_INTENT_RE.test(input.task);
+    // Step 4: Human-in-the-Loop Gate (tool-level requiresApproval metadata primary + ACTION_INTENT_RE defense-in-depth)
+    const approvalRequiredTools = input.agent.allowedTools.filter((toolId) =>
+      Boolean(getRegisteredTool(toolId)?.requiresApproval)
+    );
+    const hasIntentAction = ACTION_INTENT_RE.test(input.task);
+    const needsApproval = approvalRequiredTools.length > 0 || hasIntentAction;
     if (needsApproval) {
       const reason =
-        'Task appears to request an external/consequential action (e.g. send, publish, deploy, delete, refund). Approve to continue synthesis.';
+        approvalRequiredTools.length > 0
+          ? `Tool permission requires human approval before execution: ${approvalRequiredTools.join(', ')}.`
+          : 'Task appears to request an external/consequential action (e.g. send, publish, deploy, delete, refund). Approve to continue synthesis.';
       const pendingCkpt: PersistedOrchestratorCheckpoint = {
         runId,
         userId: actorId,

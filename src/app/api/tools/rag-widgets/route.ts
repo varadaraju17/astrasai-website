@@ -74,13 +74,43 @@ export async function GET(req: Request) {
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
-  const snap = await db
-    .collection('rag_widgets')
-    .where('userId', '==', auth.user.uid)
-    .limit(50)
-    .get();
+  const enterpriseWorkspaceId =
+    new URL(req.url).searchParams.get('enterpriseWorkspaceId')?.trim() || '';
+  let docs: FirebaseFirestore.QueryDocumentSnapshot[];
+  if (enterpriseWorkspaceId) {
+    if (enterpriseWorkspaceId.length > 80) {
+      return NextResponse.json({ error: 'Invalid enterprise workspace id.' }, { status: 400 });
+    }
+    const member = await getWorkspaceForMember(enterpriseWorkspaceId, auth.user.uid, isAdmin);
+    if (!member) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    const wsSnap = await db
+      .collection('rag_workspaces')
+      .where('enterpriseWorkspaceId', '==', enterpriseWorkspaceId)
+      .select()
+      .limit(30)
+      .get();
+    const wsIds = wsSnap.docs.map((d) => d.id);
+    if (wsIds.length === 0) {
+      return NextResponse.json({ widgets: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    const snap = await db
+      .collection('rag_widgets')
+      .where('workspaceId', 'in', wsIds.slice(0, 30))
+      .limit(50)
+      .get();
+    docs = snap.docs;
+  } else {
+    const snap = await db
+      .collection('rag_widgets')
+      .where('userId', '==', auth.user.uid)
+      .limit(50)
+      .get();
+    docs = snap.docs;
+  }
 
-  const widgets = snap.docs.map((doc) => {
+  const widgets = docs.map((doc) => {
     const d = doc.data();
     const rawColor = String(d.primaryColor || '').trim();
     return {

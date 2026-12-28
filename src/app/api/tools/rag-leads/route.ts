@@ -14,6 +14,7 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, reserveIdempotencyKey } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export const runtime = 'nodejs';
 
@@ -52,18 +53,54 @@ export async function GET(req: Request) {
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
-  const scope = new URL(req.url).searchParams.get('scope');
-  const query =
-    isAdmin && scope === 'all'
-      ? db.collection('rag_leads').orderBy('createdAt', 'desc').limit(100)
-      : db
-          .collection('rag_leads')
-          .where('userId', '==', auth.user.uid)
-          .orderBy('createdAt', 'desc')
-          .limit(50);
+  const url = new URL(req.url);
+  const scope = url.searchParams.get('scope');
+  const enterpriseWorkspaceId = url.searchParams.get('enterpriseWorkspaceId')?.trim() || '';
+  let docs: FirebaseFirestore.QueryDocumentSnapshot[];
 
-  const snap = await query.get();
-  const leads = snap.docs.map((doc) => {
+  if (enterpriseWorkspaceId) {
+    if (enterpriseWorkspaceId.length > 80) {
+      return NextResponse.json({ error: 'Invalid enterprise workspace id.' }, { status: 400 });
+    }
+    const member = await getWorkspaceForMember(enterpriseWorkspaceId, auth.user.uid, isAdmin);
+    if (!member) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    const wsSnap = await db
+      .collection('rag_workspaces')
+      .where('enterpriseWorkspaceId', '==', enterpriseWorkspaceId)
+      .select()
+      .limit(30)
+      .get();
+    const wsIds = wsSnap.docs.map((d) => d.id);
+    if (wsIds.length === 0) {
+      return NextResponse.json({ leads: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    const snap = await db
+      .collection('rag_leads')
+      .where('workspaceId', 'in', wsIds.slice(0, 30))
+      .limit(100)
+      .get();
+    docs = [...snap.docs].sort((a, b) => {
+      const ta = a.data().createdAt?.toMillis?.() ?? 0;
+      const tb = b.data().createdAt?.toMillis?.() ?? 0;
+      return tb - ta;
+    });
+  } else {
+    const query =
+      isAdmin && scope === 'all'
+        ? db.collection('rag_leads').orderBy('createdAt', 'desc').limit(100)
+        : db
+            .collection('rag_leads')
+            .where('userId', '==', auth.user.uid)
+            .orderBy('createdAt', 'desc')
+            .limit(50);
+
+    const snap = await query.get();
+    docs = snap.docs;
+  }
+
+  const leads = docs.map((doc) => {
     const d = doc.data();
     return {
       id: doc.id,
