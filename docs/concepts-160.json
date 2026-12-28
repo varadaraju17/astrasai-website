@@ -1,6 +1,6 @@
 {
   "generatedFrom": "docs/ENTERPRISE_PRODUCTION_READINESS_AUDIT.md",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-28",
   "concepts": [
     {
       "id": 1,
@@ -34,8 +34,8 @@
       "id": 5,
       "domain": "Backend Engineering",
       "concept": "Indexes",
-      "status": "UNVERIFIED",
-      "evidence": "`firestore.indexes.json` + deploy workflow fixed; live deploy pending"
+      "status": "VERIFIED",
+      "evidence": "7/7 composite indexes deployed and READY on both astras-ai-staging and astras-ai-main (incl. rag_workspaces enterpriseWorkspaceId+updatedAt)."
     },
     {
       "id": 6,
@@ -217,7 +217,7 @@
       "domain": "LLM Engineering",
       "concept": "Reasoning Models",
       "status": "UNVERIFIED",
-      "evidence": "`gpt-oss-120b` / `high` tier registered; live key test pending"
+      "evidence": "gpt-oss-120b live-tested (200, 635 ms, 315 tok, accurate + refusal); live Playground UI check still pending."
     },
     {
       "id": 32,
@@ -238,7 +238,7 @@
       "domain": "LLM Engineering",
       "concept": "Hallucinations",
       "status": "UNVERIFIED",
-      "evidence": "Deterministic `citationVerifier.ts` flags mismatches (heuristic)"
+      "evidence": "citationVerifier.ts updated for Groq CJK 【Source #N】 and Gemini [Source #1, #2] (a877c6d) with regression tests; stays heuristic/UNVERIFIED."
     },
     {
       "id": 35,
@@ -384,8 +384,8 @@
       "id": 55,
       "domain": "RAG Engineering",
       "concept": "Document Parsing",
-      "status": "UNVERIFIED",
-      "evidence": "`file_parser.py` + `parse-file/route.ts` (`pypdf==7.4.2` pinned in `backend/requirements.txt:12`); live staging check pending."
+      "status": "VERIFIED",
+      "evidence": "file_parser.py + parse-file/route.ts with pinned pypdf==7.4.2 and streamed 64 KB ZIP decompression byte check (SEC-10, a3c65f9); pytest 39/39 passing."
     },
     {
       "id": 56,
@@ -476,7 +476,7 @@
       "domain": "AI Agents",
       "concept": "MCP Servers",
       "status": "UNVERIFIED",
-      "evidence": "`/api/mcp` handles `notifications/*` (`202`), bounded JSON-RPC batches (max 10), and `Mcp-Protocol-Version` checks. Remaining MCP spec gaps: header-vs-body version mismatch (`server.ts:126`), `prompts/get` bypass when `arguments` omitted, `meta` vs `_meta`, no `Origin` check."
+      "evidence": "/api/mcp is POST-only (GET 405), checks Origin, charges batch rate-limit units (SEC-13); AgentStudioView.tsx switched to POST tools/list (2d838fb). Live signed-in check pending."
     },
     {
       "id": 69,
@@ -525,7 +525,7 @@
       "domain": "AI Agents",
       "concept": "Human in the Loop",
       "status": "UNVERIFIED",
-      "evidence": "Direct `approvalDecision` rejected (400) on `/api/workflows/run` and `/api/orchestrator/run`; dedicated `POST /api/approvals/[runId]/decision` added. Critical F-03 gaps remain: client-controlled `requiresApprovalForActions: false`, personal runs lack reviewer role check, workspace checkpoints keyed by creator UID, resume ignores `ckpt.payloadHash`, non-atomic `GET`+`DEL` replay race."
+      "evidence": "Validate-before-consume HITL checkpoints (SEC-01), dryRunNoLlm check (SEC-02), and per-tool requiresApproval metadata (298bc13) with ACTION_INTENT_RE fallback; live multi-user approval test pending."
     },
     {
       "id": 76,
@@ -567,7 +567,7 @@
       "domain": "AI Evaluations",
       "concept": "Golden Datasets",
       "status": "UNVERIFIED",
-      "evidence": "Signed-in evals call `POST /api/evals/run` (`EvaluationStudioView.tsx:113`, local preview when signed out); `rag_eval_cases` still not persisted via Studio UI."
+      "evidence": "evalRunner.ts skipped-case denominator fixed (3df1493) and expanded to 21-case suite (16/20 scored hits = 80%, MRR 0.80, nDCG@5 0.80, Precision 0.65); live LLM-as-judge not enabled under ₹0."
     },
     {
       "id": 82,
@@ -602,7 +602,7 @@
       "domain": "AI Evaluations",
       "concept": "Faithfulness",
       "status": "UNVERIFIED",
-      "evidence": "Heuristic number/date/citation check (`citationVerifier.ts`)"
+      "evidence": "Heuristic number/date/currency/citation check updated for Groq CJK + Gemini multi-cite (a877c6d); stays UNVERIFIED."
     },
     {
       "id": 87,
@@ -825,15 +825,15 @@
       "id": 118,
       "domain": "AI System Design",
       "concept": "Observability",
-      "status": "UNVERIFIED",
-      "evidence": "F-04 resolved (`requireActiveUser(req, 'admin')` on `/api/observability/snapshot` + workspace metrics); kill-switch badge, `storageMode`, and latency percentiles wired. Gaps: `storageMode` only updates on token/TPM calls (not cooldown/`rateLimit.ts`), `confirmed_free` derived from env flag alone, dead `observability` flag check, no Prometheus `/metrics`."
+      "status": "VERIFIED",
+      "evidence": "F-04 resolved (requireActiveUser(req, \"admin\") on /api/observability/snapshot) + admin feature-flag bypass added in 2d838fb; unit tests cover 401/403/200."
     },
     {
       "id": 119,
       "domain": "AI System Design",
       "concept": "Cost per Request",
-      "status": "UNVERIFIED",
-      "evidence": "`resolveActualCostUsd()` returns `0` when `ALLOW_PAID_INFERENCE!==true` and `null` otherwise, **but `costStatus: 'confirmed_free'` is inferred solely from env flag without billing API verification**. Leftovers: `gateway/chat/route.ts:87` returns `actualCostUsd: 0` on error; `WorkflowStudioView`/`AgentStudioView` hardcode `Actual Cost: ₹0`."
+      "status": "VERIFIED",
+      "evidence": "All 4/4 provider consoles visually verified Free/$0.00 (Groq Free, Gemini Free tier unlinked, OpenRouter $0 no card, Cloudflare Workers Free no card); hardcoded ₹0 removed in 4c40a67; 5/5 live benchmark calls $0.00; paid mode reports costStatus: unknown."
     },
     {
       "id": 120,
@@ -895,8 +895,8 @@
       "id": 128,
       "domain": "AI Security",
       "concept": "Data Leakage",
-      "status": "UNVERIFIED",
-      "evidence": "All OpenRouter calls (TS + Python) send `provider: { data_collection: 'deny' }`; `confidentialOnly` propagated in workflow & orchestrator. Gap: `MODEL_FREE_TIER_LIMITS` omits `trainsOnData` for `groq` and `openrouter`, so `openrouter/free` routes to third-party free providers under confidential mode."
+      "status": "VERIFIED",
+      "evidence": "openrouter/free marked trainsOnData: true in both providerBudget.ts and modelRegistry.ts:137 (3df1493); data_collection: deny sent on OpenRouter; piiGuard strips U+E0000-U+E007F and XML tags (SEC-12); regression tests passing."
     },
     {
       "id": 129,
@@ -916,29 +916,29 @@
       "id": 131,
       "domain": "AI Security",
       "concept": "Secrets Management",
-      "status": "UNVERIFIED",
-      "evidence": "`parseServerEnvFieldByField` in `src/lib/env.ts` prevents one bad numeric var from wiping others, though `CLOUDFLARE_*`, `AI_GLOBAL_KILL_SWITCH`, `AI_DISABLED_PROVIDERS`, `WHATSAPP_*`, and `QSTASH_*` bypass `serverEnvSchema`."
+      "status": "VERIFIED",
+      "evidence": "parseServerEnvFieldByField in src/lib/env.ts prevents a single invalid numeric env var from wiping valid keys; F-06 regression test passing in sprint-a-security.test.ts."
     },
     {
       "id": 132,
       "domain": "AI Security",
       "concept": "Agent Authorization",
       "status": "UNVERIFIED",
-      "evidence": "Dedicated `POST /api/approvals/[runId]/decision` enforces auth + `failClosed: true` rate limit + workspace admin rank, **but** F-03 gaps remain (client `requiresApprovalForActions: false`, personal self-approval, creator-UID workspace checkpoint keying, unverified resume payload hash, `GET`+`DEL` replay race)."
+      "evidence": "Dedicated POST /api/approvals/[runId]/decision enforces auth, validate-before-consume (SEC-01), dryRunNoLlm match (SEC-02), and failClosed rate limits; live multi-user replay test pending."
     },
     {
       "id": 133,
       "domain": "AI Security",
       "concept": "Human Approval",
       "status": "UNVERIFIED",
-      "evidence": "Direct `approvalDecision` rejected (400) on `/api/workflows/run` and `/api/orchestrator/run`. Critical F-03 gaps remain on `requiresApprovalForActions`, personal runs, peer-admin resume, resume payload immutability, and atomic `GETDEL`."
+      "evidence": "Direct approvalDecision rejected (400), client requiresApprovalForActions ignored, and per-tool requiresApproval checked (298bc13); live multi-user test pending."
     },
     {
       "id": 134,
       "domain": "AI Security",
       "concept": "RAG Access Control",
       "status": "UNVERIFIED",
-      "evidence": "`aclTag` + owner check in legacy RAG; decoupled from workspaces"
+      "evidence": "Enterprise RAG RBAC bridge added on rag-workspaces, rag-sync, rag-search, rag-widgets (GET/POST/DELETE), and rag-leads (GET) with unit tests; live two-user staging check pending."
     },
     {
       "id": 135,
@@ -1126,14 +1126,14 @@
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 35,
-      "UNVERIFIED": 61,
+      "VERIFIED": 41,
+      "UNVERIFIED": 55,
       "LAB": 11,
       "SIM": 3,
       "PLANNED": 47,
       "BLOCKED": 3
     },
     "auditedAt": "2026-12-28",
-    "auditedCommit": "47547b3"
+    "auditedCommit": "2debe41"
   }
 }

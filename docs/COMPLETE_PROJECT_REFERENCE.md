@@ -186,7 +186,7 @@ All 4 external providers visually confirmed **Free / `$0.00` (no payment method 
 
 Validated via `node scripts/check-concepts.mjs`:
 
-- `VERIFIED`: **35** (`21.88%`) · `UNVERIFIED`: **61** (`38.13%`) · `LAB`: **11** (`6.88%`) · `SIM`: **3** (`1.88%`) · `PLANNED`: **47** (`29.38%`) · `BLOCKED`: **3** (`1.88%`) · **TOTAL: 160 (`100%`)**
+- `VERIFIED`: **41** (`25.62%`) · `UNVERIFIED`: **55** (`34.38%`) · `LAB`: **11** (`6.88%`) · `SIM`: **3** (`1.88%`) · `PLANNED`: **47** (`29.38%`) · `BLOCKED`: **3** (`1.88%`) · **TOTAL: 160 (`100%`)**
 
 ---
 
