@@ -13,8 +13,8 @@
 | **Sprint 4** | Workflows 2.0 & MCP Hub | **DONE** | `executeParallelWorkflowWaves` (`Promise.all` + backoff + `AbortSignal`), `mcpMarketplace.ts` verified connectors & `untrustedExternalData` sanitizer | `tests/v4.1-sprint4-workflows-mcp.test.ts` (6/6) |
 | **Sprint 5** | Gateway 2.0 & Token Optimization | **DONE** | `TASK_ROUTING_PROFILES`, `selectRoutingProfile`, `measureTokenSavings`, `promptVersion` cache invalidation in `semanticCache.ts` | `tests/v4.1-sprint5-gateway-opt.test.ts` (5/5) |
 | **Sprint 6** | Unified Chat 2.0 & Projects UX | **DONE** | Conversation search/rename/archive in `UnifiedChatView.tsx`, `canAccessProjectResource` & `buildProjectExportBundle` | `tests/v4.1-sprint6-ux-projects.test.ts` (3/3) |
-| **Sprint 7** | Planned & Lab/Sim Concepts | **NEXT** | Feasible zero-cost `PLANNED` concepts (Few-Shot, Error Analysis, Rubric Scoring, Answer Relevance, Tool-Call Accuracy, Trajectory Evals) + reproducible `LAB`/`SIM` scripts | `concepts-160.json` SSOT check passes |
-| **Sprint 8** | Security, Perf & Final V4.1 Gate | **PENDING** | Targeted security regression, bounded concurrency/failure recovery, `V4_1_FINAL_RELEASE_GATE.md` | Honest GO/NO-GO report |
+| **Sprint 7** | Planned & Lab/Sim Concepts | **DONE** | Implemented `src/lib/v4/qualityEngine.ts` (`#28`, `#82`, `#84`, `#85`, `#87`, `#90`, `#91`); promoted 7 -> **`90` VERIFIED** | `tests/v4.1-sprint7-8-release.test.ts` + `check-concepts.mjs` PASS |
+| **Sprint 8** | Security, Perf & Final V4.1 Gate | **DONE** | Bounded concurrency tests (`20` parallel waves + `10` isolated cache writes), full V4.1 docs & `V4_1_FINAL_RELEASE_GATE.md` | `47/49` Vitest (`257` passed, `7` env-skipped), `39` pytest, `0` ruff/tsc/eslint, `114` routes built |
 
 ---
 

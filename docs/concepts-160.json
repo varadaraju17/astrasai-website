@@ -195,8 +195,8 @@
       "id": 28,
       "domain": "LLM Engineering",
       "concept": "Few-Shot Prompting",
-      "status": "PLANNED",
-      "evidence": "No structured few-shot template editor"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: buildFewShotPrompt() bounded structured example formatter (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 29,
@@ -573,8 +573,8 @@
       "id": 82,
       "domain": "AI Evaluations",
       "concept": "Error Analysis",
-      "status": "PLANNED",
-      "evidence": "Shows `missingTerms` only; no error taxonomy/dashboard"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: categorizeOutputFailures() deterministic root-cause aggregator (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 83,
@@ -587,15 +587,15 @@
       "id": 84,
       "domain": "AI Evaluations",
       "concept": "Pairwise Comparison",
-      "status": "PLANNED",
-      "evidence": "Playground side-by-side only; no judge/scoring"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: compareOutputsPairwise() deterministic rubric winner evaluator (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 85,
       "domain": "AI Evaluations",
       "concept": "Rubric Scoring",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: scoreAnswerWithRubric() relevance/completeness/grounding scorer (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 86,
@@ -608,8 +608,8 @@
       "id": 87,
       "domain": "AI Evaluations",
       "concept": "Answer Relevance",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: answer relevance scoring in scoreAnswerWithRubric() (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 88,
@@ -629,15 +629,15 @@
       "id": 90,
       "domain": "AI Evaluations",
       "concept": "Tool-Call Accuracy",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: evaluateAgentTrajectory() toolCallPrecision & toolCallRecall (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 91,
       "domain": "AI Evaluations",
       "concept": "Trajectory Evals",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 7: evaluateAgentTrajectory() ordered trajectory evaluation (tests/v4.1-sprint7-8-release.test.ts)"
     },
     {
       "id": 92,
@@ -1126,11 +1126,11 @@
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 83,
+      "VERIFIED": 90,
       "UNVERIFIED": 24,
       "LAB": 11,
       "SIM": 3,
-      "PLANNED": 36,
+      "PLANNED": 29,
       "BLOCKED": 3
     }
   }

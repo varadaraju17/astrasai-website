@@ -4,15 +4,15 @@
 
 ## 1. Updated 160-Concept Distribution
 
-| Status | V4.0 Count | Sprint 1 Count | Delta |
+| Status | V4.0 Count | Sprint 1 Count | V4.1 Final (Sprint 7) |
 |---|---:|---:|---:|
-| **VERIFIED** | 52 | **83** | `+31` |
-| **UNVERIFIED** | 55 | **24** | `-31` |
-| **LAB** | 11 | 11 | `0` |
-| **SIM** | 3 | 3 | `0` |
-| **PLANNED** | 36 | 36 | `0` |
-| **BLOCKED** | 3 | 3 | `0` |
-| **TOTAL** | **160** | **160** | `0` |
+| **VERIFIED** | 52 | 83 | **90 (`56.25%`)** |
+| **UNVERIFIED** | 55 | 24 | **24 (`15.00%`)** |
+| **LAB** | 11 | 11 | 11 (`6.88%`) |
+| **SIM** | 3 | 3 | 3 (`1.88%`) |
+| **PLANNED** | 36 | 36 | **29 (`18.13%`)** |
+| **BLOCKED** | 3 | 3 | 3 (`1.88%`) |
+| **TOTAL** | **160** | **160** | **160** |
 
 ## 2. Newly Verified Concepts (`+31` in Sprint 1)
 
