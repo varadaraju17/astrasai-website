@@ -53,6 +53,25 @@ def _validate_zip_archive(data: bytes) -> None:
                 total_uncompressed / total_compressed > MAX_ZIP_COMPRESSION_RATIO
             ):
                 raise ValueError("Archive total compression ratio exceeds safe limit.")
+            # Verify actual streamed decompressed bytes (cannot trust spoofed ZipInfo headers)
+            actual_total = 0
+            for info in infos:
+                entry_actual = 0
+                with zf.open(info, mode="r") as entry_fh:
+                    while True:
+                        chunk = entry_fh.read(65536)
+                        if not chunk:
+                            break
+                        entry_actual += len(chunk)
+                        actual_total += len(chunk)
+                        if actual_total > MAX_ZIP_UNCOMPRESSED_BYTES:
+                            raise ValueError("Archive uncompressed size exceeds safe limit.")
+                if info.compress_size > 0 and (
+                    entry_actual / info.compress_size > MAX_ZIP_COMPRESSION_RATIO
+                ):
+                    raise ValueError("Archive compression ratio exceeds safe limit.")
+                if entry_actual > 0 and info.compress_size == 0:
+                    raise ValueError("Archive compression ratio exceeds safe limit.")
     except zipfile.BadZipFile as exc:
         raise ValueError("Corrupted Office archive.") from exc
 

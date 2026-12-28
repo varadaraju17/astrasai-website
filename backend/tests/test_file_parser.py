@@ -94,6 +94,21 @@ def test_parse_xlsx_docx_and_pdf(monkeypatch) -> None:  # type: ignore[no-untype
     assert "Astras AI Enterprise Policy Document" in pdf_data["text"]
 
 
+def test_validate_zip_archive_checks_streamed_bytes() -> None:
+    import zipfile
+
+    import pytest
+
+    from app.services.file_parser import _validate_zip_archive
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        # Highly compressible payload exceeds MAX_ZIP_COMPRESSION_RATIO (50x)
+        zf.writestr("bomb.xml", "A" * 200_000)
+    with pytest.raises(ValueError, match="compression ratio"):
+        _validate_zip_archive(buf.getvalue())
+
+
 def test_parse_file_rejects_unsupported_and_empty(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("FASTAPI_SHARED_SECRET", "test-secret-xyz")
     client = TestClient(app)

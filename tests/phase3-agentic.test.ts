@@ -135,6 +135,22 @@ describe('Phase 3 Agent Templates & Context Compaction', () => {
     expect(out.truncated).toBe(true);
     expect(out.compacted.length).toBeLessThanOrEqual(860);
     expect(out.estimatedTokens).toBeGreaterThan(0);
+
+    // Fair-share head+tail keeps start, tail, and later sections represented
+    const facts = compactEvidenceSections(
+      [
+        {
+          label: 'Policy A',
+          content: 'FACT_START: INR 15,000. ' + 'filler '.repeat(350) + ' FACT_TAIL_A: 7 days.',
+        },
+        { label: 'Policy B', content: 'filler '.repeat(350) },
+        { label: 'Policy C', content: 'FACT_END_SECTION: ALLOW_PAID_INFERENCE=false.' },
+      ],
+      { maxSectionChars: 600, maxTotalChars: 1200 }
+    );
+    expect(facts.compacted).toContain('FACT_START');
+    expect(facts.compacted).toContain('FACT_TAIL_A');
+    expect(facts.compacted).toContain('FACT_END_SECTION');
   });
 });
 

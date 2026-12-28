@@ -90,6 +90,33 @@ describe('Phase 2 Universal LLM Gateway', () => {
     expect(res.text).toBe('Fallback reply from Cloudflare.');
     expect(res.actualCostUsd).toBe(0);
   });
+
+  it('appends an explicit warning when an OpenAI-compatible provider returns finish_reason=length', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-or-key');
+    global.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: '1) Starter price: INR 15,000' },
+              finish_reason: 'length',
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 180, total_tokens: 280 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const res = await executeGatewayChat({
+      preferredModelId: 'openrouter/free',
+      prompt: 'Give price and SLA',
+      maxTokens: 180,
+      temperature: 0.1,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.text).toContain('Output reached the token limit and may be incomplete.');
+  });
 });
 
 describe('Phase 2 RAG Evaluations (MRR, nDCG, Context Precision)', () => {

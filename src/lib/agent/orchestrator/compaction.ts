@@ -6,8 +6,9 @@ export function estimateTokenCount(text: string): number {
 }
 
 /**
- * Deterministic context compaction keeping intermediate tool outputs bounded
- * so multi-step orchestrator calls stay safely inside Groq's 8K TPM free-tier cap.
+ * Deterministic fair-share head+tail context compaction keeping intermediate tool
+ * outputs bounded inside Groq's 8K TPM free-tier cap while preserving leading and
+ * trailing facts across every non-empty section.
  */
 export function compactEvidenceSections(
   sections: ReadonlyArray<{ label: string; content: string }>,
@@ -15,25 +16,37 @@ export function compactEvidenceSections(
 ): { compacted: string; estimatedTokens: number; truncated: boolean } {
   const maxSection = options?.maxSectionChars ?? DEFAULT_MAX_SECTION_CHARS;
   const maxTotal = options?.maxTotalChars ?? DEFAULT_MAX_TOTAL_CHARS;
+  const cleaned = sections
+    .map((sec) => ({ label: sec.label, text: sec.content.replace(/\s+/g, ' ').trim() }))
+    .filter((sec) => sec.text.length > 0);
+
+  if (cleaned.length === 0) {
+    return { compacted: '', estimatedTokens: 0, truncated: false };
+  }
+
   let truncated = false;
   const parts: string[] = [];
-  let usedChars = 0;
+  const labelOverhead = cleaned.reduce((sum, s) => sum + s.label.length + 5, 0);
+  const usableBudget = Math.max(0, maxTotal - labelOverhead);
+  const fairShare = Math.max(64, Math.floor(usableBudget / cleaned.length));
+  const marker = ' ...[omitted]... ';
 
-  for (const sec of sections) {
-    if (usedChars >= maxTotal) {
+  for (const sec of cleaned) {
+    const cap = Math.min(maxSection, fairShare);
+    let body: string;
+    if (sec.text.length <= cap) {
+      body = sec.text;
+    } else {
       truncated = true;
-      break;
+      const keep = Math.max(16, cap - marker.length);
+      const headLen = Math.ceil(keep * 0.65);
+      const tailLen = Math.max(0, keep - headLen);
+      body =
+        tailLen > 0
+          ? `${sec.text.slice(0, headLen)}${marker}${sec.text.slice(-tailLen)}`
+          : `${sec.text.slice(0, Math.max(0, cap - 16))}...[truncated]`;
     }
-    const clean = sec.content.replace(/\s+/g, ' ').trim();
-    if (!clean) continue;
-    const remaining = maxTotal - usedChars;
-    const cap = Math.min(maxSection, remaining);
-    const body =
-      clean.length > cap ? `${clean.slice(0, Math.max(0, cap - 16))}...[truncated]` : clean;
-    if (clean.length > cap) truncated = true;
-    const block = `[${sec.label}]\n${body}`;
-    parts.push(block);
-    usedChars += block.length + 2;
+    parts.push(`[${sec.label}]\n${body}`);
   }
 
   const compacted = parts.join('\n\n');

@@ -68,6 +68,7 @@ async function callOpenAiCompatible(params: {
   ok: boolean;
   status: number;
   text: string;
+  truncated?: boolean;
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
@@ -99,14 +100,16 @@ async function callOpenAiCompatible(params: {
     return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
   }
   const data = (await res.json().catch(() => null)) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }>;
     usage?: unknown;
   } | null;
   const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
+  const truncated = data?.choices?.[0]?.finish_reason === 'length';
   return {
     ok: Boolean(text),
     status: text ? 200 : 502,
     text,
+    truncated,
     usage: readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS),
   };
 }
@@ -125,6 +128,7 @@ async function callGemini(params: {
   ok: boolean;
   status: number;
   text: string;
+  truncated?: boolean;
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
@@ -180,6 +184,7 @@ async function callCloudflareText(params: {
   ok: boolean;
   status: number;
   text: string;
+  truncated?: boolean;
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
@@ -350,14 +355,21 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
         model: spec.model,
         latencyMs,
         ok: outcome.ok,
-        fallbackReason: outcome.ok ? undefined : `http_${outcome.status}`,
+        fallbackReason: outcome.ok
+          ? outcome.truncated
+            ? 'truncated'
+            : undefined
+          : `http_${outcome.status}`,
         usage: outcome.usage,
       });
 
       if (outcome.ok) {
+        const finalText = outcome.truncated
+          ? `${outcome.text}\n\n[Note: Output reached the token limit and may be incomplete.]`
+          : outcome.text;
         return {
           ok: true,
-          text: outcome.text,
+          text: finalText,
           modelId: spec.id,
           provider: spec.provider,
           latencyMs,
