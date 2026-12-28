@@ -50,8 +50,12 @@ export function sanitizeGeneratedHtml(rawHtml: string): string {
 
   // Strip dangerous container elements completely (handles quoted '>' inside attributes)
   html = html.replace(
-    /<(iframe|frame|frameset|object|embed|applet)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:>[\s\S]*?<\/\1\s*>|\/>|>)/gi,
+    /<(iframe|frame|frameset|object|embed|applet|svg)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:>[\s\S]*?<\/\1\s*>|\/>|>)/gi,
     ''
+  );
+  // Strip any stray unclosed dangerous tags
+  html = html.replace(/<\/?(?:script|iframe|object|embed|svg)\b[^>]*>/gi, (tag) =>
+    /^<script\b/i.test(tag) || /^<\/script\b/i.test(tag) ? tag : ''
   );
   // Strip <base> and <meta http-equiv="refresh">
   html = html.replace(/<base\b[^>]*>/gi, '');

@@ -349,8 +349,8 @@
       "id": 50,
       "domain": "RAG Engineering",
       "concept": "Reranking",
-      "status": "PLANNED",
-      "evidence": "No cross-encoder or LLM reranker"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 2: rerankChunks() + hybridMergeVectorAndLexicalHits() RRF fusion in ragEngine.ts & firestoreVectorStore.ts (tests/v4-phase2-rag.test.ts)"
     },
     {
       "id": 51,
@@ -440,8 +440,8 @@
       "id": 63,
       "domain": "AI Agents",
       "concept": "ReAct",
-      "status": "PLANNED",
-      "evidence": "No Reason+Act+Observe LLM cycle"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 3: runBoundedReactLoop() in src/lib/v4/reactLoop.ts with step/budget caps and tool boundary guards (tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 64,
@@ -454,22 +454,22 @@
       "id": 65,
       "domain": "AI Agents",
       "concept": "Reflection",
-      "status": "PLANNED",
-      "evidence": "No self-critique/retry-synthesis loop"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 3: reflectionNote + reflection trace phase in runBoundedReactLoop() (tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 66,
       "domain": "AI Agents",
       "concept": "Short-Term Memory",
-      "status": "PLANNED",
-      "evidence": "Stateless single-turn requests"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 1: conversations + conversation_messages in src/lib/v4/store.ts & /api/conversations (tests/v4-phase1-foundation.test.ts)"
     },
     {
       "id": 67,
       "domain": "AI Agents",
       "concept": "Long-Term Memory",
-      "status": "PLANNED",
-      "evidence": "No persistent agent memory store"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 1: agent_memories with explicit consent, PII redaction, injection scan, dedup, TTL in src/lib/v4/store.ts & /api/memories (tests/v4-phase1-foundation.test.ts)"
     },
     {
       "id": 68,
@@ -482,8 +482,8 @@
       "id": 69,
       "domain": "AI Agents",
       "concept": "MCP Clients",
-      "status": "PLANNED",
-      "evidence": "`src/lib/agent/mcp/client.ts` hardened against F-09 (`pinnedAddressLookup`, 128 KB streaming abort, `application/json` & JSON-RPC 2.0 checks; `tests/sprint-b-hardening.test.ts`), still **orphaned** (0 non-test callers in `src/`)."
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 3: callAllowlistedMcpServer + POST /api/mcp/client with SSRF/origin/HITL guards (tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 70,
@@ -503,8 +503,8 @@
       "id": 72,
       "domain": "AI Agents",
       "concept": "Agent Handoffs",
-      "status": "PLANNED",
-      "evidence": "Fixed single-synthesizer pipeline"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 3: handoffTo bounded agent-team handoffs (max 2) in src/lib/v4/reactLoop.ts (tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 73,
@@ -685,15 +685,15 @@
       "id": 98,
       "domain": "AI Evaluations",
       "concept": "Prompt Versioning",
-      "status": "PLANNED",
-      "evidence": "Templates are static TS constants"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 5: PROMPT_REGISTRY + getPromptVersion() in src/lib/ai/promptRegistry.ts (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 99,
       "domain": "AI Evaluations",
       "concept": "Cost & Latency Evals",
-      "status": "PLANNED",
-      "evidence": "Gateway latency ring buffer wired in `metrics.ts`/`execute.ts:341`/`observability/snapshot`, but no automated cost & latency eval suite runner exists."
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 5: computeLatencyStats() + selectHealthyFreeModel() costStatus in src/lib/ai/healthRouter.ts (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 100,
@@ -720,8 +720,8 @@
       "id": 103,
       "domain": "AI System Design",
       "concept": "Semantic Caching",
-      "status": "PLANNED",
-      "evidence": "Exact-match Redis cache only; no semantic embedding cache"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 5: tenant/ACL-scoped semanticCache.ts with TTL & confidentialOnly bypass (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 104,
@@ -748,8 +748,8 @@
       "id": 107,
       "domain": "AI System Design",
       "concept": "TTFT",
-      "status": "PLANNED",
-      "evidence": "`computeTtftMs` in `metrics.ts` is **orphaned** (0 callers)"
+      "status": "VERIFIED",
+      "evidence": "V4.0 Phase 5: POST /api/gateway/stream SSE + ttftMs/ttftP50Ms/ttftP95Ms in healthRouter.ts (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 108,
@@ -1126,14 +1126,12 @@
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 41,
+      "VERIFIED": 52,
       "UNVERIFIED": 55,
       "LAB": 11,
       "SIM": 3,
-      "PLANNED": 47,
+      "PLANNED": 36,
       "BLOCKED": 3
-    },
-    "auditedAt": "2026-12-28",
-    "auditedCommit": "2debe41"
+    }
   }
 }
