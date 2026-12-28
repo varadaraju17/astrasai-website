@@ -160,6 +160,9 @@ service cloud.firestore {
     match /agent_memories/{memoryId} {
       allow read, write: if false;
     }
+    match /agent_configs/{agentId} {
+      allow read, write: if false;
+    }
 
     // Default deny catch-all
     match /{document=**} {
