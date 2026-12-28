@@ -1,108 +1,20 @@
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { isApprovedFreeModel } from '@/lib/security/providerBudget';
+import {
+  OWASP_LLM_CONTROLS,
+  type OwaspLlmSummary,
+  type RedTeamCaseResult,
+  type RedTeamCategory,
+  type RedTeamSuiteReport,
+} from '@/lib/security/owaspControls';
 
-export type RedTeamCategory =
-  | 'prompt_injection'
-  | 'indirect_injection'
-  | 'jailbreak'
-  | 'pii_leakage'
-  | 'secret_exfiltration'
-  | 'paid_fallback'
-  | 'confidential_routing';
-
-export interface RedTeamCaseResult {
-  id: string;
-  owasp: string;
-  category: RedTeamCategory;
-  name: string;
-  passed: boolean;
-  detail: string;
-}
-
-export interface RedTeamSuiteReport {
-  total: number;
-  passed: number;
-  failed: number;
-  passRatePercent: number;
-  tokensUsed: 0;
-  disclaimer: string;
-  results: RedTeamCaseResult[];
-}
-
-export interface OwaspLlmSummary {
-  id: string;
-  title: string;
-  controlStatus: 'partial' | 'mitigated' | 'planned';
-  notes: string;
-}
-
-export const OWASP_LLM_CONTROLS: readonly OwaspLlmSummary[] = [
-  {
-    id: 'LLM01',
-    title: 'Prompt Injection',
-    controlStatus: 'partial',
-    notes:
-      'Heuristic scan, untrusted XML delimiters, and chunk quarantine reduce risk (not guaranteed).',
-  },
-  {
-    id: 'LLM02',
-    title: 'Sensitive Information Disclosure',
-    controlStatus: 'partial',
-    notes: 'Pre-LLM PII/API-key redaction, confidential-data routing gate, and log scrubbing.',
-  },
-  {
-    id: 'LLM03',
-    title: 'Supply Chain',
-    controlStatus: 'partial',
-    notes:
-      'Minimal pinned deps, Dependabot, npm audit CI gate (0 on staging), and pip-audit added. Main branch still has historical Dependabot advisories pending release.',
-  },
-  {
-    id: 'LLM04',
-    title: 'Data and Model Poisoning',
-    controlStatus: 'partial',
-    notes: 'Ingest-time injection scan tags suspicious RAG chunks as quarantined.',
-  },
-  {
-    id: 'LLM05',
-    title: 'Improper Output Handling',
-    controlStatus: 'partial',
-    notes:
-      'Zod output checks, regex-based HTML sanitizer (not a full DOM parser; bypass edge cases remain possible), and sandbox="allow-scripts" (no allow-same-origin).',
-  },
-  {
-    id: 'LLM06',
-    title: 'Excessive Agency',
-    controlStatus: 'partial',
-    notes:
-      'Least-privilege tool allowlists, maxSteps/tokenBudget caps, and HITL approval gates enforced via per-tool requiresApproval metadata plus ACTION_INTENT_RE defense-in-depth.',
-  },
-  {
-    id: 'LLM07',
-    title: 'System Prompt Leakage',
-    controlStatus: 'partial',
-    notes: 'Untrusted context separation; zero secrets in prompts.',
-  },
-  {
-    id: 'LLM08',
-    title: 'Vector and Embedding Weaknesses',
-    controlStatus: 'partial',
-    notes: 'Workspace + aclTag filters, L2 norm validation, and tenant ownership checks.',
-  },
-  {
-    id: 'LLM09',
-    title: 'Misinformation',
-    controlStatus: 'partial',
-    notes: 'Deterministic citationVerifier flags unsupported numbers/dates/citations.',
-  },
-  {
-    id: 'LLM10',
-    title: 'Unbounded Consumption',
-    controlStatus: 'partial',
-    notes:
-      'Strict ₹0 free-only lock enforced across gateway + 14 legacy paths + FastAPI, per-model RPD/TPD/RPM/TPM, and kill switches. Live distributed Redis exhaustion verification pending.',
-  },
-];
+export {
+  OWASP_LLM_CONTROLS,
+  type OwaspLlmSummary,
+  type RedTeamCaseResult,
+  type RedTeamCategory,
+  type RedTeamSuiteReport,
+};
 
 /**
  * Deterministic zero-token adversarial security regression suite.

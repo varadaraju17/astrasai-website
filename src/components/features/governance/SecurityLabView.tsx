@@ -5,9 +5,9 @@ import { Play, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
 import {
   OWASP_LLM_CONTROLS,
-  runRedTeamSuite,
+  runClientRedTeamPreview,
   type RedTeamSuiteReport,
-} from '@/lib/security/redTeam';
+} from '@/lib/security/owaspControls';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 
 interface SecurityEvalApiResponse {
@@ -61,7 +61,7 @@ export function SecurityLabView() {
     setError('');
     setRunMeta('');
     if (!profile) {
-      setReport(runRedTeamSuite());
+      setReport(runClientRedTeamPreview());
       setRunMeta('Local deterministic preview (sign in to execute via POST /api/evals/run).');
       return;
     }
