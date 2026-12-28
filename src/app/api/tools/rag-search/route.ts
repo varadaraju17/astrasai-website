@@ -23,6 +23,7 @@ import {
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export const runtime = 'nodejs';
 
@@ -76,12 +77,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Provide workspaceId and query.' }, { status: 400 });
   }
 
-  // Enforce workspace ownership before querying vectors
+  // Enforce workspace ownership or enterprise workspace membership before querying vectors
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
   const wsDoc = await db.collection('rag_workspaces').doc(parsed.data.workspaceId).get();
-  if (!wsDoc.exists || (wsDoc.data()?.userId !== user.uid && !isAdmin)) {
+  if (!wsDoc.exists) {
     return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  }
+  const wsData = wsDoc.data();
+  const isOwnerOrAdmin = wsData?.userId === user.uid || isAdmin;
+  if (!isOwnerOrAdmin) {
+    const linkedEntId =
+      typeof wsData?.enterpriseWorkspaceId === 'string' ? wsData.enterpriseWorkspaceId : '';
+    const member = linkedEntId ? await getWorkspaceForMember(linkedEntId, user.uid, isAdmin) : null;
+    if (!member) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
   }
 
   const dailyLimit = isAdmin ? 200 : user.plan === 'pro' ? 100 : 25;

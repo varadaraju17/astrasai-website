@@ -23,6 +23,8 @@ export interface EvalCaseOutcome {
 
 export interface EvalSuiteReport {
   totalCases: number;
+  scoredCases: number;
+  skippedCases: number;
   hits: number;
   hitRatePercent: number;
   avgRecallPercent: number;
@@ -64,6 +66,8 @@ export function runGoldenEvaluation(
   if (cases.length === 0) {
     return {
       totalCases: 0,
+      scoredCases: 0,
+      skippedCases: 0,
       hits: 0,
       hitRatePercent: 0,
       avgRecallPercent: 0,
@@ -74,8 +78,9 @@ export function runGoldenEvaluation(
     };
   }
 
+  const safeTopK = Math.max(1, Math.floor(topK));
   const outcomes: EvalCaseOutcome[] = cases.map((tc) => {
-    const retrieval = retrieveChunksForQuery(chunks, tc.question, topK);
+    const retrieval = retrieveChunksForQuery(chunks, tc.question, safeTopK);
     const contextText = retrieval.chunks
       .map((c) => c.text)
       .join('\n')
@@ -112,7 +117,7 @@ export function runGoldenEvaluation(
     const corpusIdealGains = chunks
       .map((c) => chunkMatchesExpected(c.text, expected))
       .sort((a, b) => b - a)
-      .slice(0, Math.max(1, topK));
+      .slice(0, safeTopK);
     const idcg = computeDcg(corpusIdealGains);
     const ndcgAtK = idcg > 0 ? round4(Math.min(1, dcg / idcg)) : 0;
 
@@ -135,16 +140,34 @@ export function runGoldenEvaluation(
     };
   });
 
-  const n = outcomes.length;
-  const hits = outcomes.filter((o) => o.hit).length;
+  const scored = outcomes.filter((o) => !o.skipped);
+  const skippedCases = outcomes.length - scored.length;
+  const n = scored.length;
+  if (n === 0) {
+    return {
+      totalCases: outcomes.length,
+      scoredCases: 0,
+      skippedCases,
+      hits: 0,
+      hitRatePercent: 0,
+      avgRecallPercent: 0,
+      mrr: 0,
+      avgNdcgAtK: 0,
+      avgContextPrecision: 0,
+      outcomes,
+    };
+  }
+  const hits = scored.filter((o) => o.hit).length;
   return {
-    totalCases: n,
+    totalCases: outcomes.length,
+    scoredCases: n,
+    skippedCases,
     hits,
     hitRatePercent: Math.round((hits / n) * 100),
-    avgRecallPercent: Math.round(outcomes.reduce((s, o) => s + o.recallScore, 0) / n),
-    mrr: round4(outcomes.reduce((s, o) => s + o.reciprocalRank, 0) / n),
-    avgNdcgAtK: round4(outcomes.reduce((s, o) => s + o.ndcgAtK, 0) / n),
-    avgContextPrecision: round4(outcomes.reduce((s, o) => s + o.contextPrecision, 0) / n),
+    avgRecallPercent: Math.round(scored.reduce((s, o) => s + o.recallScore, 0) / n),
+    mrr: round4(scored.reduce((s, o) => s + o.reciprocalRank, 0) / n),
+    avgNdcgAtK: round4(scored.reduce((s, o) => s + o.ndcgAtK, 0) / n),
+    avgContextPrecision: round4(scored.reduce((s, o) => s + o.contextPrecision, 0) / n),
     outcomes,
   };
 }

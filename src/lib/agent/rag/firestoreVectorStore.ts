@@ -284,13 +284,16 @@ export async function deleteRagWorkspace(
 export async function deleteRagWidgetCascade(
   userId: string,
   widgetId: string,
-  isAdmin = false
+  isAdmin = false,
+  allowLinkedWorkspaceMember = false
 ): Promise<boolean> {
   const db = getAdminDb();
   if (!db) return false;
   const widgetRef = db.collection('rag_widgets').doc(widgetId);
   const widgetSnap = await widgetRef.get();
-  if (!widgetSnap.exists || (widgetSnap.data()?.userId !== userId && !isAdmin)) return false;
+  if (!widgetSnap.exists) return false;
+  const data = widgetSnap.data();
+  if (data?.userId !== userId && !isAdmin && !allowLinkedWorkspaceMember) return false;
 
   await deleteQueryInBatches(db.collection('rag_leads').where('widgetId', '==', widgetId));
   await widgetRef.delete();

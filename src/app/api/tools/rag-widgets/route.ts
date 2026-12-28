@@ -13,6 +13,8 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +25,7 @@ const widgetSchema = z.object({
     .string()
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Use a valid #RRGGBB color.')
-    .default('#3B82F6'),
+    .default('#0C7C92'),
   greeting: z.string().trim().min(1).max(180).default('Hi! How can I help you today?'),
   allowedOrigins: z.array(z.string().trim().url().max(160)).max(10).default([]),
   active: z.boolean().default(true),
@@ -128,10 +130,27 @@ export async function POST(req: Request) {
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
 
   const wsDoc = await db.collection('rag_workspaces').doc(parsed.data.workspaceId).get();
-  if (!wsDoc.exists || (wsDoc.data()?.userId !== user.uid && !isAdmin)) {
+  if (!wsDoc.exists) {
     return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   }
-  const ownerUid = String(wsDoc.data()?.userId || user.uid);
+  const wsData = wsDoc.data();
+  const linkedEntId =
+    typeof wsData?.enterpriseWorkspaceId === 'string' ? wsData.enterpriseWorkspaceId : '';
+  if (linkedEntId) {
+    const member = await getWorkspaceForMember(linkedEntId, user.uid, isAdmin);
+    if (!member) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (!isRoleAtLeast(member.role, 'editor')) {
+      return NextResponse.json(
+        { error: 'Workspace viewers cannot create widgets.' },
+        { status: 403 }
+      );
+    }
+  } else if (wsData?.userId !== user.uid && !isAdmin) {
+    return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+  }
+  const ownerUid = String(wsData?.userId || user.uid);
 
   const cap = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;
   const sanitizedOrigins = Array.from(
@@ -197,7 +216,42 @@ export async function DELETE(req: Request) {
   }
 
   try {
-    const deleted = await deleteRagWidgetCascade(auth.user.uid, id, isAdmin);
+    let allowLinkedWorkspaceMember = false;
+    const db = getAdminDb();
+    if (db) {
+      const widgetSnap = await db.collection('rag_widgets').doc(id).get();
+      const wsId =
+        widgetSnap.exists && typeof widgetSnap.data()?.workspaceId === 'string'
+          ? widgetSnap.data()!.workspaceId
+          : '';
+      if (wsId) {
+        const wsSnap = await db.collection('rag_workspaces').doc(wsId).get();
+        const linkedEntId =
+          typeof wsSnap.data()?.enterpriseWorkspaceId === 'string'
+            ? wsSnap.data()!.enterpriseWorkspaceId
+            : '';
+        if (linkedEntId) {
+          const member = await getWorkspaceForMember(linkedEntId, auth.user.uid, isAdmin);
+          if (!member) {
+            return NextResponse.json({ error: 'Widget not found.' }, { status: 404 });
+          }
+          if (!isRoleAtLeast(member.role, 'editor')) {
+            return NextResponse.json(
+              { error: 'Workspace viewers cannot delete widgets.' },
+              { status: 403 }
+            );
+          }
+          allowLinkedWorkspaceMember = true;
+        }
+      }
+    }
+
+    const deleted = await deleteRagWidgetCascade(
+      auth.user.uid,
+      id,
+      isAdmin,
+      allowLinkedWorkspaceMember
+    );
     if (!deleted) {
       return NextResponse.json({ error: 'Widget not found.' }, { status: 404 });
     }

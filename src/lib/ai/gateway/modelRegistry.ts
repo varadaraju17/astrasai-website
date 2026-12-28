@@ -134,7 +134,7 @@ export const GATEWAY_MODELS: readonly GatewayModelSpec[] = [
     supportsJsonMode: true,
     supportsToolCalling: true,
     supportsParallelTools: false,
-    trainsOnData: false,
+    trainsOnData: true,
     freeTier: true,
     estimatedRpd: 50,
     shadowInputUsdPerM: 0,

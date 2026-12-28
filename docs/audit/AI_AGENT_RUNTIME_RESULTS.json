@@ -1,0 +1,99 @@
+{
+  "measuredAt": "2026-12-28T07:45:00Z",
+  "commit": "2e3286d-plus-validation-fixes",
+  "environment": "local-deterministic-and-playwright-chromium (0 live paid LLM calls, 0 prod Firestore/Redis mutations)",
+  "externalGates": {
+    "liveProviderInference": "BLOCKED — awaiting visual confirmation of Free-tier / zero auto-top-up on Groq, Gemini, OpenRouter, Cloudflare",
+    "authenticatedMultiRoleStaging": "BLOCKED — no isolated non-prod staging test accounts supplied"
+  },
+  "ragEval21": {
+    "totalCases": 21,
+    "scoredCases": 20,
+    "skippedCases": 1,
+    "hits": 16,
+    "hitRatePercent": 80,
+    "avgRecallPercent": 80,
+    "mrr": 0.8,
+    "avgNdcgAtK": 0.8,
+    "avgContextPrecision": 0.65,
+    "missedCases": [
+      {
+        "id": "ev-05",
+        "question": "How are paid calls blocked?",
+        "mode": "lexical",
+        "reason": "Natural-language synonym missed literal ALLOW_PAID_INFERENCE without dense embeddings"
+      },
+      {
+        "id": "ev-14",
+        "question": "Backend region?",
+        "mode": "none",
+        "reason": "No keyword overlap with 'asia-south1' / 'Cloud Run'"
+      },
+      {
+        "id": "ev-19",
+        "question": "Internal secret protection?",
+        "mode": "none",
+        "reason": "No keyword overlap with 'X-Internal-Secret'"
+      },
+      {
+        "id": "ev-21",
+        "question": "Unanswerable Mars SLA price?",
+        "mode": "hybrid",
+        "reason": "Intentionally unanswerable negative control (0 recall expected)"
+      }
+    ]
+  },
+  "compaction": {
+    "rawTokens": 6660,
+    "compactedTokens": 1127,
+    "reductionPercent": 83.1,
+    "truncated": true
+  },
+  "workflowConcurrency50": {
+    "requests": 50,
+    "errors": 0,
+    "totalWallMs": 3.31,
+    "throughputReqPerSec": 15105.7,
+    "p50Ms": 1.15,
+    "p95Ms": 1.83,
+    "p99Ms": 3.27,
+    "oomAmplificationBlocked": "50/50",
+    "oomCapChars": 32000
+  },
+  "playwrightUiSweep": {
+    "totalChecks": 63,
+    "routes": 21,
+    "viewports": ["1440x900", "768x1024", "390x844"],
+    "http200Count": 63,
+    "overflowXCount": 0,
+    "pageErrors": 0,
+    "nonVercelConsoleErrors": 0,
+    "workspaceAskFabVisible": 0,
+    "duplicateTitleSuffixCount": 0,
+    "bankGradeLeftovers": 0,
+    "actualCostZeroLeftovers": 0,
+    "lazyImgsNotYetScrolled": {
+      "home_desktop": 1,
+      "home_tablet": 5,
+      "home_mobile": 11,
+      "tools_mobile": 1
+    },
+    "visualFindings": [
+      "Workflow Studio React Flow canvas blank at initial 350ms load",
+      "Enterprise sidebar truncates 'Document Intellig...' and 'Model Engineerin...'",
+      "Agent Hub sidebar truncates 'AI Brand Mention Sna...'",
+      "RAG Sandbox mobile shows dual tab bar and clipped placeholder on 390px",
+      "Playground previously showed OpenRouter Free Router without non-confidential warning (fixed in modelRegistry.ts:137)"
+    ]
+  },
+  "modelRegistryCount": 7,
+  "fixesApplied": [
+    "src/lib/agent/rag/evalRunner.ts",
+    "src/app/api/tools/rag-search/route.ts",
+    "src/app/api/tools/rag-widgets/route.ts",
+    "src/lib/agent/rag/firestoreVectorStore.ts",
+    "src/lib/ai/gateway/modelRegistry.ts",
+    "tests/rag-eval-expanded.test.ts",
+    "tests/rag-search-widgets-bridge.test.ts"
+  ]
+}
