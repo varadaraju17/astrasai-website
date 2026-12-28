@@ -93,10 +93,10 @@ export async function writePersistentJson(
   return { ok: true, backend: 'local' };
 }
 
-export async function readPersistentJson<T>(
+export async function readPersistentJsonRaw<T>(
   key: string,
   options?: { failClosedInProd?: boolean }
-): Promise<{ ok: true; value: T | null } | { ok: false }> {
+): Promise<{ ok: true; value: T | null; raw: string | null } | { ok: false }> {
   const failClosed = options?.failClosedInProd ?? true;
   const redis = getValidatedRedisConfig();
 
@@ -108,33 +108,104 @@ export async function readPersistentJson<T>(
         signal: AbortSignal.timeout(1500),
       });
       if (!res.ok) {
-        return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+        return failClosed && isProductionLike()
+          ? { ok: false }
+          : { ok: true, value: null, raw: null };
       }
       const data = (await res.json()) as { result?: string | null; error?: unknown } | null;
       if (!data || data.error) {
-        return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+        return failClosed && isProductionLike()
+          ? { ok: false }
+          : { ok: true, value: null, raw: null };
       }
-      if (typeof data.result !== 'string') return { ok: true, value: null };
-      return { ok: true, value: JSON.parse(data.result) as T };
+      if (typeof data.result !== 'string') return { ok: true, value: null, raw: null };
+      return { ok: true, value: JSON.parse(data.result) as T, raw: data.result };
     } catch {
-      return failClosed && isProductionLike() ? { ok: false } : { ok: true, value: null };
+      return failClosed && isProductionLike()
+        ? { ok: false }
+        : { ok: true, value: null, raw: null };
     }
   } else if (failClosed && isProductionLike()) {
     return { ok: false };
   }
 
   const entry = localStore.get(key);
-  if (!entry) return { ok: true, value: null };
+  if (!entry) return { ok: true, value: null, raw: null };
   if (Date.now() >= entry.expiresAt) {
     localStore.delete(key);
-    return { ok: true, value: null };
+    return { ok: true, value: null, raw: null };
   }
   try {
-    return { ok: true, value: JSON.parse(entry.value) as T };
+    return { ok: true, value: JSON.parse(entry.value) as T, raw: entry.value };
   } catch {
     localStore.delete(key);
-    return { ok: true, value: null };
+    return { ok: true, value: null, raw: null };
   }
+}
+
+export async function readPersistentJson<T>(
+  key: string,
+  options?: { failClosedInProd?: boolean }
+): Promise<{ ok: true; value: T | null } | { ok: false }> {
+  const res = await readPersistentJsonRaw<T>(key, options);
+  if (!res.ok) return res;
+  return { ok: true, value: res.value };
+}
+
+/**
+ * Atomically deletes a persisted JSON record ONLY if its serialized value still matches
+ * `expectedSerialized` (Redis Lua compare-and-delete). Allows callers to read and validate
+ * all invariants before consuming a single-use HITL checkpoint.
+ */
+export async function deletePersistentJsonIfEquals(
+  key: string,
+  expectedSerialized: string,
+  options?: { failClosedInProd?: boolean }
+): Promise<{ ok: true; deleted: boolean } | { ok: false }> {
+  const failClosed = options?.failClosedInProd ?? true;
+  const redis = getValidatedRedisConfig();
+
+  if (redis) {
+    try {
+      const redisKey = `${getStatePrefix()}${key}`;
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['EVAL', RELEASE_LOCK_LUA, '1', redisKey, expectedSerialized]]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, deleted: false };
+      }
+      const rows = (await res.json()) as Array<{
+        result?: number | string;
+        error?: unknown;
+      }> | null;
+      if (!Array.isArray(rows) || !rows[0] || rows[0].error) {
+        return failClosed && isProductionLike() ? { ok: false } : { ok: true, deleted: false };
+      }
+      return { ok: true, deleted: Number(rows[0].result) === 1 };
+    } catch {
+      return failClosed && isProductionLike() ? { ok: false } : { ok: true, deleted: false };
+    }
+  } else if (failClosed && isProductionLike()) {
+    return { ok: false };
+  }
+
+  const entry = localStore.get(key);
+  if (!entry) return { ok: true, deleted: false };
+  if (Date.now() >= entry.expiresAt) {
+    localStore.delete(key);
+    return { ok: true, deleted: false };
+  }
+  if (entry.value !== expectedSerialized) {
+    return { ok: true, deleted: false };
+  }
+  localStore.delete(key);
+  return { ok: true, deleted: true };
 }
 
 export async function deletePersistentJson(key: string): Promise<void> {

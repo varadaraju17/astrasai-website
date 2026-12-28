@@ -141,10 +141,9 @@ describe('AI request reliability', () => {
       ok: false,
     });
     expect(models).toEqual([
-      'openai/gpt-oss-120b',
       'openai/gpt-oss-20b',
-      'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
     ]);
     resetInMemoryProviderBudgets();
     fetchStub.mockReset();
@@ -196,7 +195,6 @@ describe('AI request reliability', () => {
     const fetchStub = vi
       .fn()
       .mockResolvedValueOnce(sse(groqDelta(reply)))
-      .mockResolvedValueOnce(sse('[DONE]'))
       .mockResolvedValueOnce(sse(groqDelta(reply), '[DONE]'));
     vi.stubGlobal('fetch', fetchStub);
 
@@ -219,7 +217,7 @@ describe('AI request reliability', () => {
     const hit = await ask(request('/api/ask', question, '192.0.2.3'));
     expect(hit.headers.get('X-Cache')).toBe('HIT');
     expect(await hit.text()).toBe(reply);
-    expect(fetchStub).toHaveBeenCalledTimes(3);
+    expect(fetchStub).toHaveBeenCalledTimes(2);
   });
 
   it('admits a FastAPI-only demo and writes upstream tokens only to server-side usage', async () => {

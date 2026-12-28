@@ -51,7 +51,7 @@ export default function ObsidianHome() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div className="space-y-2">
               <p className="text-xs font-mono uppercase tracking-[0.16em] text-[#0C7C92]">
-                [03] · Agency Services
+                Agency Services
               </p>
               <h2 className="font-bold text-3xl sm:text-4xl tracking-[-0.035em] text-[#07212B]">
                 Shipped by engineers,{' '}
@@ -127,9 +127,6 @@ export default function ObsidianHome() {
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                      <span className="absolute bottom-2.5 left-3 px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-md border border-slate-200 font-mono text-[10px] font-bold text-slate-800">
-                        {s.num}
-                      </span>
                     </div>
                     <div className="p-5 flex flex-col flex-1 gap-2.5">
                       <span
@@ -163,7 +160,7 @@ export default function ObsidianHome() {
         <div className="max-w-[1260px] mx-auto px-5 sm:px-6 lg:px-8">
           <div className="max-w-xl mb-10 space-y-2">
             <p className="text-xs font-mono uppercase tracking-[0.16em] text-[#0C7C92]">
-              [04] · Why Astras AI
+              Why Astras AI
             </p>
             <h2 className="font-bold text-3xl sm:text-4xl tracking-[-0.035em] text-[#07212B]">
               Engineered for{' '}
@@ -203,7 +200,6 @@ export default function ObsidianHome() {
                       >
                         <Icon className="w-4 h-4" />
                       </span>
-                      <span className="text-[11px] font-mono text-[#5B7883]">{f.num}</span>
                     </div>
                     <h3 className="font-bold text-[#07212B] text-[15px] mb-1">{f.title}</h3>
                     <p className="text-[13px] text-[#466570] leading-relaxed">{f.desc}</p>
@@ -297,7 +293,7 @@ export default function ObsidianHome() {
         <div className="max-w-[1260px] mx-auto px-5 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 items-start">
           <div className="lg:col-span-5 space-y-6">
             <p className="text-xs font-mono uppercase tracking-[0.16em] text-[#0C7C92]">
-              [05] · Get Started
+              Get Started
             </p>
             <h2 className="font-bold text-3xl sm:text-5xl tracking-[-0.04em] text-[#07212B] leading-[1.06]">
               Ready to build something{' '}

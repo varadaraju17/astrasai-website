@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Copy, Download, Play, ShieldAlert, Sparkles } from 'lucide-react';
+import { Check, Copy, Download, Play, ShieldAlert, Sparkles } from 'lucide-react';
 
 interface PublicGatewayModel {
   id: string;
@@ -47,7 +47,12 @@ const PROMPT_TEMPLATES = [
   {
     label: 'RAG Citation Check',
     system: 'Answer strictly from supplied facts. State explicitly if information is missing.',
-    prompt: 'Compare free-tier rate limits vs production SLAs for AI customer support bots.',
+    prompt: `Supplied Facts:
+- [Doc 1] Standard support hours are Monday to Friday, 9:00 AM–6:00 PM IST.
+- [Doc 2] Free-tier API models enforce daily request limits and do not include an uptime SLA.
+- [Doc 3] Production SLAs require a dedicated key or provisioned capacity.
+
+Question: Compare free-tier rate limits vs production SLAs for AI customer support bots, and state whether weekend phone support is included.`,
   },
 ];
 
@@ -67,6 +72,8 @@ export function PlaygroundView() {
   const [loading, setLoading] = useState(false);
   const [resA, setResA] = useState<PlaygroundResult | null>(null);
   const [resB, setResB] = useState<PlaygroundResult | null>(null);
+  const [copiedCard, setCopiedCard] = useState<string | null>(null);
+  const [copyFailedCard, setCopyFailedCard] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -169,6 +176,25 @@ export function PlaygroundView() {
     URL.revokeObjectURL(url);
   }
 
+  const handleCopyResult = async (label: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyFailedCard(null);
+      setCopiedCard(label);
+      window.setTimeout(() => setCopiedCard((prev) => (prev === label ? null : prev)), 1500);
+    } catch {
+      setCopiedCard(null);
+      setCopyFailedCard(label);
+      window.setTimeout(() => setCopyFailedCard((prev) => (prev === label ? null : prev)), 2000);
+    }
+  };
+
+  const formatActualCost = (costUsd: number | null) => {
+    if (costUsd === null) return 'Untracked';
+    if (costUsd === 0) return '$0.00 (free-only policy)';
+    return `$${costUsd.toFixed(6)}`;
+  };
+
   const renderCard = (label: string, result: PlaygroundResult | null) => {
     if (!result) {
       return (
@@ -187,11 +213,22 @@ export function PlaygroundView() {
           {result.ok && (
             <button
               type="button"
-              onClick={() => void navigator.clipboard.writeText(result.text)}
+              onClick={() => void handleCopyResult(label, result.text)}
               className="inline-flex items-center gap-1 rounded-lg border border-[#07212B]/15 px-2.5 py-1 text-xs font-medium text-[#07212B] hover:bg-[#EDF4F6]"
             >
-              <Copy className="h-3.5 w-3.5" />
-              Copy
+              {copiedCard === label ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-700" />
+                  <span className="text-emerald-700">Copied</span>
+                </>
+              ) : copyFailedCard === label ? (
+                <span className="text-rose-700">Copy failed</span>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </>
+              )}
             </button>
           )}
         </div>
@@ -204,7 +241,9 @@ export function PlaygroundView() {
               <span>Latency: {result.latencyMs} ms</span>
               <span>Tokens: {result.totalTokens}</span>
               <span>Shadow API Value: ${result.shadowCostUsd.toFixed(6)}</span>
-              <span className="font-semibold text-[#0C7C92]">Actual Cost: ₹0</span>
+              <span className="font-semibold text-[#0C7C92]">
+                Actual Cost: {formatActualCost(result.actualCostUsd)}
+              </span>
             </div>
           </>
         ) : (
@@ -223,7 +262,7 @@ export function PlaygroundView() {
             Free-Tier Provider Availability
           </div>
           <span className="rounded-full bg-[#0C7C92]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0C7C92]">
-            {freeOnlyMode ? 'Strict ₹0 Free-Only Lock Active' : 'Custom Mode'}
+            {freeOnlyMode ? 'Free-Only Policy Lock Active' : 'Custom Mode'}
           </span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">

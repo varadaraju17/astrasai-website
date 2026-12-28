@@ -193,9 +193,14 @@ export default function DocStudioView() {
 
   const handleCopyMarkdown = async () => {
     if (!doc) return;
-    await navigator.clipboard.writeText(documentToMarkdown(doc));
-    setCopiedMd(true);
-    window.setTimeout(() => setCopiedMd(false), 1800);
+    setError('');
+    try {
+      await navigator.clipboard.writeText(documentToMarkdown(doc));
+      setCopiedMd(true);
+      window.setTimeout(() => setCopiedMd(false), 1800);
+    } catch {
+      setError('Could not copy Markdown to clipboard. Please copy it manually.');
+    }
   };
 
   const handleExport = async (format: ExportFormat) => {
@@ -227,6 +232,8 @@ export default function DocStudioView() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    } catch {
+      setError(`Network error while exporting ${format.toUpperCase()}. Please try again.`);
     } finally {
       setExporting('');
     }
@@ -383,7 +390,7 @@ export default function DocStudioView() {
                   Drop an image or click to browse
                 </p>
                 <p className="text-xs text-[#475569] mt-1">
-                  Invoices, receipts, whiteboards, or screenshots · PNG, JPG, WebP (up to 3 MB)
+                  Invoices, receipts, whiteboards, or screenshots · PNG, JPG, WebP (up to 2.2 MB)
                 </p>
               </div>
             )}

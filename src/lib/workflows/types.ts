@@ -86,6 +86,7 @@ export interface WorkflowRunResult {
   currency?: 'USD';
   costStatus?: 'policy_free_only' | 'estimated' | 'unknown';
   conflict?: boolean;
+  failureReason?: 'not_found' | 'conflict' | 'unavailable';
   totalTokensUsed: number;
   finalOutput: string;
   nodeLogs: WorkflowNodeLog[];

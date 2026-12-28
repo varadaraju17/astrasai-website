@@ -6,6 +6,7 @@ import {
   type RagAclTag,
   syncChunksToFirestoreVectors,
   upsertRagWorkspace,
+  WorkspaceLimitError,
   WorkspaceNotFoundError,
 } from '@/lib/agent/rag/firestoreVectorStore';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
@@ -149,11 +150,20 @@ export async function POST(req: Request) {
   });
 
   try {
+    const maxWorkspaces = parsed.data.workspaceId
+      ? undefined
+      : isAdmin
+        ? 50
+        : user.plan === 'pro'
+          ? 15
+          : 3;
+
     const ws = await upsertRagWorkspace({
       userId: user.uid,
       name: parsed.data.workspaceName,
       workspaceId: parsed.data.workspaceId,
       isAdmin,
+      maxWorkspaces,
     });
 
     const { syncedCount } = await syncChunksToFirestoreVectors({
@@ -176,6 +186,9 @@ export async function POST(req: Request) {
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err) {
+    if (err instanceof WorkspaceLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     if (err instanceof WorkspaceNotFoundError) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }

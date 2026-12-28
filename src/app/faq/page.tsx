@@ -10,7 +10,7 @@ const domain = 'https://astrasai.in';
 export const metadata: Metadata = {
   title: 'FAQ — Pricing, Timelines & AI Agency Questions',
   description:
-    "Get answers to common questions about Astras AI — Bangalore's leading AI agency. Learn about pricing, timelines, services, AI agents, and how we can help your business.",
+    'Get answers to common questions about Astras AI — a Bangalore-based AI engineering studio. Learn about pricing, timelines, services, AI agents, and how we can help your business.',
   keywords: [
     'Astras AI FAQ',
     'AI agency questions',
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     q: 'What is Astras AI and what services do you offer?',
-    a: "Astras AI is Bangalore's leading AI-powered technology agency. We offer AI-powered website development, mobile app development (Flutter & React Native), custom AI agent development, business automation, AI-enhanced digital marketing (SEO, SEM, SMM), startup MVP development, and personal services like academic project support and career mentorship.",
+    a: 'Astras AI is a Bangalore-based AI engineering studio. We offer AI-powered website development, mobile app development (Flutter & React Native), custom AI agent development, business automation, AI-enhanced digital marketing (SEO, SEM, SMM), startup MVP development, and personal services like academic project support and career mentorship.',
   },
   {
     q: 'How much does an AI website cost in Bangalore?',
@@ -41,7 +41,7 @@ const faqs = [
   },
   {
     q: 'What is an AI agent and how can it help my business?',
-    a: 'An AI agent is a software system that autonomously performs tasks like answering customer queries, qualifying leads, sending follow-up emails, and syncing data 24/7. Chatbots start at ₹25,000, Smart Agents at ₹75,000, and Full Automation at ₹2,00,000+ — reducing repetitive operational costs by up to 60%.',
+    a: 'An AI agent is a software system that autonomously performs tasks like answering customer queries, qualifying leads, sending follow-up emails, and syncing data 24/7. Chatbots start at ₹25,000, Smart Agents at ₹75,000, and Full Automation at ₹2,00,000+ — helping teams handle repetitive support and intake workflows.',
   },
   {
     q: 'How long does it take to build an AI-powered website?',
@@ -53,7 +53,7 @@ const faqs = [
   },
   {
     q: 'Does Astras AI work with startups?',
-    a: 'Yes. Our AI-accelerated Startup MVP service starts at ₹50,000 and delivers investor-ready prototypes in 3–6 weeks. We have helped 15+ startups launch and win their first customers.',
+    a: 'Yes. Our AI-accelerated Startup MVP service starts at ₹50,000 and delivers investor-ready prototypes in 3–6 weeks—covering full-stack Next.js or Flutter architecture, core AI workflows, and 30 days of free post-launch support.',
   },
   {
     q: 'Is Astras AI based in Bangalore?',
@@ -65,7 +65,7 @@ const faqs = [
   },
   {
     q: 'Can Astras AI help with SEO and digital marketing?',
-    a: 'Yes. Digital marketing and technical SEO plans start from ₹12,000/month (Growth ₹30,000/month, Dominance ₹75,000/month), typically showing measurable ranking lift within 60–90 days.',
+    a: 'Yes. Digital marketing and technical SEO plans start from ₹12,000/month (Growth ₹30,000/month, Dominance ₹75,000/month), covering technical audits, schema markup, keyword tracking, and weekly reporting.',
   },
   {
     q: 'What is the difference between Brahmastra AI and Sudarshana Chakra?',

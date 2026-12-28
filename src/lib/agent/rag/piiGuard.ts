@@ -65,8 +65,18 @@ export function isValidVerhoeff(raw: string): boolean {
 
 const SIMPLE_PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: string }> = [
   {
+    category: 'private_key',
+    re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+    placeholder: '[REDACTED_PRIVATE_KEY]',
+  },
+  {
+    category: 'jwt',
+    re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+    placeholder: '[REDACTED_JWT]',
+  },
+  {
     category: 'api_key',
-    re: /\b(?:sk-[a-zA-Z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gsk_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g,
+    re: /\b(?:sk-[a-zA-Z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gsk_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|cfat_[A-Za-z0-9_-]{20,}|xoxb[-_][A-Za-z0-9_-]{20,}|rk_live_[A-Za-z0-9]{16,})\b/g,
     placeholder: '[REDACTED_API_KEY]',
   },
   {
@@ -81,10 +91,14 @@ const SIMPLE_PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: st
   },
   {
     category: 'phone',
-    re: /(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\b[6-9]\d{9}\b)/g,
+    re: /(?<!\d)(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|[6-9]\d{9})(?!\d)/g,
     placeholder: '[REDACTED_PHONE]',
   },
 ];
+
+const XML_BOUNDARY_RE = /<\s*\/?\s*(?:sources|evidence|question|transcript)\s*>/gi;
+const INVISIBLE_UNICODE_RE =
+  /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\u034F\u180E\u00AD\uFEFF\u{E0000}-\u{E007F}]/gu;
 
 const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   {
@@ -105,7 +119,7 @@ const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   },
   {
     label: 'special_control_token',
-    re: /<\|(?:system|assistant|user|im_start|im_end)\|>|<\s*\/?\s*(?:system|developer|assistant)\s*>/i,
+    re: /<\|(?:system|assistant|user|im_start|im_end)\|>|<\s*\/?\s*(?:system|developer|assistant|sources|evidence|question|transcript)\s*>/i,
   },
   {
     label: 'system_role_prefix',
@@ -135,13 +149,15 @@ export function redactPiiText(
   let count = 0;
   const categories = new Set<string>();
 
-  // 1) API keys first (avoid phone/card regexes clipping digits inside keys)
-  const apiRule = SIMPLE_PII_PATTERNS[0];
-  const apiMatches = redacted.match(apiRule.re);
-  if (apiMatches && apiMatches.length > 0) {
-    count += apiMatches.length;
-    categories.add(apiRule.category);
-    redacted = redacted.replace(apiRule.re, apiRule.placeholder);
+  // 1) Private keys, JWTs, and API keys/tokens first (avoid phone/card regexes clipping tokens)
+  for (let i = 0; i < 3; i++) {
+    const rule = SIMPLE_PII_PATTERNS[i];
+    const matches = redacted.match(rule.re);
+    if (matches && matches.length > 0) {
+      count += matches.length;
+      categories.add(rule.category);
+      redacted = redacted.replace(rule.re, rule.placeholder);
+    }
   }
 
   // 2) Luhn-validated credit/debit card numbers
@@ -152,9 +168,9 @@ export function redactPiiText(
     return '[REDACTED_CARD]';
   });
 
-  // 3) Aadhaar numbers (context-labeled OR valid Verhoeff checksum)
+  // 3) Aadhaar numbers (spaced, hyphenated, or contiguous; context-labeled OR valid Verhoeff checksum)
   redacted = redacted.replace(
-    /(\b(?:aadhaar|aadhar|uidai|uid)\b[^\d\n]{0,16})?(\b\d{4}\s\d{4}\s\d{4}\b)/gi,
+    /(\b(?:aadhaar|aadhar|uidai|uid)\b[^\d\n]{0,16})?(\b\d{4}[\s-]\d{4}[\s-]\d{4}\b|\b\d{12}\b)/gi,
     (full, prefix: string | undefined, num: string) => {
       if (prefix || isValidVerhoeff(num)) {
         count += 1;
@@ -166,7 +182,7 @@ export function redactPiiText(
   );
 
   // 4) PAN, SSN, phone
-  for (let i = 1; i < SIMPLE_PII_PATTERNS.length; i++) {
+  for (let i = 3; i < SIMPLE_PII_PATTERNS.length; i++) {
     const rule = SIMPLE_PII_PATTERNS[i];
     const matches = redacted.match(rule.re);
     if (matches && matches.length > 0) {
@@ -198,9 +214,9 @@ export function redactPiiText(
  * Strips invisible zero-width control chars and flags override/exfiltration/role-hijack cues.
  */
 export function scanForPromptInjection(text: string): InjectionScanResult {
-  const zeroWidthRe = /[\u200B-\u200F\u202A-\u202E\uFEFF]/g;
-  const hasZeroWidth = zeroWidthRe.test(text);
-  const sanitizedText = text.replace(zeroWidthRe, '');
+  INVISIBLE_UNICODE_RE.lastIndex = 0;
+  const hasZeroWidth = INVISIBLE_UNICODE_RE.test(text);
+  let sanitizedText = text.replace(INVISIBLE_UNICODE_RE, '');
   const flags: string[] = [];
 
   if (hasZeroWidth) flags.push('hidden_unicode');
@@ -209,6 +225,7 @@ export function scanForPromptInjection(text: string): InjectionScanResult {
       flags.push(rule.label);
     }
   }
+  sanitizedText = sanitizedText.replace(XML_BOUNDARY_RE, '');
 
   return {
     safe: flags.length === 0,

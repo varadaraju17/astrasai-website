@@ -3,13 +3,13 @@ import { getOptionalAuthUser } from '@/lib/auth/session';
 import {
   handleMcpJsonRpc,
   MCP_PROTOCOL_VERSION,
-  MCP_SERVER_INFO,
   SUPPORTED_MCP_PROTOCOL_VERSIONS,
 } from '@/lib/agent/mcp/server';
-import { listRegisteredTools } from '@/lib/agent/tools/registry';
 import {
+  forbiddenOriginResponse,
   getClientIp,
   getRequestId,
+  isAllowedOrigin,
   payloadTooLargeResponse,
   rateLimitedResponse,
   readJsonWithLimit,
@@ -17,27 +17,23 @@ import {
 import { checkRateLimit } from '@/lib/security/rateLimit';
 
 const MAX_MCP_BODY_BYTES = 256 * 1024;
+const MAX_MCP_BATCH_RATE_UNITS = 10;
 
 export async function GET() {
-  const publicTools = listRegisteredTools({ mcpOnly: true, zeroCostOnly: true }).map((t) => ({
-    name: t.id,
-    title: t.title,
-    description: t.description,
-    costTier: t.costTier,
-    readOnly: t.sideEffect === 'read',
-  }));
-  return NextResponse.json(
-    {
-      ...MCP_SERVER_INFO,
-      stateless: true,
-      transport: 'streamable-http-jsonrpc',
-      tools: publicTools,
+  return new NextResponse(null, {
+    status: 405,
+    headers: {
+      Allow: 'POST',
+      'Cache-Control': 'no-store',
     },
-    { headers: { 'Cache-Control': 'no-store' } }
-  );
+  });
 }
 
 export async function POST(req: Request) {
+  if (req.headers.has('origin') && !isAllowedOrigin(req)) {
+    return forbiddenOriginResponse('MCP request origin is not permitted.');
+  }
+
   const protocolHeader = req.headers.get('mcp-protocol-version')?.trim();
   if (
     protocolHeader &&
@@ -75,11 +71,25 @@ export async function POST(req: Request) {
         );
   }
 
+  // Charge remaining units for JSON-RPC batches (1st unit already charged above)
+  if (Array.isArray(body.data) && body.data.length > 1) {
+    const extraUnits = Math.min(MAX_MCP_BATCH_RATE_UNITS, body.data.length) - 1;
+    const batchLimit = await checkRateLimit('mcp-http', ip, 30, 60, req.signal, {
+      failClosed: true,
+      units: extraUnits,
+    });
+    if (!batchLimit.ok) {
+      return rateLimitedResponse('Too many MCP requests. Please slow down.', batchLimit.retryAfter);
+    }
+  }
+
+  const negotiatedVersion = protocolHeader || MCP_PROTOCOL_VERSION;
   const user = await getOptionalAuthUser(req).catch(() => null);
   const result = await handleMcpJsonRpc(body.data, {
     requestId: getRequestId(req),
     userId: user && !user.disabled ? user.uid : undefined,
     signal: req.signal,
+    protocolVersion: negotiatedVersion,
   });
 
   if (result.status === 202 || result.body === null) {
@@ -87,7 +97,7 @@ export async function POST(req: Request) {
       status: 202,
       headers: {
         'Cache-Control': 'no-store',
-        'Mcp-Protocol-Version': protocolHeader || MCP_PROTOCOL_VERSION,
+        'Mcp-Protocol-Version': negotiatedVersion,
       },
     });
   }
@@ -96,7 +106,7 @@ export async function POST(req: Request) {
     status: result.status,
     headers: {
       'Cache-Control': 'no-store',
-      'Mcp-Protocol-Version': protocolHeader || MCP_PROTOCOL_VERSION,
+      'Mcp-Protocol-Version': negotiatedVersion,
     },
   });
 }

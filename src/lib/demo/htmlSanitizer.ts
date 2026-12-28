@@ -3,7 +3,7 @@ const ALLOWED_LINK_HREF_RE =
   /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)(?:[/?#].*)?$/i;
 const UNSAFE_URI_RE = /^(?:javascript|vbscript):|^data:\s*text\/html/i;
 const DANGEROUS_INLINE_SCRIPT_RE =
-  /\b(?:document\.cookie|fetch\s*\(|XMLHttpRequest|eval\s*\(|new\s+Function\s*\(|Function\s*\(|window\.top|parent\.location|top\.location|location\.(?:href\s*=|replace\s*\(|assign\s*\()|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|import\s*\()/i;
+  /\b(?:document\.cookie|document\.write\s*\(|fetch\s*\(|XMLHttpRequest|eval\s*\(|new\s+Function\s*\(|Function\s*\(|window\.top|window\.open\s*\(|window\s*\[\s*['"]|parent\.location|top\.location|location\s*=|location\.(?:href\s*=|replace\s*\(|assign\s*\()|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|import\s*\()/i;
 
 function decodeAttrEntities(value: string): string {
   return value
@@ -84,16 +84,16 @@ export function sanitizeGeneratedHtml(rawHtml: string): string {
     return ALLOWED_LINK_HREF_RE.test(href) ? full : '';
   });
 
-  // Strip remote tracking images (allow inline SVG and raster data:image URIs only)
+  // Strip remote tracking images and SVG data URIs (allow raster data:image URIs only)
   html = html.replace(/<img\b([^>]*)>/gi, (full, attrs: string) => {
-    const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>/]+))/i);
     if (!srcMatch) return '';
     const src = (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? '').trim();
-    return /^data:image\/(?:svg\+xml|png|jpeg|webp);/i.test(src) ? full : '';
+    return /^data:image\/(?:png|jpeg|webp);/i.test(src) ? full : '';
   });
 
-  // Strip ALL inline event handler attributes (on*) — double-quoted, single-quoted, or unquoted
-  html = html.replace(/\s+on[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Strip ALL inline event handler attributes (on*) — space or slash-delimited, quoted or unquoted
+  html = html.replace(/(?:\s|\/)on[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>/]+)/gi, '');
 
   // Strip external url() / @import inside inline style attributes
   html = html.replace(

@@ -31,6 +31,7 @@ function statusColor(status?: NodeRunStatus): string {
   if (status === 'ok') return '#0C7C92';
   if (status === 'recovered') return '#059669';
   if (status === 'awaiting_approval') return '#C97A1B';
+  if (status === 'skipped') return '#64748B';
   if (status === 'failed') return '#BE123C';
   return 'rgba(7, 33, 43, 0.22)';
 }
@@ -134,12 +135,40 @@ export function WorkflowStudioView() {
         id: e.id,
         source: e.source,
         target: e.target,
+        label: e.label,
+        labelStyle: { fill: '#07212B', fontSize: 11, fontWeight: 600 },
+        labelBgStyle: { fill: '#EFF5F7', fillOpacity: 0.92 },
         selected: selectedEdgeIds.includes(e.id),
         animated: running,
         style: { stroke: '#0C7C92', strokeWidth: 2 },
       })),
     [workflow.edges, running, selectedEdgeIds]
   );
+
+  const selectedNode = useMemo(
+    () =>
+      selectedNodeIds.length === 1
+        ? (workflow.nodes.find((n) => n.id === selectedNodeIds[0]) ?? null)
+        : null,
+    [workflow.nodes, selectedNodeIds]
+  );
+
+  const updateSelectedNodeData = (
+    patch: Partial<{
+      label: string;
+      prompt: string;
+      template: string;
+      conditionContains: string;
+    }>
+  ) => {
+    if (!selectedNode) return;
+    setWorkflow((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((n) =>
+        n.id === selectedNode.id ? { ...n, data: { ...n.data, ...patch } } : n
+      ),
+    }));
+  };
 
   const onNodesChange: OnNodesChange<Node> = useCallback(
     (changes: NodeChangeset<Node>) => {
@@ -264,9 +293,12 @@ export function WorkflowStudioView() {
         body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as WorkflowRunResult & { error?: string };
-      if (!res.ok && !data.nodeLogs) {
+      if (!res.ok && !Array.isArray(data.nodeLogs) && !data.finalOutput) {
         setError(data.error || `Workflow run failed (HTTP ${res.status}).`);
         return;
+      }
+      if (!res.ok && data.error) {
+        setError(data.error);
       }
       setResult(data);
       setHistory((prev) => [data, ...prev].slice(0, 5));
@@ -351,6 +383,67 @@ export function WorkflowStudioView() {
           <Controls />
         </ReactFlow>
       </section>
+
+      {selectedNode && (
+        <section className="rounded-2xl border border-[#0C7C92]/25 bg-[#EDF4F6]/60 p-4 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#0C7C92]">
+            Edit Selected Node · {selectedNode.id} ({selectedNode.type})
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-[#3A535E]">
+              Label
+              <input
+                type="text"
+                maxLength={80}
+                value={selectedNode.data.label}
+                onChange={(e) => updateSelectedNodeData({ label: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-1.5 text-xs text-[#07212B]"
+              />
+            </label>
+            {selectedNode.type === 'conditional' && (
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Condition Contains
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={selectedNode.data.conditionContains ?? ''}
+                  onChange={(e) => updateSelectedNodeData({ conditionContains: e.target.value })}
+                  placeholder="e.g. refund"
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-1.5 text-xs text-[#07212B]"
+                />
+              </label>
+            )}
+            {(selectedNode.type === 'ai_model' || selectedNode.type === 'agent') && (
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Prompt
+                <input
+                  type="text"
+                  maxLength={2000}
+                  value={selectedNode.data.prompt ?? ''}
+                  onChange={(e) => updateSelectedNodeData({ prompt: e.target.value })}
+                  placeholder="Instructions for this node..."
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-1.5 text-xs text-[#07212B]"
+                />
+              </label>
+            )}
+            {(selectedNode.type === 'transform' ||
+              selectedNode.type === 'notification' ||
+              selectedNode.type === 'output') && (
+              <label className="block text-xs font-semibold text-[#3A535E]">
+                Template
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={selectedNode.data.template ?? ''}
+                  onChange={(e) => updateSelectedNodeData({ template: e.target.value })}
+                  placeholder="e.g. Summary: {{input}}"
+                  className="mt-1 w-full rounded-xl border border-[#07212B]/15 bg-white px-3 py-1.5 text-xs text-[#07212B]"
+                />
+              </label>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4 rounded-2xl border border-[#07212B]/10 bg-white/80 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -464,8 +557,14 @@ export function WorkflowStudioView() {
             ))}
           </ol>
 
-          {result.status === 'completed' && (
-            <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border border-[#07212B]/10 bg-white p-3 font-sans text-xs text-[#07212B]">
+          {result.status !== 'awaiting_approval' && result.finalOutput && (
+            <pre
+              className={`max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border p-3 font-sans text-xs ${
+                result.status === 'failed' || result.conflict
+                  ? 'border-rose-200 bg-rose-50/70 text-rose-900'
+                  : 'border-[#07212B]/10 bg-white text-[#07212B]'
+              }`}
+            >
               {result.finalOutput}
             </pre>
           )}

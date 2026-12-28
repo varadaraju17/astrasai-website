@@ -2,10 +2,14 @@ import { getAdminDb } from '@/lib/firebase/admin';
 import {
   AUDIT_GENESIS_HASH,
   appendAuditInTransaction,
-  appendWorkspaceAuditLog,
+  computeAuditEntryHash,
   verifyAuditChain,
 } from '@/lib/workspace/auditLog';
-import { canRemoveWorkspaceMember } from '@/lib/workspace/rbac';
+import {
+  canAssignWorkspaceRole,
+  canRemoveWorkspaceMember,
+  hasWorkspacePermission,
+} from '@/lib/workspace/rbac';
 import {
   DEFAULT_FREE_WORKSPACE_QUOTA,
   type OrgRecord,
@@ -29,6 +33,13 @@ function slugify(name: string): string {
     .slice(0, 40);
   return base || 'workspace';
 }
+
+const WORKSPACE_ROLE_RANK: Record<WorkspaceRole, number> = {
+  viewer: 1,
+  editor: 2,
+  admin: 3,
+  owner: 4,
+};
 
 function memberDocId(workspaceId: string, userId: string): string {
   return `${workspaceId}__${userId}`;
@@ -111,21 +122,31 @@ export async function createWorkspaceWithOrg(params: {
     createdAt: now,
   };
 
-  const batch = db.batch();
-  batch.set(orgRef, org);
-  batch.set(wsRef, { ...workspace, auditSeq: 0, auditLastHash: AUDIT_GENESIS_HASH });
-  batch.set(memberRef, member);
-  await batch.commit();
-
-  await appendWorkspaceAuditLog({
+  const auditRef = db.collection('workspace_audit_logs').doc();
+  const auditInput = {
+    seq: 1,
     orgId: org.id,
     workspaceId: workspace.id,
     actorUid: params.ownerUid,
-    actorEmail: params.ownerEmail,
+    actorEmail: params.ownerEmail.slice(0, 160),
     action: 'workspace.created',
-    target: workspace.id,
-    details: `Created workspace "${workspace.name}"`,
-  });
+    target: workspace.id.slice(0, 160),
+    details: `Created workspace "${workspace.name}"`.slice(0, 300),
+    prevHash: AUDIT_GENESIS_HASH,
+    createdAt: now,
+  };
+  const initialAudit: WorkspaceAuditEntry = {
+    id: auditRef.id,
+    ...auditInput,
+    hash: computeAuditEntryHash(auditInput),
+  };
+
+  const batch = db.batch();
+  batch.set(orgRef, org);
+  batch.set(wsRef, { ...workspace, auditSeq: 1, auditLastHash: initialAudit.hash });
+  batch.set(memberRef, member);
+  batch.set(auditRef, initialAudit);
+  await batch.commit();
 
   return { workspace, org, role: 'owner' };
 }
@@ -228,6 +249,7 @@ export async function upsertWorkspaceMember(params: {
   userId: string;
   email: string;
   role: Exclude<WorkspaceRole, 'owner'>;
+  isPlatformAdmin?: boolean;
 }): Promise<
   | { ok: true; member: WorkspaceMemberRecord; created: boolean }
   | { ok: false; status: number; error: string }
@@ -235,7 +257,11 @@ export async function upsertWorkspaceMember(params: {
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable.');
 
+  const isPlatformAdmin = Boolean(params.isPlatformAdmin);
   const wsRef = db.collection('workspaces').doc(params.workspace.id);
+  const actorMemberRef = db
+    .collection('workspace_members')
+    .doc(memberDocId(params.workspace.id, params.actorUid));
   const id = memberDocId(params.workspace.id, params.userId);
   const memberRef = db.collection('workspace_members').doc(id);
   const membersQuery = db
@@ -243,17 +269,37 @@ export async function upsertWorkspaceMember(params: {
     .where('workspaceId', '==', params.workspace.id);
 
   return db.runTransaction(async (tx) => {
-    const [wsSnap, existing, countSnap] = await Promise.all([
+    const [wsSnap, actorSnap, existing, countSnap] = await Promise.all([
       tx.get(wsRef),
+      tx.get(actorMemberRef),
       tx.get(memberRef),
       tx.get(membersQuery.count()),
     ]);
     if (!wsSnap.exists) {
       return { ok: false as const, status: 404, error: 'Workspace not found.' };
     }
+    if (!actorSnap.exists && !isPlatformAdmin) {
+      return { ok: false as const, status: 403, error: 'Forbidden.' };
+    }
+    const actorRole: WorkspaceRole = actorSnap.exists
+      ? ((actorSnap.data() as WorkspaceMemberRecord).role ?? 'viewer')
+      : 'admin';
+    if (!isPlatformAdmin && !canAssignWorkspaceRole(actorRole, params.role)) {
+      return { ok: false as const, status: 403, error: 'Insufficient role to assign member.' };
+    }
     const wsData = wsSnap.data() as WorkspaceRecord;
-    if (existing.exists && (existing.data() as WorkspaceMemberRecord).role === 'owner') {
-      return { ok: false as const, status: 403, error: 'Cannot overwrite workspace owner role.' };
+    if (existing.exists) {
+      const existingRole = (existing.data() as WorkspaceMemberRecord).role;
+      if (existingRole === 'owner') {
+        return { ok: false as const, status: 403, error: 'Cannot overwrite workspace owner role.' };
+      }
+      if (!isPlatformAdmin && WORKSPACE_ROLE_RANK[existingRole] >= WORKSPACE_ROLE_RANK[actorRole]) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: 'Insufficient rank to modify a peer or higher-role member.',
+        };
+      }
     }
     const currentCount = countSnap.data().count;
     if (!existing.exists && currentCount >= wsData.quota.maxMembers) {
@@ -297,24 +343,42 @@ export async function removeWorkspaceMember(params: {
   actorEmail: string;
   actorRole: WorkspaceRole;
   targetUserId: string;
+  isPlatformAdmin?: boolean;
 }): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const db = getAdminDb();
   if (!db) throw new Error('Database unavailable.');
 
+  const isPlatformAdmin = Boolean(params.isPlatformAdmin);
   const wsRef = db.collection('workspaces').doc(params.workspace.id);
+  const actorMemberRef = db
+    .collection('workspace_members')
+    .doc(memberDocId(params.workspace.id, params.actorUid));
   const memberRef = db
     .collection('workspace_members')
     .doc(memberDocId(params.workspace.id, params.targetUserId));
 
   return db.runTransaction(async (tx) => {
-    const [wsSnap, snap] = await Promise.all([tx.get(wsRef), tx.get(memberRef)]);
+    const [wsSnap, actorSnap, snap] = await Promise.all([
+      tx.get(wsRef),
+      tx.get(actorMemberRef),
+      tx.get(memberRef),
+    ]);
     if (!wsSnap.exists) return { ok: false as const, status: 404, error: 'Workspace not found.' };
+    if (!actorSnap.exists && !isPlatformAdmin) {
+      return { ok: false as const, status: 403, error: 'Forbidden.' };
+    }
+    const effectiveActorRole: WorkspaceRole = actorSnap.exists
+      ? ((actorSnap.data() as WorkspaceMemberRecord).role ?? 'viewer')
+      : 'admin';
+    if (!isPlatformAdmin && !hasWorkspacePermission(effectiveActorRole, 'members:manage')) {
+      return { ok: false as const, status: 403, error: 'Forbidden.' };
+    }
     if (!snap.exists) return { ok: false as const, status: 400, error: 'Member not found.' };
     const target = snap.data() as WorkspaceMemberRecord;
     if (target.role === 'owner') {
       return { ok: false as const, status: 400, error: 'Workspace owner cannot be removed.' };
     }
-    if (!canRemoveWorkspaceMember(params.actorRole, target.role)) {
+    if (!isPlatformAdmin && !canRemoveWorkspaceMember(effectiveActorRole, target.role)) {
       return {
         ok: false as const,
         status: 403,
@@ -361,23 +425,31 @@ export async function listWorkspaceAuditEntries(
   const entries = pageDocs.map((d) => d.data() as WorkspaceAuditEntry);
   const nextAfterSeq = hasMore && entries.length > 0 ? entries[entries.length - 1].seq : null;
 
-  // Verify full chain from seq 1; for paged slices verify consecutive prevHash & seq continuity.
+  // Verify full chain from seq 1; for paged slices recompute SHA-256 hashes and check continuity.
   let integrity = verifyAuditChain(entries);
   if (typeof options?.afterSeq === 'number' && options.afterSeq > 0) {
     let valid = true;
     let brokenAtSeq: number | undefined;
     let reason: string | undefined;
-    for (let i = 1; i < entries.length; i++) {
-      if (entries[i].seq !== entries[i - 1].seq + 1) {
-        valid = false;
-        brokenAtSeq = entries[i].seq;
-        reason = `Sequence gap inside page: expected ${entries[i - 1].seq + 1}, found ${entries[i].seq}`;
-        break;
+    for (let i = 0; i < entries.length; i++) {
+      if (i > 0) {
+        if (entries[i].seq !== entries[i - 1].seq + 1) {
+          valid = false;
+          brokenAtSeq = entries[i].seq;
+          reason = `Sequence gap inside page: expected ${entries[i - 1].seq + 1}, found ${entries[i].seq}`;
+          break;
+        }
+        if (entries[i].prevHash !== entries[i - 1].hash) {
+          valid = false;
+          brokenAtSeq = entries[i].seq;
+          reason = 'prevHash mismatch inside page';
+          break;
+        }
       }
-      if (entries[i].prevHash !== entries[i - 1].hash) {
+      if (entries[i].hash !== computeAuditEntryHash(entries[i])) {
         valid = false;
         brokenAtSeq = entries[i].seq;
-        reason = 'prevHash mismatch inside page';
+        reason = 'entry hash mismatch';
         break;
       }
     }

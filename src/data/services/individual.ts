@@ -69,7 +69,7 @@ export const individualServices: ServiceData[] = [
     title: 'ATS-Optimized Profile Makeover',
     desc: 'Bypass screening algorithms with advanced AI-optimized resumes and high-visibility LinkedIn profiles designed to attract elite corporate recruiters.',
     benefit: 'Recruiter Visibility Multiplier',
-    example: 'Resumes engineered to achieve 98% compatibility with top ATS platforms.',
+    example: 'Resumes structured and keyword-aligned for standard ATS parsers.',
     image: '/services/ai_profile_porcelain_v2.webp',
     details: {
       extendedDesc:
@@ -131,7 +131,7 @@ export const individualServices: ServiceData[] = [
     title: 'Direct Tech Career Mentorship',
     desc: 'Accelerate your transition into tech with dynamic mock interview practices, personalized skill-gap roadmaps, and warm recruiter network connections.',
     benefit: 'Elite Placement Pathways',
-    example: 'Securing senior developer placements with average salary hikes exceeding 45%.',
+    example: 'Structured mock interviews, system design prep, and personalized career roadmaps.',
     image: '/services/ai_career_porcelain_v2.webp',
     details: {
       extendedDesc:

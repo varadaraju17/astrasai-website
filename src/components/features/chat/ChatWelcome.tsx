@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Cpu, Globe, GraduationCap, Rocket, Sparkles } from 'lucide-react';
+import { Code2, Cpu, Globe, Layers, Sparkles } from 'lucide-react';
 
 const QUICK_CARDS = [
   {
@@ -18,16 +18,16 @@ const QUICK_CARDS = [
     prompt: 'Tell me about your Custom AI Agents and benefits.',
   },
   {
-    icon: Rocket,
-    title: 'Startup MVP',
-    subtitle: 'Go from idea to launch fast',
-    prompt: 'How does your Startup MVP Acceleration work?',
+    icon: Layers,
+    title: 'Scope a SaaS MVP',
+    subtitle: 'Architecture, stack & milestones',
+    prompt: 'Help me scope a B2B SaaS MVP with auth, billing, and a clear 4-week milestone plan.',
   },
   {
-    icon: GraduationCap,
-    title: 'Career & Academic',
-    subtitle: 'Sudarshana Chakra mentorship',
-    prompt: 'What does Sudarshana Chakra include?',
+    icon: Code2,
+    title: 'Debug a Next.js API',
+    subtitle: 'Route handlers, streaming & errors',
+    prompt: 'Help me debug a Next.js App Router API route that returns intermittent 500 errors.',
   },
 ];
 
@@ -42,12 +42,12 @@ export default function ChatWelcome({
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center text-center pt-4 pb-2 space-y-6"
     >
-      <div className="w-16 h-16 rounded-3xl bg-[#3B82F6]/15 border border-[#60A5FA]/35 flex items-center justify-center">
-        <Sparkles className="w-7 h-7 text-[#1D4ED8]" />
+      <div className="w-16 h-16 rounded-3xl bg-[#0C7C92]/10 border border-[#18C4D8]/35 flex items-center justify-center">
+        <Sparkles className="w-7 h-7 text-[#0C7C92]" />
       </div>
 
       <div className="space-y-2 max-w-md">
-        <h3 className="text-xl font-display font-bold text-[#0F172A]">How can I help you today?</h3>
+        <h3 className="text-xl font-display font-bold text-[#07212B]">How can I help you today?</h3>
         <p className="text-[13.5px] text-slate-600 leading-relaxed">
           Ask about Astras AI services, pricing, and timelines—or ask any coding, strategy, or
           general question.
@@ -62,13 +62,13 @@ export default function ChatWelcome({
               key={card.title}
               type="button"
               onClick={() => onSelectPrompt(card.prompt)}
-              className="group/card p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-[#3B82F6]/40 transition-all duration-200 flex items-start gap-3"
+              className="group/card p-3.5 rounded-2xl bg-[#EDF4F6]/60 hover:bg-[#EDF4F6] border border-[#07212B]/10 hover:border-[#0C7C92]/40 transition-all duration-200 flex items-start gap-3"
             >
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 group-hover/card:border-slate-200 transition-colors">
-                <Icon className="w-4 h-4 text-[#2563EB]" />
+              <div className="p-2 rounded-xl bg-white border border-[#07212B]/10 group-hover/card:border-[#0C7C92]/30 transition-colors">
+                <Icon className="w-4 h-4 text-[#0C7C92]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-[#0F172A] group-hover/card:text-[#1D4ED8] transition-colors">
+                <p className="text-[13px] font-semibold text-[#07212B] group-hover/card:text-[#0C7C92] transition-colors">
                   {card.title}
                 </p>
                 <p className="text-[11.5px] text-slate-600 truncate">{card.subtitle}</p>

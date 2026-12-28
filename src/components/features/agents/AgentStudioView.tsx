@@ -526,8 +526,21 @@ export function AgentStudioView() {
 
           {result.status === 'completed' && (
             <div className="rounded-xl border border-[#07212B]/10 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#0C7C92]">
-                Verified Output ({result.modelId})
+              <p
+                className={`text-xs font-semibold uppercase tracking-wide ${
+                  result.verification?.status === 'verified'
+                    ? 'text-[#0C7C92]'
+                    : result.verification
+                      ? 'text-amber-700'
+                      : 'text-[#4B6470]'
+                }`}
+              >
+                {result.verification?.status === 'verified'
+                  ? 'Verified Output'
+                  : result.verification
+                    ? 'Needs Review'
+                    : 'Unverified Output'}{' '}
+                ({result.modelId})
               </p>
               <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed text-[#07212B]">
                 {result.answer}

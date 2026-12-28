@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
 import {
   isValidEmbeddingVector,
@@ -258,11 +259,18 @@ export async function POST(req: Request) {
         signal: AbortSignal.timeout(12_000),
       }
     );
+    if (!embRes.ok) {
+      void embRes.body?.cancel().catch(() => {});
+      return NextResponse.json(
+        { error: 'Could not search knowledge base.' },
+        { status: 502, headers: corsHeaders(origin) }
+      );
+    }
     const embData = (await embRes.json().catch(() => null)) as {
       embedding?: { values?: number[] };
     } | null;
     const rawVec = embData?.embedding?.values;
-    if (!embRes.ok || !isValidEmbeddingVector(rawVec)) {
+    if (!isValidEmbeddingVector(rawVec)) {
       return NextResponse.json(
         { error: 'Could not search knowledge base.' },
         { status: 502, headers: corsHeaders(origin) }
@@ -350,14 +358,21 @@ export async function POST(req: Request) {
       }
     );
 
-    const ansData = (await answerRes.json().catch(() => null)) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
-        totalTokenCount?: number;
-      };
-    } | null;
+    if (!answerRes.ok) {
+      void answerRes.body?.cancel().catch(() => {});
+    }
+    const ansData = answerRes.ok
+      ? ((await answerRes.json().catch(() => null)) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+          }>;
+          usageMetadata?: {
+            promptTokenCount?: number;
+            candidatesTokenCount?: number;
+            totalTokenCount?: number;
+          };
+        } | null)
+      : null;
 
     const totalTokens = Number(ansData?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
@@ -379,10 +394,7 @@ export async function POST(req: Request) {
       .catch(() => {});
 
     const rawAnswer =
-      ansData?.candidates?.[0]?.content?.parts
-        ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
-        .join('')
-        .trim() ||
+      extractGeminiText(ansData).trim() ||
       "I couldn't generate an answer right now. Please leave your contact details below.";
 
     const verification = verifyAnswerCitations(

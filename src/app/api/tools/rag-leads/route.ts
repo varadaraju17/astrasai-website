@@ -167,6 +167,12 @@ export async function POST(req: Request) {
       { headers: { 'Cache-Control': 'no-store' } }
     );
   }
+  if (dedup === 'unavailable') {
+    return NextResponse.json(
+      { error: 'Service temporarily unavailable. Please try again shortly.' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
 
   const ownerUid = String(widget.userId || '');
   const workspaceId = String(widget.workspaceId || '');

@@ -32,10 +32,10 @@ The following capabilities require dedicated GPUs or isolated browser VMs outsid
 
 ## 5. Functional, UX & Data-Model Gaps
 
-- **Workflow Nodes (`src/lib/workflows/engine.ts`):** `http_request` is blocked until per-workspace origin allowlists exist; `notification` outputs drafts only; `loop` runs bounded template iterations without dynamic subgraph branching; `conditional` evaluates conditions linearly without edge-skipping branches; React Flow canvas editing (`onNodesChange`/`onEdgesChange`/`onConnect`) is not yet wired.
+- **Workflow Nodes (`src/lib/workflows/engine.ts`):** `http_request` is blocked until per-workspace origin allowlists exist; `notification` outputs drafts only; `loop` runs bounded template iterations without dynamic subgraph branching; `conditional` evaluates conditions linearly without edge-skipping branches. (`WorkflowStudioView.tsx` supports interactive React Flow canvas editing via `onNodesChange`, `onEdgesChange`, and `onConnect`.)
 - **Evaluations:** Deterministic RAG metrics and 7-probe security checks run live, while **LLM-as-a-judge**, pairwise judge scoring, trajectory evals, and saved golden datasets in Studio remain `PLANNED`.
 - **Workspace vs RAG Tenancy:** Legacy `rag_workspaces` collections are not yet unified under Phase 1 enterprise `workspaces`.
-- **Dark Mode:** Aurora Porcelain light theme is canonical today (`0` `dark:` classes across `src/`); the `dark_mode` feature flag is reserved for future CSS variable implementation.
+- **Dark Mode:** Public marketing pages retain the canonical Aurora Porcelain light theme, while `/workspace/**` supports an opt-in dark-mode toggle via `[data-theme='dark']` CSS tokens in `WorkspaceShell.tsx` and `src/styles/globals.css` (global `dark_mode` flag defaults to `false`).
 - **Orphaned Helpers:** `docVersioning.ts` and parts of `observability/metrics.ts` have limited/pending UI wiring.
 
 ## 6. Security, Hosting & Supply-Chain Trade-Offs

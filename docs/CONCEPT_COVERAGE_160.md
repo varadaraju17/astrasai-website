@@ -1,8 +1,14 @@
 # Astras AI — 160-Concept Engineering Coverage Matrix
 
-Last updated: **Sprint 1 (2026-12-26)** on `staging` (`e6d1240` + Sprint 1 working tree).
+Last updated: **2026-12-28** on `staging` (synced with `docs/concepts-160.json`, commit `47547b3`).
 
 **Status codes:** `VERIFIED` (code + automated/CI evidence) · `UNVERIFIED` (implemented, pending live staging check) · `LAB` (reproducible local experiment) · `SIM` (explicitly labeled simulation) · `PLANNED` (roadmap) · `BLOCKED` (hardware/free-tier limit).
+
+## Summary Counts (`docs/concepts-160.json` SSOT)
+
+| VERIFIED | UNVERIFIED | LAB | SIM | PLANNED | BLOCKED | Total |
+| -------: | ---------: | --: | --: | ------: | ------: | ----: |
+|       35 |         61 |  11 |   3 |      47 |       3 |   160 |
 
 > Item #60 combines `MRR & nDCG` to preserve the 20-item block numbering (`1–20` … `141–160`).
 

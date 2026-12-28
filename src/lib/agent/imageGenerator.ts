@@ -1,4 +1,6 @@
 import sharp from 'sharp';
+import { redactPiiText } from '@/lib/agent/rag/piiGuard';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import {
   GEMINI_USAGE_FIELDS,
   logAiTelemetry,
@@ -58,16 +60,17 @@ async function enhanceVisualPrompt(
   });
   if (!budget.ok) return rawPrompt;
 
+  const safePrompt = redactPiiText(rawPrompt).redactedText;
   const isLogo = effectiveStyle === 'logo';
   const isPoster = effectiveStyle === 'poster';
-  const hasQuotedText = /"[^"]+"|'[^']+'/.test(rawPrompt);
+  const hasQuotedText = /"[^"]+"|'[^']+'/.test(safePrompt);
   const expectsText = isLogo || isPoster || hasQuotedText;
 
   const instruction = isLogo
-    ? `You are a world-class brand identity designer (Pentagram / Apple level). Rewrite this logo request into ONE crisp vector logo generation prompt (45-65 words). Preserve any exact brand name or text verbatim inside double quotes. Specify flat/minimal geometric symbol, harmonious 2-color palette, sharp modern sans-serif typography, clean centered composition on a solid uncluttered background. Do NOT mention pedestals, 3D rooms, walls, spotlights, or photo mockups. Return ONLY the prompt.`
+    ? `You are a world-class brand identity designer (Pentagram / Apple level). Rewrite this logo request into ONE crisp vector logo generation prompt (45-65 words). Preserve any exact brand name or text verbatim inside double quotes. Specify flat/minimal geometric symbol, harmonious 2-color palette, sharp modern sans-serif typography, clean centered composition on a solid uncluttered background. Do NOT mention pedestals, 3D rooms, walls, spotlights, watermarks, or photo mockups. Return ONLY the prompt.`
     : expectsText
-      ? `You are a senior creative director. Rewrite this request into ONE crisp commercial poster/ad visual prompt (50-70 words). Preserve any exact requested headline/text verbatim inside double quotes. Specify focal layout, bold typographic hierarchy, refined lighting, color palette, and balanced negative space. Return ONLY the prompt.`
-      : `You are an elite commercial art director. Expand this short idea into ONE ultra-detailed, studio-grade image generation prompt (55-80 words). Specify lighting, camera lens/depth of field, realistic textures, harmonious color palette, and balanced composition with clean subject clarity. Return ONLY the prompt.`;
+      ? `You are a senior creative director. Rewrite this request into ONE crisp commercial poster/ad visual prompt (50-70 words). Preserve any exact requested headline/text verbatim inside double quotes. Specify focal layout, bold typographic hierarchy, refined lighting, color palette, and balanced negative space. Do NOT include watermarks, signatures, or stray unrelated logos. Return ONLY the prompt.`
+      : `You are an elite commercial art director. Expand this short idea into ONE ultra-detailed, studio-grade image generation prompt (55-80 words). Specify lighting, camera lens/depth of field, realistic textures, harmonious color palette, and balanced composition with clean subject clarity. Do NOT include watermarks, text overlays, captions, signatures, or logos. Return ONLY the prompt.`;
 
   const started = Date.now();
   try {
@@ -80,7 +83,7 @@ async function enhanceVisualPrompt(
           contents: [
             {
               role: 'user',
-              parts: [{ text: `${instruction}\n\nUser request: ${rawPrompt}` }],
+              parts: [{ text: `${instruction}\n\nUser request: ${safePrompt}` }],
             },
           ],
           generationConfig: { maxOutputTokens: 200, temperature: 0.45 },
@@ -118,13 +121,9 @@ async function enhanceVisualPrompt(
         () => {}
       );
     }
-    const enhanced =
-      data?.candidates?.[0]?.content?.parts
-        ?.filter((p) => !p.thought && typeof p.text === 'string')
-        .map((p) => p.text)
-        .join('')
-        .replace(/^["']|["']$/g, '')
-        .trim() || '';
+    const enhanced = extractGeminiText(data)
+      .replace(/^["']|["']$/g, '')
+      .trim();
     logAiTelemetry({
       requestId,
       route: 'image-enhancer',
@@ -449,6 +448,24 @@ export async function generateStudioImage(params: {
         fallbackReason: 'model_cooldown',
       });
       continue;
+    }
+
+    if (i > 0) {
+      const fallbackBudget = await reserveProviderCall('cloudflare', deadline, 1, {
+        model: attempt.modelId,
+      });
+      if (!fallbackBudget.ok) {
+        logAiTelemetry({
+          requestId,
+          route: 'image-generator',
+          provider: 'cloudflare',
+          model: attempt.label,
+          latencyMs: 0,
+          ok: false,
+          fallbackReason: fallbackBudget.reason ?? 'provider_budget_exhausted',
+        });
+        continue;
+      }
     }
 
     const started = Date.now();

@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getOptionalAuthUser } from '@/lib/auth/session';
 import { getAdminDb } from '@/lib/firebase/admin';
@@ -137,8 +138,11 @@ export async function POST(req: Request) {
   const consent = formData.get('consent') === 'true';
   const fileBytes = new Uint8Array(await entry.arrayBuffer());
 
-  // 1) Server-side parsing for .xlsx, .docx, .pdf (in-memory only)
+  // 1) Server-side parsing for .xlsx, .docx, .pdf (in-memory only, authenticated)
   if (OFFICE_EXT_RE.test(filename)) {
+    const officeAuth = await requireActiveUser(req);
+    if (officeAuth.response) return officeAuth.response;
+
     if (!hasOfficeMagicBytes(fileBytes, lowerName)) {
       return NextResponse.json(
         { error: 'File contents do not match the declared PDF, DOCX, or XLSX format.' },
@@ -196,6 +200,17 @@ export async function POST(req: Request) {
         latencyMs: Date.now() - startedAt,
         meta: { httpStatus: upstream.status },
       });
+      if (!upstream.ok) {
+        const payload = (await upstream.json().catch(() => null)) as { detail?: string } | null;
+        return NextResponse.json(
+          {
+            error:
+              payload?.detail ||
+              'Could not read that document. Make sure it is not password-protected or corrupted.',
+          },
+          { status: upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502 }
+        );
+      }
       const payload = (await upstream.json().catch(() => null)) as {
         detail?: string;
         format?: string;
@@ -207,14 +222,14 @@ export async function POST(req: Request) {
         filename?: string;
       } | null;
 
-      if (!upstream.ok || !payload?.text) {
+      if (!payload?.text) {
         return NextResponse.json(
           {
             error:
               payload?.detail ||
               'Could not read that document. Make sure it is not password-protected or corrupted.',
           },
-          { status: upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502 }
+          { status: 502 }
         );
       }
 
@@ -348,20 +363,23 @@ Rules:
       }
     );
 
-    const data = (await res.json().catch(() => null)) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
-        totalTokenCount?: number;
-      };
-    } | null;
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+    }
+    const data = res.ok
+      ? ((await res.json().catch(() => null)) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+          }>;
+          usageMetadata?: {
+            promptTokenCount?: number;
+            candidatesTokenCount?: number;
+            totalTokenCount?: number;
+          };
+        } | null)
+      : null;
 
-    const extracted = stripCodeFences(
-      data?.candidates?.[0]?.content?.parts
-        ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
-        .join('') ?? ''
-    );
+    const extracted = stripCodeFences(extractGeminiText(data));
     const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
       await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});

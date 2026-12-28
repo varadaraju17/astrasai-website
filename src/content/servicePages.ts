@@ -19,7 +19,7 @@ export const serviceConfigs: ServicePageConfig[] = [
     pageTitle: 'AI Mobile App Development Bangalore',
     title: 'AI Mobile App Development Bangalore',
     description:
-      'Astras AI builds AI-powered mobile apps in Bangalore for iOS and Android. Flutter and React Native cross-platform apps with AI features. Starting from ₹50,000. Delivered in 6–12 weeks.',
+      'Astras AI builds AI-powered mobile apps in Bangalore for iOS and Android. Flutter and React Native cross-platform apps with AI features. Starting from ₹50,000. Delivered in 4–12 weeks.',
     keywords: [
       'mobile app development Bangalore',
       'Flutter app development India',
@@ -32,7 +32,7 @@ export const serviceConfigs: ServicePageConfig[] = [
     emoji: '📱',
     tagline: 'Flutter & React Native',
     startingPrice: '₹50,000',
-    timeline: '6–12 weeks',
+    timeline: '4–12 weeks',
     what: [
       {
         title: 'Flutter Cross-Platform App',
@@ -47,7 +47,7 @@ export const serviceConfigs: ServicePageConfig[] = [
       {
         title: 'AI-Powered Mobile App',
         desc: 'Apps with AI recommendation engines, voice recognition, image processing, and predictive analytics built in.',
-        price: 'From ₹1,20,000',
+        price: 'From ₹1,25,000',
       },
       {
         title: 'E-Commerce App',
@@ -66,10 +66,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '6–12 wks', label: 'Delivery timeline' },
-      { value: '100%', label: 'Cross-platform coverage' },
-      { value: '4.8★', label: 'App store rating avg.' },
-      { value: '50+', label: 'Apps delivered' },
+      { value: '₹50,000', label: 'Starting investment' },
+      { value: '4–12 wks', label: 'Delivery timeline' },
+      { value: 'iOS + Android', label: 'Flutter & React Native' },
+      { value: '30 days', label: 'Free post-launch support' },
     ],
   },
   {
@@ -124,10 +124,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '90 days', label: 'To see Google ranking results' },
-      { value: '3x', label: 'Average ROI on ad spend' },
-      { value: '300%', label: 'Avg. organic traffic increase' },
-      { value: '40+', label: 'Marketing clients served' },
+      { value: '₹12,000/mo', label: 'Starting retainer' },
+      { value: '10–30+', label: 'Tracked target keywords' },
+      { value: 'Weekly', label: 'Campaign & SEO reporting' },
+      { value: 'Full-Funnel', label: 'SEO · Google & Meta Ads' },
     ],
   },
   {
@@ -135,7 +135,7 @@ export const serviceConfigs: ServicePageConfig[] = [
     pageTitle: 'AI Startup MVP Development India',
     title: 'AI Startup MVP Development India',
     description:
-      'Astras AI builds investor-ready startup MVPs in 3–8 weeks. AI-integrated web and mobile apps, startup consulting, and scalable architecture. Starting from ₹50,000. Trusted by 15+ Indian startups.',
+      'Astras AI builds investor-ready startup MVPs in 3–6 weeks. AI-integrated web and mobile apps, startup consulting, and scalable architecture. Starting from ₹50,000.',
     keywords: [
       'startup MVP development India',
       'AI startup Bangalore',
@@ -148,7 +148,7 @@ export const serviceConfigs: ServicePageConfig[] = [
     emoji: '🚀',
     tagline: 'From Idea to Launch',
     startingPrice: '₹50,000',
-    timeline: '3–8 weeks',
+    timeline: '3–6 weeks',
     what: [
       {
         title: 'Prototype & Wireframes',
@@ -168,7 +168,7 @@ export const serviceConfigs: ServicePageConfig[] = [
       {
         title: 'AI-Integrated MVP',
         desc: 'MVP with AI features like recommendation engines, NLP, or prediction models that give you a competitive moat.',
-        price: 'From ₹1,20,000',
+        price: 'From ₹1,25,000',
       },
       {
         title: 'SaaS MVP',
@@ -182,10 +182,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '15+', label: 'Startups launched' },
-      { value: '3–8 wks', label: 'Average MVP delivery' },
-      { value: '₹1.2Cr+', label: 'Funding raised by clients' },
-      { value: '65%', label: 'Cost vs. traditional agencies' },
+      { value: '₹50,000+', label: 'Starting MVP build' },
+      { value: '3–6 wks', label: 'MVP delivery window' },
+      { value: 'Full-Stack', label: 'Next.js · Flutter · AI APIs' },
+      { value: '30 days', label: 'Free post-launch support' },
     ],
   },
   {
@@ -240,10 +240,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '90 days', label: 'To measurable ranking improvement' },
-      { value: '300%', label: 'Avg. organic traffic growth' },
-      { value: 'Page 1', label: 'Target for all clients' },
-      { value: '30+', label: 'SEO clients served' },
+      { value: '₹12,000/mo', label: 'Starting SEO retainer' },
+      { value: 'Technical + AEO', label: 'Schema, CWV & AI search' },
+      { value: '10–30+', label: 'Priority keyword targets' },
+      { value: '2', label: 'Verified Live Client Sites' },
     ],
   },
   {
@@ -251,7 +251,7 @@ export const serviceConfigs: ServicePageConfig[] = [
     pageTitle: 'AI Business Automation Bangalore',
     title: 'AI Business Automation Bangalore',
     description:
-      'Astras AI automates your business workflows with custom AI solutions in Bangalore. CRM automation, document processing, email automation, and reporting. Save 10+ hours per week starting from ₹40,000.',
+      'Astras AI automates your business workflows with custom AI solutions in Bangalore. CRM automation, document processing, email automation, and reporting starting from ₹40,000.',
     keywords: [
       'AI business automation Bangalore',
       'workflow automation India',
@@ -272,7 +272,7 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
       {
         title: 'Document Processing',
-        desc: 'AI extracts data from invoices, contracts, and forms automatically. 99.9% accuracy with zero manual entry.',
+        desc: 'AI extracts structured fields from invoices, contracts, and forms into validated JSON schemas.',
         price: 'From ₹60,000',
       },
       {
@@ -297,10 +297,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '10 hrs', label: 'Avg. time saved per week' },
-      { value: '60%', label: 'Reduction in operational costs' },
-      { value: '99.9%', label: 'Accuracy in document processing' },
+      { value: '₹40,000', label: 'Starting workflow build' },
       { value: '2–6 wks', label: 'Implementation timeline' },
+      { value: 'CRM + ERP', label: 'Webhook & API middleware' },
+      { value: '30 days', label: 'Free post-launch support' },
     ],
   },
   {
@@ -354,10 +354,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '300%', label: 'Avg. follower growth in 6 months' },
-      { value: '10x', label: 'Content output vs. manual' },
-      { value: '4x', label: 'Engagement rate improvement' },
-      { value: '25+', label: 'Social media clients' },
+      { value: '₹15,000/mo', label: 'Starting monthly plan' },
+      { value: '8–20+ posts', label: 'Monthly content cadence' },
+      { value: '4 Channels', label: 'IG · LinkedIn · YT · Meta' },
+      { value: 'Monthly', label: 'Analytics & strategy sync' },
     ],
   },
   {
@@ -407,10 +407,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '8–12 wks', label: 'Small System Delivery' },
-      { value: '16–24 wks', label: 'Medium System Delivery' },
-      { value: '99.9%', label: 'Uptime & reliability' },
-      { value: '100%', label: 'IP & Code Ownership' },
+      { value: '₹1,00,000+', label: 'Starting custom build' },
+      { value: '8–12 wks', label: 'Core system delivery' },
+      { value: 'Next.js + FastAPI', label: 'Production architecture' },
+      { value: '30 days', label: 'Free post-launch support' },
     ],
   },
   {
@@ -460,10 +460,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '100%', label: 'Project selection approval' },
+      { value: '₹3,000', label: 'Starting project support' },
       { value: '2–4 wks', label: 'Completion timeline' },
-      { value: '500+', label: 'Students mentored' },
-      { value: 'A+ Grade', label: 'Avg. project result' },
+      { value: 'Code + Docs', label: 'IEEE/Springer report format' },
+      { value: '1-on-1', label: 'Viva defense walkthrough' },
     ],
   },
   {
@@ -514,10 +514,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '3×', label: 'Increase in recruiter calls' },
-      { value: '150+', label: 'Professionals placed' },
-      { value: '45%', label: 'Average salary hike' },
-      { value: '100%', label: 'ATS pass guarantee' },
+      { value: '₹2,500', label: 'Starting mentorship plan' },
+      { value: '1–4 wks', label: 'Structured program window' },
+      { value: 'Mock + Roadmap', label: 'Technical & HR interview prep' },
+      { value: 'ATS + LinkedIn', label: 'Keyword & profile review' },
     ],
   },
   {
@@ -566,10 +566,10 @@ export const serviceConfigs: ServicePageConfig[] = [
       },
     ],
     stats: [
-      { value: '3 days', label: 'Fast delivery' },
-      { value: '98%', label: 'ATS compatibility' },
-      { value: '5x', label: 'Profile visibility increase' },
-      { value: '200+', label: 'Successful makeovers' },
+      { value: '₹3,000', label: 'Starting makeover fee' },
+      { value: '3–5 days', label: 'Standard turnaround' },
+      { value: 'ATS-Structured', label: 'Clean machine-readable layout' },
+      { value: 'Resume + GitHub', label: 'LinkedIn & portfolio polish' },
     ],
   },
 ];

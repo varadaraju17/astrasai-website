@@ -14,6 +14,7 @@ import {
   Loader2,
   Plus,
   ShieldCheck,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
@@ -46,12 +47,6 @@ const SUGGESTIONS: Array<{
   kind: 'seo' | 'brand' | 'evidence' | 'docs' | 'invoice' | 'rag';
 }> = [
   {
-    title: 'Generate an HD image',
-    desc: 'Studio visuals right in chat',
-    command: 'generate an image of a modern luxury dental clinic interior with warm natural light',
-    kind: 'brand',
-  },
-  {
     title: 'Audit a website SEO',
     desc: '10 technical checks & score',
     command: '/seo https://astrasai.in',
@@ -66,7 +61,8 @@ const SUGGESTIONS: Array<{
   {
     title: 'Verify a claim',
     desc: 'Quotes & primary-source links',
-    command: '/verify India exports grew 12% in 2026 according to a report.',
+    command:
+      '/verify Sample draft: onboarding takes 3 business days and refunds are reviewed within 7 business days.',
     kind: 'evidence',
   },
   {
@@ -80,6 +76,13 @@ const SUGGESTIONS: Array<{
     desc: 'Strategy, hooks & content ideas',
     command: 'Create a 7-day Instagram content plan to get leads for an AI agency in Bangalore.',
     kind: 'rag',
+  },
+  {
+    title: 'Generate an HD image (Sign in)',
+    desc: 'Studio visuals right in chat',
+    command:
+      'generate an image of a calm minimalist architectural courtyard with warm natural light',
+    kind: 'brand',
   },
 ];
 
@@ -363,18 +366,108 @@ function AssistantPayload({ run }: { run: AgentRunResponse }) {
   return <FormattedMarkdown text={String(run.data.content)} />;
 }
 
+function formatRunAsText(response: AgentRunResponse): string {
+  if (response.cardType === 'markdown') {
+    return String(response.data.content || '');
+  }
+  if (response.cardType === 'image_card') {
+    return String(response.data.usedPrompt || response.data.prompt || 'Generated image');
+  }
+  if (response.cardType === 'seo_scorecard') {
+    const lines = [
+      `SEO Audit: ${String(response.data.url || '')}`,
+      `Score: ${String(response.data.totalScore ?? '')}/100 (Grade ${String(response.data.grade || '')})`,
+      `Word Count: ${String(response.data.wordCount ?? '')}`,
+    ];
+    const fixes = Array.isArray(response.data.topFixes) ? (response.data.topFixes as string[]) : [];
+    if (fixes.length > 0) {
+      lines.push('', 'Priority Improvements:', ...fixes.map((fix) => `- ${fix}`));
+    }
+    return lines.join('\n');
+  }
+  if (response.cardType === 'url_summary') {
+    const lines = [
+      String(response.data.title || response.data.url || ''),
+      String(response.data.url || ''),
+      String(response.data.metaDescription || ''),
+    ].filter(Boolean);
+    const headings = Array.isArray(response.data.headings)
+      ? (response.data.headings as string[])
+      : [];
+    if (headings.length > 0) {
+      lines.push('', 'Headings:', ...headings.slice(0, 8).map((h) => `- ${h}`));
+    }
+    const colors = Array.isArray(response.data.colorHints)
+      ? (response.data.colorHints as string[])
+      : [];
+    if (colors.length > 0) {
+      lines.push('', `Colors: ${colors.join(', ')}`);
+    }
+    return lines.join('\n');
+  }
+  if (response.cardType === 'claim_evidence') {
+    const claims = Array.isArray(response.data.claims)
+      ? (response.data.claims as ClaimEvidenceItem[])
+      : [];
+    const lines = claims.map(
+      (claim, idx) =>
+        `Claim #${idx + 1} (${claim.category.replace('_', ' ')}): "${claim.quote}"\n` +
+        claim.verificationLinks.map((lnk) => `- ${lnk.label}: ${lnk.url}`).join('\n')
+    );
+    if (response.data.disclaimer) lines.push('', String(response.data.disclaimer));
+    return lines.join('\n\n');
+  }
+  if (response.cardType === 'doc_preview') {
+    const sections = Array.isArray(response.data.sections)
+      ? (response.data.sections as DocSection[])
+      : [];
+    const lines: string[] = [String(response.data.title || 'Document Preview')];
+    for (const sec of sections) {
+      lines.push('', `## ${sec.heading}`);
+      for (const p of sec.paragraphs) lines.push(p);
+      if (sec.bullets.length > 0) lines.push(...sec.bullets.map((b) => `- ${b}`));
+      if (sec.table) {
+        lines.push(
+          `| ${sec.table.headers.join(' | ')} |`,
+          `| ${sec.table.headers.map(() => '---').join(' | ')} |`,
+          ...sec.table.rows.map((r) => `| ${r.join(' | ')} |`)
+        );
+      }
+    }
+    return lines.join('\n');
+  }
+  if (response.cardType === 'missing_fields') {
+    return String(response.data.message || '');
+  }
+  return Object.entries(response.data)
+    .map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+    .join('\n');
+}
+
 export default function AgentWorkspace() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [copiedId, setCopiedId] = useState('');
+  const [copyErrorId, setCopyErrorId] = useState('');
   const [mobileStudiosOpen, setMobileStudiosOpen] = useState(false);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
   }, [entries, loading]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileStudiosOpen) return;
@@ -384,6 +477,33 @@ export default function AgentWorkspace() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileStudiosOpen]);
+
+  const handleThreadScroll = () => {
+    const el = threadRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+  };
+
+  const stopRequest = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+    setEntries((prev) =>
+      prev.map((e) => (!e.response && !e.error ? { ...e, error: 'Request stopped.' } : e))
+    );
+  };
+
+  const clearSession = (resetInput = false) => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+    setEntries([]);
+    stickToBottomRef.current = true;
+    if (resetInput) {
+      setInput('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    }
+  };
 
   const adjustHeight = () => {
     const el = textareaRef.current;
@@ -396,6 +516,9 @@ export default function AgentWorkspace() {
     const message = (override ?? input).trim();
     if (!message || loading) return;
     const id = `msg-${crypto.randomUUID()}`;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    stickToBottomRef.current = true;
     setEntries((prev) => [...prev, { id, userMessage: message }]);
     if (!override) {
       setInput('');
@@ -423,22 +546,41 @@ export default function AgentWorkspace() {
           history,
           ...(consentFreeTierAi ? { consentFreeTierAi: true } : {}),
         }),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       const data = (await res.json().catch(() => null)) as
         | (AgentRunResponse & {
             error?: string;
             requiresAuth?: boolean;
             requiresConsent?: boolean;
             studioHref?: string;
+            retryAfter?: number;
+            underMaintenance?: boolean;
           })
         | null;
+      if (controller.signal.aborted) return;
       if (!res.ok || !data?.cardType) {
+        const retryHeader = res.headers.get('Retry-After');
+        const waitSec =
+          typeof data?.retryAfter === 'number' && data.retryAfter > 0
+            ? data.retryAfter
+            : retryHeader && Number.isFinite(Number(retryHeader)) && Number(retryHeader) > 0
+              ? Number(retryHeader)
+              : null;
+        const baseError = data?.underMaintenance
+          ? data.error || 'AI service is temporarily paused for maintenance.'
+          : data?.error || 'Could not process that request right now.';
+        const suffix =
+          waitSec && (res.status === 429 || data?.underMaintenance)
+            ? ` Please retry in ${waitSec}s.`
+            : '';
         setEntries((prev) =>
           prev.map((e) =>
             e.id === id
               ? {
                   ...e,
-                  error: data?.error || 'Could not process that request right now.',
+                  error: `${baseError}${suffix}`,
                   requiresAuth: Boolean(data?.requiresAuth || res.status === 401),
                   requiresConsent: Boolean(data?.requiresConsent),
                   studioHref: data?.studioHref,
@@ -450,29 +592,31 @@ export default function AgentWorkspace() {
       }
       setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, response: data } : e)));
     } catch {
+      if (controller.signal.aborted) return;
       setEntries((prev) =>
         prev.map((e) =>
           e.id === id ? { ...e, error: 'Connection error while reaching Astras AI.' } : e
         )
       );
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setLoading(false);
+      }
     }
   };
 
   const copyResponse = async (id: string, response: AgentRunResponse) => {
-    const text =
-      response.cardType === 'markdown'
-        ? String(response.data.content)
-        : response.cardType === 'image_card'
-          ? String(response.data.prompt || 'Generated image')
-          : JSON.stringify(response.data, null, 2);
+    const text = formatRunAsText(response);
     try {
       await navigator.clipboard.writeText(text);
+      setCopyErrorId('');
       setCopiedId(id);
-      window.setTimeout(() => setCopiedId(''), 1600);
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? '' : prev)), 1600);
     } catch {
-      // Ignore clipboard permission errors
+      setCopiedId('');
+      setCopyErrorId(id);
+      window.setTimeout(() => setCopyErrorId((prev) => (prev === id ? '' : prev)), 2000);
     }
   };
 
@@ -483,10 +627,7 @@ export default function AgentWorkspace() {
         <div className="p-3.5 border-b border-slate-200/80 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              setEntries([]);
-              setInput('');
-            }}
+            onClick={() => clearSession(true)}
             className="w-full px-3 py-2.5 rounded-xl text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm hover:brightness-110 transition-all"
             style={{ background: 'linear-gradient(135deg, #0F172A, #1E3A5F)' }}
           >
@@ -596,10 +737,7 @@ export default function AgentWorkspace() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setEntries([]);
-                setInput('');
-              }}
+              onClick={() => clearSession(true)}
               className="md:hidden px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700"
             >
               New
@@ -607,7 +745,7 @@ export default function AgentWorkspace() {
             {entries.length > 0 && (
               <button
                 type="button"
-                onClick={() => setEntries([])}
+                onClick={() => clearSession(false)}
                 className="text-[12px] text-[#4F6E79] hover:text-rose-600 inline-flex items-center gap-1 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -618,7 +756,11 @@ export default function AgentWorkspace() {
         </div>
 
         {/* Scrollable Message Thread */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+        <div
+          ref={threadRef}
+          onScroll={handleThreadScroll}
+          className="flex-1 overflow-y-auto px-4 sm:px-8 py-6"
+        >
           {entries.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-6">
               <div className="space-y-3">
@@ -725,7 +867,11 @@ export default function AgentWorkspace() {
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
-                              {copiedId === entry.id ? 'Copied' : 'Copy'}
+                              {copiedId === entry.id
+                                ? 'Copied'
+                                : copyErrorId === entry.id
+                                  ? 'Copy failed'
+                                  : 'Copy'}
                             </button>
                             {entry.response.meta.studioHref &&
                               entry.response.meta.studioHref !== '/agent' && (
@@ -781,7 +927,7 @@ export default function AgentWorkspace() {
               <textarea
                 ref={textareaRef}
                 rows={1}
-                placeholder="Message Astras AI or type /seo, /fetch, /verify, /doc, /rag…"
+                placeholder="Ask anything or type /seo, /fetch, /verify, /doc, /audit…"
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
@@ -795,18 +941,25 @@ export default function AgentWorkspace() {
                 }}
                 className="flex-1 bg-transparent py-2 text-base sm:text-sm text-[#07212B] placeholder-[#5B7883] resize-none focus:outline-none max-h-[140px] leading-relaxed"
               />
-              <button
-                type="submit"
-                disabled={loading || !input.trim()}
-                aria-label="Send message"
-                className="w-9 h-9 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white flex items-center justify-center shrink-0 disabled:opacity-35 transition-colors"
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
+              {loading ? (
+                <button
+                  type="button"
+                  onClick={stopRequest}
+                  aria-label="Stop generating"
+                  className="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  aria-label="Send message"
+                  className="w-9 h-9 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white flex items-center justify-center shrink-0 disabled:opacity-35 transition-colors"
+                >
                   <ArrowUp className="w-4 h-4" />
-                )}
-              </button>
+                </button>
+              )}
             </div>
             <p className="text-[10px] text-[#5B7883] text-center mt-1.5">
               Enter to send · Shift+Enter for new line · Verify important details.

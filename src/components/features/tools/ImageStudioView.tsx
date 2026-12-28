@@ -51,6 +51,20 @@ export default function ImageStudioView() {
   const [error, setError] = useState('');
   const [items, setItems] = useState<GeneratedImageItem[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+
+  const handleCopyPrompt = async (item: GeneratedImageItem) => {
+    try {
+      await navigator.clipboard.writeText(item.usedPrompt);
+      setCopyFailedId(null);
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
+    } catch {
+      setCopiedId(null);
+      setCopyFailedId(item.id);
+      window.setTimeout(() => setCopyFailedId((prev) => (prev === item.id ? null : prev)), 2000);
+    }
+  };
 
   const generate = async (
     rawPrompt: string,
@@ -208,19 +222,16 @@ export default function ImageStudioView() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(item.usedPrompt);
-                            setCopiedId(item.id);
-                            window.setTimeout(
-                              () => setCopiedId((prev) => (prev === item.id ? null : prev)),
-                              1500
-                            );
-                          }}
-                          className="p-1.5 rounded-lg border border-[#07212B]/10 bg-white text-[#4F6E79] hover:text-[#07212B] transition-colors"
+                          onClick={() => void handleCopyPrompt(item)}
+                          className="p-1.5 rounded-lg border border-[#07212B]/10 bg-white text-[#4F6E79] hover:text-[#07212B] transition-colors inline-flex items-center gap-1"
                           title="Copy art-directed prompt"
                         >
                           {copiedId === item.id ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : copyFailedId === item.id ? (
+                            <span className="text-[10px] font-medium text-rose-700 px-0.5">
+                              Copy failed
+                            </span>
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -379,14 +390,20 @@ export default function ImageStudioView() {
             e.preventDefault();
             void generate(prompt);
           }}
-          className="flex gap-2"
+          className="flex items-end gap-2"
         >
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void generate(prompt);
+              }
+            }}
             placeholder="Describe an image, product scene, ad backdrop, or Instagram visual..."
-            className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#07212B]/10 bg-white text-sm text-[#07212B] placeholder-[#5B7883] focus:outline-none focus:border-[#0C7C92]/45"
+            className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#07212B]/10 bg-white text-base sm:text-sm text-[#07212B] placeholder-[#5B7883] focus:outline-none focus:border-[#0C7C92]/45 resize-none max-h-32 leading-relaxed"
           />
           <button
             type="submit"

@@ -79,7 +79,7 @@ function rpcError(
  */
 export async function handleMcpJsonRpc(
   rawBody: unknown,
-  ctx: { requestId: string; userId?: string; signal?: AbortSignal }
+  ctx: { requestId: string; userId?: string; signal?: AbortSignal; protocolVersion?: string }
 ): Promise<{ status: number; body: unknown }> {
   if (Array.isArray(rawBody)) {
     if (rawBody.length === 0 || rawBody.length > MAX_MCP_BATCH_SIZE) {
@@ -101,7 +101,7 @@ export async function handleMcpJsonRpc(
 
 async function dispatchSingleMcpMessage(
   rawBody: unknown,
-  ctx: { requestId: string; userId?: string; signal?: AbortSignal }
+  ctx: { requestId: string; userId?: string; signal?: AbortSignal; protocolVersion?: string }
 ): Promise<{ status: number; body: Record<string, unknown> | null }> {
   const parsed = jsonRpcRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -120,12 +120,19 @@ async function dispatchSingleMcpMessage(
 
   switch (method) {
     case 'initialize':
-    case 'server/discover':
+    case 'server/discover': {
+      const negotiatedVersion =
+        ctx.protocolVersion &&
+        SUPPORTED_MCP_PROTOCOL_VERSIONS.includes(
+          ctx.protocolVersion as (typeof SUPPORTED_MCP_PROTOCOL_VERSIONS)[number]
+        )
+          ? ctx.protocolVersion
+          : MCP_PROTOCOL_VERSION;
       return {
         status: 200,
         body: rpcOk(id, {
-          protocolVersion: MCP_PROTOCOL_VERSION,
-          serverInfo: MCP_SERVER_INFO,
+          protocolVersion: negotiatedVersion,
+          serverInfo: { ...MCP_SERVER_INFO, protocolVersion: negotiatedVersion },
           stateless: true,
           capabilities: {
             tools: { listChanged: false },
@@ -134,6 +141,7 @@ async function dispatchSingleMcpMessage(
           },
         }),
       };
+    }
 
     case 'ping':
       return { status: 200, body: rpcOk(id, {}) };
@@ -188,7 +196,7 @@ async function dispatchSingleMcpMessage(
         body: rpcOk(id, {
           isError: false,
           content: [{ type: 'text', text: JSON.stringify(result.data) }],
-          meta: { tokensUsed: result.tokensUsed, latencyMs: result.latencyMs },
+          _meta: { tokensUsed: result.tokensUsed, latencyMs: result.latencyMs },
         }),
       };
     }

@@ -14,14 +14,16 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const [isExpanded, setIsExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copyFailedIndex, setCopyFailedIndex] = useState<number | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stickToBottomRef = useRef(true);
   const { messages, isLoading, resetChat, stopGenerating, sendMessage, regenerate } =
     useAstraChat();
 
   useEffect(() => {
     const list = messagesRef.current;
-    if (isOpen && list && messages.length > 1) {
+    if (isOpen && list && messages.length > 1 && stickToBottomRef.current) {
       list.scrollTo({ top: list.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
     }
   }, [isOpen, messages, reducedMotion]);
@@ -36,14 +38,25 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const handleCopy = async (text: string, idx: number) => {
     try {
       await navigator.clipboard.writeText(text);
+      setCopyFailedIndex(null);
       setCopiedIndex(idx);
-      setTimeout(() => setCopiedIndex(null), 1500);
+      setTimeout(() => setCopiedIndex((prev) => (prev === idx ? null : prev)), 1500);
     } catch {
-      // Ignore clipboard permission errors
+      setCopiedIndex(null);
+      setCopyFailedIndex(idx);
+      setTimeout(() => setCopyFailedIndex((prev) => (prev === idx ? null : prev)), 2000);
     }
   };
 
+  const handleMessagesScroll = () => {
+    const list = messagesRef.current;
+    if (!list) return;
+    const distanceFromBottom = list.scrollHeight - list.scrollTop - list.clientHeight;
+    stickToBottomRef.current = distanceFromBottom < 96;
+  };
+
   const handleSend = async (text: string) => {
+    stickToBottomRef.current = true;
     const sent = await sendMessage(text);
     if (sent) setQuery('');
   };
@@ -62,7 +75,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`fixed inset-x-0 bottom-0 top-auto m-auto w-full max-w-none overflow-hidden rounded-t-3xl border border-slate-200/90 bg-white p-0 text-slate-900 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.28)] transition-[max-width,height] duration-300 motion-reduce:transition-none backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm sm:inset-y-0 sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl ${
+      className={`fixed inset-x-0 bottom-0 top-auto m-auto w-full max-w-none overflow-hidden rounded-t-3xl border border-slate-200/90 bg-white p-0 text-slate-900 shadow-[0_24px_70px_-20px_rgba(7,33,43,0.28)] transition-[max-width,height] duration-300 motion-reduce:transition-none backdrop:bg-[#07212B]/40 backdrop:backdrop-blur-sm sm:inset-y-0 sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl ${
         isExpanded
           ? 'h-[92dvh] sm:h-[86dvh] sm:max-w-[820px]'
           : 'h-[88dvh] sm:h-[720px] sm:max-w-[540px]'
@@ -70,24 +83,24 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
     >
       {isOpen && (
         <div className="relative flex h-full flex-col overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-[#3B82F6]/[0.14] blur-3xl" />
-          <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#60A5FA]/50 to-transparent" />
+          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-[#18C4D8]/15 blur-3xl" />
+          <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#18C4D8]/50 to-transparent" />
 
           <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between porcelain-sidebar relative z-10">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="relative">
-                <div className="w-10 h-10 rounded-2xl bg-sky-100/90 border border-sky-200/80 flex items-center justify-center">
-                  <Bot className="w-5 h-5 text-sky-700" />
+                <div className="w-10 h-10 rounded-2xl bg-[#0C7C92]/10 border border-[#0C7C92]/25 flex items-center justify-center">
+                  <Bot className="w-5 h-5 text-[#0C7C92]" />
                 </div>
                 <span
                   className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
-                    isLoading ? 'bg-sky-500' : 'bg-emerald-500'
+                    isLoading ? 'bg-[#18C4D8]' : 'bg-emerald-500'
                   }`}
                 />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-display font-bold text-[#0F172A] tracking-tight">
+                  <h2 className="text-[15px] font-display font-bold text-[#07212B] tracking-tight">
                     Astra AI
                   </h2>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700">
@@ -104,7 +117,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   type="button"
                   onClick={resetChat}
                   aria-label="New chat"
-                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#07212B] transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -113,7 +126,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 type="button"
                 onClick={() => setIsExpanded((prev) => !prev)}
                 aria-label={isExpanded ? 'Compact view' : 'Expand view'}
-                className="hidden sm:flex p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
+                className="hidden sm:flex p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#07212B] transition-colors"
               >
                 {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
               </button>
@@ -121,7 +134,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 type="button"
                 onClick={() => onClose()}
                 aria-label="Close chat"
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#0F172A] transition-colors"
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-[#07212B] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -130,18 +143,20 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
           <div
             ref={messagesRef}
+            onScroll={handleMessagesScroll}
             className="min-h-0 flex-1 overflow-y-auto px-5 py-6 space-y-6 relative z-10"
           >
             {showWelcomeGrid ? (
               <ChatWelcome onSelectPrompt={(prompt) => void handleSend(prompt)} />
             ) : (
-              messages.map((_, i) => (
+              messages.map((msg, i) => (
                 <ChatMessageItem
-                  key={i}
+                  key={msg.id}
                   messages={messages}
                   index={i}
                   isLoading={isLoading}
                   copiedIndex={copiedIndex}
+                  copyFailedIndex={copyFailedIndex}
                   onCopy={(text, idx) => void handleCopy(text, idx)}
                   onRegenerate={() => void regenerate()}
                   onCloseChat={() => onClose()}
@@ -151,26 +166,26 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
             {isLoading && messages[messages.length - 1]?.role === 'user' && (
               <div className="flex items-start gap-3">
-                <div className="w-7 h-7 rounded-xl bg-[#3B82F6]/15 border border-[#60A5FA]/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Bot className="w-4 h-4 text-[#1D4ED8] animate-pulse" />
+                <div className="w-7 h-7 rounded-xl bg-[#0C7C92]/10 border border-[#18C4D8]/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Bot className="w-4 h-4 text-[#0C7C92] animate-pulse" />
                 </div>
                 <div className="flex items-center gap-1.5 py-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA] animate-bounce [animation-delay:0ms]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#3B82F6] animate-bounce [animation-delay:150ms]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#93C5FD] animate-bounce [animation-delay:300ms]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#18C4D8] animate-bounce [animation-delay:0ms]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0C7C92] animate-bounce [animation-delay:150ms]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#07212B]/40 animate-bounce [animation-delay:300ms]" />
                 </div>
               </div>
             )}
           </div>
 
-          <div className="px-4 pt-3 pb-4 bg-slate-50 border-t border-slate-200 relative z-10">
+          <div className="px-4 pt-3 pb-4 bg-[#EDF4F6]/60 border-t border-slate-200 relative z-10">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSend(query);
               }}
             >
-              <div className="relative flex items-end gap-2 bg-white focus-within:bg-sky-50/30 rounded-2xl border border-slate-200/90 focus-within:border-sky-400 px-3.5 py-2.5 transition-all shadow-sm">
+              <div className="relative flex items-end gap-2 bg-white focus-within:bg-[#EFF5F7]/50 rounded-2xl border border-[#07212B]/15 focus-within:border-[#0C7C92] px-3.5 py-2.5 transition-all shadow-sm">
                 <textarea
                   ref={textareaRef}
                   data-initial-focus
@@ -185,7 +200,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     }
                   }}
                   placeholder="Ask Astra anything..."
-                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-[13.5px] sm:text-[14px] text-[#0F172A] placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
+                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-base sm:text-[14.5px] text-[#07212B] placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
                 />
                 {isLoading ? (
                   <button

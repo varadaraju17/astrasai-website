@@ -32,6 +32,13 @@ export class WorkspaceNotFoundError extends Error {
   }
 }
 
+export class WorkspaceLimitError extends Error {
+  constructor(message = 'Workspace limit reached') {
+    super(message);
+    this.name = 'WorkspaceLimitError';
+  }
+}
+
 const MAX_CHUNKS_PER_SYNC = 100;
 const FIRESTORE_BATCH_SIZE = 400;
 
@@ -107,6 +114,7 @@ export async function upsertRagWorkspace(params: {
   name: string;
   workspaceId?: string;
   isAdmin?: boolean;
+  maxWorkspaces?: number;
 }): Promise<CloudWorkspaceRecord> {
   const db = getAdminDb();
   if (!db) throw new Error('Database not configured');
@@ -131,6 +139,30 @@ export async function upsertRagWorkspace(params: {
     };
   }
 
+  if (typeof params.maxWorkspaces === 'number' && params.maxWorkspaces > 0) {
+    const cap = params.maxWorkspaces;
+    const newRef = db.collection('rag_workspaces').doc();
+    await db.runTransaction(async (tx) => {
+      const existingQuery = db
+        .collection('rag_workspaces')
+        .where('userId', '==', params.userId)
+        .select();
+      const existingSnap = await tx.get(existingQuery);
+      if (existingSnap.size >= cap) {
+        throw new WorkspaceLimitError(`Workspace limit reached (${cap} max on your current plan).`);
+      }
+      tx.set(newRef, {
+        userId: params.userId,
+        name: safeName,
+        docCount: 0,
+        chunkCount: 0,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return { id: newRef.id, userId: params.userId, name: safeName, docCount: 0, chunkCount: 0 };
+  }
+
   const ref = await db.collection('rag_workspaces').add({
     userId: params.userId,
     name: safeName,
@@ -153,8 +185,11 @@ export async function deleteRagWorkspace(
   const wsSnap = await wsRef.get();
   if (!wsSnap.exists || (wsSnap.data()?.userId !== userId && !isAdmin)) return false;
 
-  // Loop-delete ALL chunks, orphaned widgets, and orphaned leads (no 300 cap)
+  // Loop-delete ALL chunks, eval cases, orphaned widgets, and orphaned leads (no 300 cap)
   await deleteQueryInBatches(db.collection('rag_chunks').where('workspaceId', '==', workspaceId));
+  await deleteQueryInBatches(
+    db.collection('rag_eval_cases').where('workspaceId', '==', workspaceId)
+  );
   await deleteQueryInBatches(db.collection('rag_widgets').where('workspaceId', '==', workspaceId));
   await deleteQueryInBatches(db.collection('rag_leads').where('workspaceId', '==', workspaceId));
   await wsRef.delete();
@@ -237,15 +272,21 @@ export async function syncChunksToFirestoreVectors(params: {
     await writeBatch.commit();
   }
 
-  // Phase 2: Switch activeVersion pointer only after every new chunk is persisted
-  await wsRef.update({
-    activeVersion: syncVersion,
-    docCount: params.docCount,
-    chunkCount: safeChunks.length,
-    updatedAt: FieldValue.serverTimestamp(),
+  // Phase 2: Switch activeVersion pointer transactionally only after every new chunk is persisted
+  await db.runTransaction(async (tx) => {
+    const latestWs = await tx.get(wsRef);
+    if (!latestWs.exists || (latestWs.data()?.userId !== params.userId && !params.isAdmin)) {
+      throw new WorkspaceNotFoundError();
+    }
+    tx.update(wsRef, {
+      activeVersion: syncVersion,
+      docCount: params.docCount,
+      chunkCount: safeChunks.length,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
 
-  // Phase 3: Delete all chunks whose syncVersion !== activeVersion (including legacy docs without syncVersion)
+  // Phase 3: Delete stale chunks only while this syncVersion remains active (prevents concurrent sync races)
   let deletedOldCount = 0;
   let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | undefined;
   const staleRefs: FirebaseFirestore.DocumentReference[] = [];
@@ -269,9 +310,15 @@ export async function syncChunksToFirestoreVectors(params: {
 
   for (let i = 0; i < staleRefs.length; i += FIRESTORE_BATCH_SIZE) {
     const slice = staleRefs.slice(i, i + FIRESTORE_BATCH_SIZE);
-    const deleteBatch = db.batch();
-    for (const ref of slice) deleteBatch.delete(ref);
-    await deleteBatch.commit();
+    const stillActive = await db.runTransaction(async (tx) => {
+      const latestWs = await tx.get(wsRef);
+      if (!latestWs.exists || latestWs.data()?.activeVersion !== syncVersion) {
+        return false;
+      }
+      for (const ref of slice) tx.delete(ref);
+      return true;
+    });
+    if (!stillActive) break;
     deletedOldCount += slice.length;
   }
 

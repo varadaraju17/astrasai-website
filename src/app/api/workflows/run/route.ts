@@ -12,6 +12,7 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export async function POST(req: Request) {
@@ -73,6 +74,12 @@ export async function POST(req: Request) {
     if (!summary) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }
+    if (!isRoleAtLeast(summary.role, 'editor')) {
+      return NextResponse.json(
+        { error: 'Workspace viewers cannot execute workflows.' },
+        { status: 403 }
+      );
+    }
     forceConfidential = summary.workspace.quota.confidentialOnly;
   }
 
@@ -88,7 +95,14 @@ export async function POST(req: Request) {
     signal: req.signal,
   });
 
-  const status = result.conflict ? 409 : result.status === 'failed' ? 400 : 200;
+  const status =
+    result.failureReason === 'unavailable'
+      ? 503
+      : result.conflict
+        ? 409
+        : result.status === 'failed'
+          ? 400
+          : 200;
   return NextResponse.json(result, {
     status,
     headers: { 'Cache-Control': 'no-store' },

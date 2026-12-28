@@ -3,16 +3,22 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Bot, Calendar, Check, Copy, MessageCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, Bot, Calendar, Check, Copy, MessageCircle, RefreshCw } from 'lucide-react';
 import type { ChatMessage } from '@/types';
 import { shouldShowBookingCta } from '@/lib/ai/quoteIntent';
 import MarkdownRenderer from '@/components/features/chat/MarkdownRenderer';
 
+export type ChatMessageItemModel = ChatMessage & {
+  id?: string;
+  isError?: boolean;
+};
+
 interface ChatMessageItemProps {
-  messages: ChatMessage[];
+  messages: ChatMessageItemModel[];
   index: number;
   isLoading: boolean;
   copiedIndex: number | null;
+  copyFailedIndex?: number | null;
   onCopy: (content: string, index: number) => void;
   onRegenerate: () => void;
   onCloseChat: () => void;
@@ -23,6 +29,7 @@ export default function ChatMessageItem({
   index,
   isLoading,
   copiedIndex,
+  copyFailedIndex = null,
   onCopy,
   onRegenerate,
   onCloseChat,
@@ -37,8 +44,42 @@ export default function ChatMessageItem({
         animate={{ opacity: 1, y: 0 }}
         className="flex justify-end"
       >
-        <div className="max-w-[82%] break-words px-4 py-2.5 rounded-2xl rounded-br-md bg-[#3B82F6]/20 border border-[#60A5FA]/30 text-[#0F172A] text-[13.5px] sm:text-[14px] leading-relaxed">
+        <div className="max-w-[82%] break-words px-4 py-2.5 rounded-2xl rounded-br-md bg-[#0C7C92]/15 border border-[#0C7C92]/25 text-[#07212B] text-[13.5px] sm:text-[14px] leading-relaxed">
           {msg.content}
+        </div>
+      </motion.div>
+    );
+  }
+
+  if (msg.isError) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="group/msg flex items-start gap-3"
+      >
+        <div className="w-7 h-7 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <AlertCircle className="w-4 h-4 text-rose-700" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div
+            role="alert"
+            className="rounded-2xl rounded-tl-md border border-rose-200/90 bg-rose-50/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-900"
+          >
+            <MarkdownRenderer content={msg.content} />
+          </div>
+          {isLastAssistant && !isLoading && (
+            <div className="mt-2 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onRegenerate}
+                className="flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#0C7C92] transition-colors"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Try again</span>
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
     );
@@ -50,23 +91,23 @@ export default function ChatMessageItem({
       animate={{ opacity: 1, y: 0 }}
       className="group/msg flex items-start gap-3"
     >
-      <div className="w-7 h-7 rounded-xl bg-[#3B82F6]/15 border border-[#60A5FA]/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-        <Bot className="w-4 h-4 text-[#1D4ED8]" />
+      <div className="w-7 h-7 rounded-xl bg-[#0C7C92]/10 border border-[#18C4D8]/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+        <Bot className="w-4 h-4 text-[#0C7C92]" />
       </div>
       <div className="flex-1 min-w-0">
         {msg.content ? (
           <MarkdownRenderer content={msg.content} />
         ) : (
           <div className="flex items-center gap-1.5 py-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#60A5FA] animate-bounce [animation-delay:0ms]" />
-            <span className="w-1.5 h-1.5 rounded-full bg-[#3B82F6] animate-bounce [animation-delay:150ms]" />
-            <span className="w-1.5 h-1.5 rounded-full bg-[#93C5FD] animate-bounce [animation-delay:300ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#18C4D8] animate-bounce [animation-delay:0ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0C7C92] animate-bounce [animation-delay:150ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#07212B]/40 animate-bounce [animation-delay:300ms]" />
           </div>
         )}
 
         {msg.content && index > 0 && (
           <>
-            {shouldShowBookingCta(messages, index) && !isLoading && (
+            {!msg.isError && shouldShowBookingCta(messages, index) && !isLoading && (
               <div className="mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
                 <Link
                   href="/contact"
@@ -80,9 +121,9 @@ export default function ChatMessageItem({
                   href="https://wa.me/918197489255"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:border-[#60A5FA]/50 text-[#0F172A] text-[11.5px] font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#07212B]/15 bg-[#EDF4F6]/60 hover:border-[#0C7C92]/50 text-[#07212B] text-[11.5px] font-medium transition-colors"
                 >
-                  <MessageCircle className="w-3 h-3 text-[#2563EB]" />
+                  <MessageCircle className="w-3 h-3 text-[#0C7C92]" />
                   WhatsApp Us
                 </a>
               </div>
@@ -92,13 +133,15 @@ export default function ChatMessageItem({
               <button
                 type="button"
                 onClick={() => onCopy(msg.content, index)}
-                className="flex items-center gap-1 text-[11px] text-[#475569] hover:text-sky-700 transition-colors"
+                className="flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#0C7C92] transition-colors"
               >
                 {copiedIndex === index ? (
                   <>
                     <Check className="w-3 h-3 text-emerald-700" />
                     <span className="text-emerald-700 font-medium">Copied</span>
                   </>
+                ) : copyFailedIndex === index ? (
+                  <span className="text-rose-700 font-medium">Copy failed</span>
                 ) : (
                   <>
                     <Copy className="w-3 h-3" />
@@ -110,7 +153,7 @@ export default function ChatMessageItem({
                 <button
                   type="button"
                   onClick={onRegenerate}
-                  className="flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#1D4ED8] transition-colors"
+                  className="flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#0C7C92] transition-colors"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Regenerate</span>

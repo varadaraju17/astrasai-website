@@ -312,6 +312,16 @@ export default function DemoPreviewBuilder() {
         </div>
       </div>
 
+      {/* Always show errors on mobile when viewing the Live Preview tab */}
+      {error && mobileView === 'preview' && (
+        <div
+          role="alert"
+          className="lg:hidden mx-3 mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 shrink-0"
+        >
+          {error}
+        </div>
+      )}
+
       {/* Left Independent Scroll Rail — Aurora Porcelain */}
       <aside
         className={`${

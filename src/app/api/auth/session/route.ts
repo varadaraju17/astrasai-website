@@ -207,6 +207,31 @@ export async function DELETE(req: Request) {
     res.headers.set('X-Request-Id', requestId);
     return res;
   }
+  const cookieHeader = req.headers.get('cookie') || '';
+  let sessionCookie: string | null = null;
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === SESSION_COOKIE_NAME) {
+      try {
+        sessionCookie = decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        sessionCookie = null;
+      }
+      break;
+    }
+  }
+  const adminAuth = getAdminAuth();
+  if (sessionCookie && adminAuth) {
+    try {
+      const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+      if (typeof adminAuth.revokeRefreshTokens === 'function') {
+        await adminAuth.revokeRefreshTokens(decoded.uid);
+      }
+    } catch {
+      // Best-effort revocation; always clear the cookie on sign-out.
+    }
+  }
   const res = NextResponse.json({ ok: true }, { headers: { 'X-Request-Id': requestId } });
   res.cookies.set({
     name: SESSION_COOKIE_NAME,

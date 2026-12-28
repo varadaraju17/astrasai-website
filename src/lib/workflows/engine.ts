@@ -5,8 +5,10 @@ import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import {
   acquirePersistentLock,
   clearLocalPersistentState,
-  consumePersistentJson,
+  deletePersistentJson,
+  deletePersistentJsonIfEquals,
   readPersistentJson,
+  readPersistentJsonRaw,
   releasePersistentLock,
   writePersistentJson,
 } from '@/lib/security/persistentState';
@@ -22,6 +24,7 @@ import type {
 const IDEMPOTENCY_TTL_SECONDS = 86_400;
 const CHECKPOINT_TTL_SECONDS = 3_600;
 const LOCK_TTL_SECONDS = 60;
+const MAX_NODE_OUTPUT_CHARS = 32_000;
 
 interface StoredIdempotencyReceipt {
   payloadHash: string;
@@ -36,6 +39,7 @@ interface PersistedWorkflowCheckpoint {
   workflowVersion: number;
   workflowHash: string;
   payloadHash: string;
+  dryRunNoLlm: boolean;
   forceConfidential: boolean;
   expiresAt: string;
   checkpointNodeId: string;
@@ -43,8 +47,7 @@ interface PersistedWorkflowCheckpoint {
   currentText: string;
   nodeLogs: WorkflowNodeLog[];
   totalTokensUsed: number;
-  hadRecoverableError: boolean;
-  lastErrorMessage: string;
+  recoverableErrors: Record<string, string>;
   idempotencyKey?: string;
   status: 'awaiting_approval';
   createdAt: string;
@@ -184,6 +187,20 @@ async function runSingleNode(
 
     case 'transform': {
       const tpl = node.data.template?.trim() || '{{prev}}';
+      const prevCount = tpl.split('{{prev}}').length - 1;
+      const charsCount = tpl.split('{{chars}}').length - 1;
+      const estimatedLen =
+        tpl.length +
+        prevCount * (currentText.length - '{{prev}}'.length) +
+        charsCount * (String(currentText.length).length - '{{chars}}'.length);
+      if (estimatedLen > MAX_NODE_OUTPUT_CHARS) {
+        return {
+          output: '',
+          tokensUsed: 0,
+          failed: true,
+          error: `Transform output exceeds ${MAX_NODE_OUTPUT_CHARS} character safety limit.`,
+        };
+      }
       const out = tpl
         .replaceAll('{{prev}}', currentText)
         .replaceAll('{{chars}}', String(currentText.length));
@@ -221,16 +238,33 @@ async function runSingleNode(
       const iterations = Math.min(5, Math.max(1, node.data.maxIterations ?? 1));
       const tpl = node.data.template?.trim();
       let acc = currentText;
-      for (let i = 1; i <= iterations; i++) {
-        acc = tpl
-          ? tpl
-              .replaceAll('{{prev}}', acc)
-              .replaceAll('{{iteration}}', String(i))
-              .replaceAll('{{chars}}', String(acc.length))
-          : acc;
+      if (tpl) {
+        const prevCount = tpl.split('{{prev}}').length - 1;
+        const charsCount = tpl.split('{{chars}}').length - 1;
+        const iterCount = tpl.split('{{iteration}}').length - 1;
+        for (let i = 1; i <= iterations; i++) {
+          const estimatedLen =
+            tpl.length +
+            prevCount * (acc.length - '{{prev}}'.length) +
+            charsCount * (String(acc.length).length - '{{chars}}'.length) +
+            iterCount * (String(i).length - '{{iteration}}'.length);
+          if (estimatedLen > MAX_NODE_OUTPUT_CHARS) {
+            return {
+              output: '',
+              tokensUsed: 0,
+              failed: true,
+              error: `Loop output exceeds ${MAX_NODE_OUTPUT_CHARS} character safety limit.`,
+            };
+          }
+          acc = tpl
+            .replaceAll('{{prev}}', acc)
+            .replaceAll('{{iteration}}', String(i))
+            .replaceAll('{{chars}}', String(acc.length));
+        }
+        return { output: acc, tokensUsed: 0 };
       }
       return {
-        output: tpl ? acc : `[Loop ${iterations}x completed]\n${acc.slice(0, 1_500)}`,
+        output: `[Loop ${iterations}x completed]\n${acc.slice(0, 1_500)}`,
         tokensUsed: 0,
       };
     }
@@ -301,9 +335,16 @@ async function runSingleNode(
           };
         }
         args = { csvText: currentText, defaultCurrency: 'INR' };
-      } else {
+      } else if (toolId === 'extract_claim_evidence') {
         args = {
           text: currentText.length >= 18 ? currentText : `${currentText} (workflow context text)`,
+        };
+      } else {
+        return {
+          output: '',
+          tokensUsed: 0,
+          failed: true,
+          error: `Unknown MCP tool: ${toolId.slice(0, 60)}.`,
         };
       }
 
@@ -496,11 +537,16 @@ export async function executeWorkflow(params: {
 
     const nodeById = new Map(params.workflow.nodes.map((n) => [n.id, n]));
     const incomingEdgesByTarget = new Map<string, typeof params.workflow.edges>();
+    const outgoingEdgesBySource = new Map<string, typeof params.workflow.edges>();
     for (const edge of params.workflow.edges) {
-      const list = incomingEdgesByTarget.get(edge.target) ?? [];
-      list.push(edge);
-      incomingEdgesByTarget.set(edge.target, list);
+      const incList = incomingEdgesByTarget.get(edge.target) ?? [];
+      incList.push(edge);
+      incomingEdgesByTarget.set(edge.target, incList);
+      const outList = outgoingEdgesBySource.get(edge.source) ?? [];
+      outList.push(edge);
+      outgoingEdgesBySource.set(edge.source, outList);
     }
+    const skippedEdges = new Set<string>();
     const skippedNodes = new Set<string>();
     const errorHandledSources = new Set<string>();
     for (const node of params.workflow.nodes) {
@@ -509,22 +555,19 @@ export async function executeWorkflow(params: {
         for (const e of inc) errorHandledSources.add(e.source);
       }
     }
-    const hasGlobalFallbackHandler =
-      params.workflow.nodes.some((n) => n.type === 'error_handler') &&
-      errorHandledSources.size === 0;
     let runId: string = crypto.randomUUID();
     let nodeLogs: WorkflowNodeLog[] = [];
     let currentText = params.inputText;
     let totalTokensUsed = 0;
-    let hadRecoverableError = false;
-    let lastErrorMessage = '';
+    const recoverableErrorsByNode = new Map<string, string>();
     let startIndex = 0;
 
     // F-03: Never accept a client-supplied approvalDecision without a valid persisted checkpoint.
     let effectiveConfidential = forceConfidential;
     if (params.approvalDecision && params.resumeRunId) {
       const ckptKey = buildCheckpointKey(actorId, workspaceScope, params.resumeRunId);
-      const ckptRes = await consumePersistentJson<PersistedWorkflowCheckpoint>(ckptKey, {
+      const consumedKey = `${ckptKey}:consumed`;
+      const ckptRes = await readPersistentJsonRaw<PersistedWorkflowCheckpoint>(ckptKey, {
         failClosedInProd: true,
       });
       if (!ckptRes.ok) {
@@ -533,6 +576,7 @@ export async function executeWorkflow(params: {
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
           status: 'failed',
+          failureReason: 'unavailable',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
           costStatus: resolveCostStatus(),
@@ -543,19 +587,38 @@ export async function executeWorkflow(params: {
         };
       }
       const ckpt = ckptRes.value;
-      const expired = ckpt ? Date.now() >= new Date(ckpt.expiresAt).getTime() : true;
+      if (!ckpt || !ckptRes.raw) {
+        const marker = await readPersistentJson<{ consumedAt: string }>(consumedKey, {
+          failClosedInProd: true,
+        });
+        const alreadyConsumed = marker.ok && Boolean(marker.value);
+        return {
+          runId: params.resumeRunId,
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          status: 'failed',
+          conflict: alreadyConsumed,
+          failureReason: alreadyConsumed ? 'conflict' : 'not_found',
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
+          costStatus: resolveCostStatus(),
+          totalTokensUsed: 0,
+          finalOutput: alreadyConsumed
+            ? 'Approval checkpoint has expired or was already consumed.'
+            : 'No matching pending approval checkpoint found for this run.',
+          nodeLogs: [],
+          createdAt,
+        };
+      }
+      const expired = Date.now() >= new Date(ckpt.expiresAt).getTime();
       const isWorkspace = workspaceScope !== 'personal';
-      const actorAllowed = isWorkspace ? true : ckpt?.userId === actorId;
-      const selfApprovalBlocked = isWorkspace && ckpt?.userId === actorId;
-      const graphMatches = ckpt?.workflowHash === workflowHash;
+      const actorAllowed = isWorkspace ? true : ckpt.userId === actorId;
+      const selfApprovalBlocked = isWorkspace && ckpt.userId === actorId;
+      const graphMatches = ckpt.workflowHash === workflowHash;
+      const dryRunMatches = typeof ckpt.dryRunNoLlm === 'boolean' && ckpt.dryRunNoLlm === dryRun;
       if (
-        !ckpt ||
-        expired ||
-        ckpt.status !== 'awaiting_approval' ||
-        !actorAllowed ||
-        selfApprovalBlocked ||
-        !graphMatches ||
         ckpt.workspaceId !== workspaceScope ||
+        !actorAllowed ||
         ckpt.workflowId !== params.workflow.id
       ) {
         return {
@@ -563,6 +626,30 @@ export async function executeWorkflow(params: {
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
           status: 'failed',
+          failureReason: 'not_found',
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
+          costStatus: resolveCostStatus(),
+          totalTokensUsed: 0,
+          finalOutput: 'No matching pending approval checkpoint found for this run.',
+          nodeLogs: [],
+          createdAt,
+        };
+      }
+      if (
+        expired ||
+        ckpt.status !== 'awaiting_approval' ||
+        selfApprovalBlocked ||
+        !graphMatches ||
+        !dryRunMatches
+      ) {
+        return {
+          runId: params.resumeRunId,
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          status: 'failed',
+          conflict: true,
+          failureReason: 'conflict',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
           costStatus: resolveCostStatus(),
@@ -573,19 +660,67 @@ export async function executeWorkflow(params: {
               ? 'Separation of duties: workspace run creator cannot self-approve.'
               : !graphMatches
                 ? 'Workflow definition changed since approval checkpoint was issued.'
-                : 'No matching pending approval checkpoint found for this run.',
+                : !dryRunMatches
+                  ? 'Execution mode (dryRunNoLlm) changed since approval checkpoint was issued.'
+                  : 'Approval checkpoint is no longer awaiting approval.',
           nodeLogs: [],
           createdAt,
         };
       }
+
+      const deleted = await deletePersistentJsonIfEquals(ckptKey, ckptRes.raw, {
+        failClosedInProd: true,
+      });
+      if (!deleted.ok) {
+        return {
+          runId: params.resumeRunId,
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          status: 'failed',
+          failureReason: 'unavailable',
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
+          costStatus: resolveCostStatus(),
+          totalTokensUsed: 0,
+          finalOutput: 'Approval checkpoint store is temporarily unavailable.',
+          nodeLogs: [],
+          createdAt,
+        };
+      }
+      if (!deleted.deleted) {
+        return {
+          runId: params.resumeRunId,
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          status: 'failed',
+          conflict: true,
+          failureReason: 'conflict',
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
+          costStatus: resolveCostStatus(),
+          totalTokensUsed: 0,
+          finalOutput: 'Approval checkpoint was already consumed by a concurrent request.',
+          nodeLogs: [],
+          createdAt,
+        };
+      }
+      await writePersistentJson(
+        consumedKey,
+        { consumedAt: new Date().toISOString() },
+        CHECKPOINT_TTL_SECONDS,
+        { failClosedInProd: false }
+      );
 
       effectiveConfidential = Boolean(forceConfidential || ckpt.forceConfidential);
       runId = ckpt.runId;
       nodeLogs = [...ckpt.nodeLogs];
       currentText = ckpt.currentText;
       totalTokensUsed = ckpt.totalTokensUsed;
-      hadRecoverableError = ckpt.hadRecoverableError;
-      lastErrorMessage = ckpt.lastErrorMessage;
+      if (ckpt.recoverableErrors) {
+        for (const [k, v] of Object.entries(ckpt.recoverableErrors)) {
+          recoverableErrorsByNode.set(k, v);
+        }
+      }
 
       const gateNode = nodeById.get(ckpt.checkpointNodeId);
       if (params.approvalDecision === 'rejected') {
@@ -668,6 +803,7 @@ export async function executeWorkflow(params: {
 
       if (node.type === 'human_approval') {
         const msg = node.data.approvalMessage || 'Human approval required to continue workflow.';
+        const pendingCkptKey = buildCheckpointKey(actorId, workspaceScope, runId);
         const pendingCkpt: PersistedWorkflowCheckpoint = {
           runId,
           userId: actorId,
@@ -676,6 +812,7 @@ export async function executeWorkflow(params: {
           workflowVersion: params.workflow.version,
           workflowHash,
           payloadHash,
+          dryRunNoLlm: dryRun,
           forceConfidential: effectiveConfidential,
           expiresAt: new Date(Date.now() + CHECKPOINT_TTL_SECONDS * 1000).toISOString(),
           checkpointNodeId: node.id,
@@ -683,14 +820,13 @@ export async function executeWorkflow(params: {
           currentText,
           nodeLogs,
           totalTokensUsed,
-          hadRecoverableError,
-          lastErrorMessage,
+          recoverableErrors: Object.fromEntries(recoverableErrorsByNode.entries()),
           idempotencyKey: params.idempotencyKey,
           status: 'awaiting_approval',
           createdAt,
         };
         const saved = await writePersistentJson(
-          buildCheckpointKey(actorId, workspaceScope, runId),
+          pendingCkptKey,
           pendingCkpt,
           CHECKPOINT_TTL_SECONDS,
           { failClosedInProd: true }
@@ -702,6 +838,7 @@ export async function executeWorkflow(params: {
             workflowVersion: params.workflow.version,
             idempotencyKey: params.idempotencyKey,
             status: 'failed',
+            failureReason: 'unavailable',
             actualCostUsd: resolveActualCostUsd(),
             currency: 'USD',
             costStatus: resolveCostStatus(),
@@ -723,7 +860,7 @@ export async function executeWorkflow(params: {
           latencyMs: 0,
           outputPreview: msg,
         });
-        return {
+        const pendingRes: WorkflowRunResult = {
           runId,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
@@ -738,29 +875,55 @@ export async function executeWorkflow(params: {
           checkpointNodeId: node.id,
           createdAt,
         };
+        if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, pendingRes))) {
+          await deletePersistentJson(pendingCkptKey);
+          return {
+            runId,
+            workflowId: params.workflow.id,
+            workflowVersion: params.workflow.version,
+            idempotencyKey: params.idempotencyKey,
+            status: 'failed',
+            failureReason: 'unavailable',
+            actualCostUsd: resolveActualCostUsd(),
+            currency: 'USD',
+            costStatus: resolveCostStatus(),
+            totalTokensUsed,
+            finalOutput: 'Unable to persist idempotency receipt for awaiting approval run.',
+            nodeLogs,
+            checkpointNodeId: node.id,
+            createdAt,
+          };
+        }
+        return pendingRes;
       }
 
       if (node.type === 'error_handler') {
-        const recoveredText = hadRecoverableError
-          ? `Recovered from node error (${lastErrorMessage}). Previous output retained.`
+        const inc = incomingEdgesByTarget.get(node.id) ?? [];
+        const matchedErrors = inc
+          .map((e) => recoverableErrorsByNode.get(e.source))
+          .filter((msg): msg is string => Boolean(msg));
+        const hasUpstreamError = matchedErrors.length > 0;
+        const recoveredText = hasUpstreamError
+          ? `Recovered from node error (${matchedErrors[matchedErrors.length - 1]}). Previous output retained.`
           : 'No upstream errors; passed through cleanly.';
         nodeLogs.push({
           nodeId: node.id,
           type: node.type,
           label: node.data.label,
-          status: hadRecoverableError ? 'recovered' : 'skipped',
+          status: hasUpstreamError ? 'recovered' : 'skipped',
           attempts: 1,
           tokensUsed: 0,
           latencyMs: 0,
           outputPreview: recoveredText,
         });
-        if (hadRecoverableError && !currentText) {
+        if (hasUpstreamError && !currentText) {
           currentText = recoveredText;
         }
         continue;
       }
 
-      const maxRetries = Math.min(2, Math.max(0, node.data.retries ?? 0));
+      const maxRetries =
+        node.type === 'ai_model' ? 0 : Math.min(2, Math.max(0, node.data.retries ?? 0));
       const baseBackoff = Math.min(300, Math.max(0, node.data.backoffMs ?? 50));
       const started = Date.now();
       let attempts = 0;
@@ -777,19 +940,22 @@ export async function executeWorkflow(params: {
           requestId: params.requestId,
           userId: params.userId,
           dryRunNoLlm: dryRun,
-          forceConfidential: params.forceConfidential,
+          forceConfidential: effectiveConfidential,
           signal: params.signal,
         });
         if (!outcome.failed) break;
-        if (i < maxRetries) await sleep(baseBackoff * 2 ** i);
+        if (i < maxRetries) {
+          const expDelay = baseBackoff * 2 ** i;
+          await sleep(Math.round(expDelay * (0.5 + Math.random() * 0.5)));
+        }
       }
 
       totalTokensUsed += outcome.tokensUsed;
       const latencyMs = Date.now() - started;
 
       if (outcome.failed) {
-        hadRecoverableError = true;
-        lastErrorMessage = outcome.error || 'Node execution failed.';
+        const errMessage = outcome.error || 'Node execution failed.';
+        recoverableErrorsByNode.set(node.id, errMessage);
         nodeLogs.push({
           nodeId: node.id,
           type: node.type,
@@ -799,9 +965,9 @@ export async function executeWorkflow(params: {
           tokensUsed: outcome.tokensUsed,
           latencyMs,
           outputPreview: '',
-          error: lastErrorMessage,
+          error: errMessage,
         });
-        const nodeHasHandler = hasGlobalFallbackHandler || errorHandledSources.has(node.id);
+        const nodeHasHandler = errorHandledSources.has(node.id);
         if (!nodeHasHandler) {
           const failedRes: WorkflowRunResult = {
             runId,
@@ -813,26 +979,54 @@ export async function executeWorkflow(params: {
             currency: 'USD',
             costStatus: resolveCostStatus(),
             totalTokensUsed,
-            finalOutput: lastErrorMessage,
+            finalOutput: errMessage,
             nodeLogs,
             createdAt,
           };
-          if (scopedIdemKey) await saveReceipt(scopedIdemKey, payloadHash, failedRes);
+          if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, failedRes))) {
+            return {
+              ...failedRes,
+              failureReason: 'unavailable',
+              finalOutput: 'Unable to persist idempotency receipt.',
+            };
+          }
           return failedRes;
         }
         continue;
       }
 
-      // Edge-aware conditional branching: mark opposite labeled branch edges as skipped.
+      // Edge-aware conditional branching: transitively skip unreachable branch nodes via BFS.
       if (node.type === 'conditional') {
         try {
           const cond = JSON.parse(outcome.output) as { matched?: boolean };
           const branch = cond.matched ? 'true' : 'false';
-          for (const edge of params.workflow.edges) {
-            if (edge.source !== node.id || !edge.label) continue;
+          const bfsQueue: string[] = [];
+          const allIncomingSkipped = (targetId: string): boolean => {
+            const inc = incomingEdgesByTarget.get(targetId) ?? [];
+            return (
+              inc.length > 0 &&
+              inc.every((e) => skippedEdges.has(e.id) || skippedNodes.has(e.source))
+            );
+          };
+          for (const edge of outgoingEdgesBySource.get(node.id) ?? []) {
+            if (!edge.label) continue;
             const norm = edge.label.trim().toLowerCase();
             if ((norm === 'true' || norm === 'false') && norm !== branch) {
-              skippedNodes.add(edge.target);
+              skippedEdges.add(edge.id);
+              if (!skippedNodes.has(edge.target) && allIncomingSkipped(edge.target)) {
+                skippedNodes.add(edge.target);
+                bfsQueue.push(edge.target);
+              }
+            }
+          }
+          while (bfsQueue.length > 0) {
+            const cur = bfsQueue.shift()!;
+            for (const edge of outgoingEdgesBySource.get(cur) ?? []) {
+              skippedEdges.add(edge.id);
+              if (!skippedNodes.has(edge.target) && allIncomingSkipped(edge.target)) {
+                skippedNodes.add(edge.target);
+                bfsQueue.push(edge.target);
+              }
             }
           }
         } catch {
@@ -867,7 +1061,14 @@ export async function executeWorkflow(params: {
       nodeLogs,
       createdAt,
     };
-    if (scopedIdemKey) await saveReceipt(scopedIdemKey, payloadHash, finalRes);
+    if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, finalRes))) {
+      return {
+        ...finalRes,
+        status: 'failed',
+        failureReason: 'unavailable',
+        finalOutput: 'Unable to persist idempotency receipt.',
+      };
+    }
     return finalRes;
   } finally {
     if (holdsLock && scopedLockKey && lockOwnerToken) {

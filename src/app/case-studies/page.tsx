@@ -118,7 +118,7 @@ export default function CaseStudiesPage() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
               <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-2">
-                01 · Production Showcase
+                Production Showcase
               </p>
               <h2
                 id="live-projects-heading"
@@ -217,7 +217,7 @@ export default function CaseStudiesPage() {
         {/* Case Studies */}
         <div className="mb-8">
           <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-2">
-            02 · Client Outcomes
+            Client Outcomes
           </p>
           <h2 className="text-2xl sm:text-4xl font-bold text-[#07212B] tracking-[-0.03em]">
             Transformation Case Studies

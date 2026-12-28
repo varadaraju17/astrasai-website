@@ -159,7 +159,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         <div className="max-w-7xl mx-auto">
           <div className="mb-12 max-w-2xl">
             <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
-              01 · Capabilities
+              Capabilities
             </p>
             <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em]">
               What We Offer
@@ -201,9 +201,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
                     <p className="text-slate-600 text-sm leading-relaxed mb-6">{w.desc}</p>
                   </div>
                   <div className="flex items-center justify-between pt-4 border-t border-slate-200/70">
-                    <span className="text-xs font-mono text-slate-500">
-                      {String(idx + 1).padStart(2, '0')} · Scope
-                    </span>
+                    <span className="text-xs font-mono text-slate-500">Scope</span>
                     <Link
                       href="/contact"
                       className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
@@ -224,10 +222,10 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
-              02 · Track Record
+              Delivery Parameters
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold text-[#07212B] tracking-[-0.03em]">
-              Proven Milestones
+              Scope &amp; Timeline
             </h2>
           </div>
 

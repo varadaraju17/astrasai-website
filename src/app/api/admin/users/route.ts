@@ -185,7 +185,8 @@ export async function PATCH(req: Request) {
   }
   if (changes.length === 0) return NextResponse.json({ ok: true });
 
-  let result: { status: 403 } | { status: 404 } | { status: 200; targetEmail: string };
+  let result:
+    { status: 403 } | { status: 404 } | { status: 409 } | { status: 200; targetEmail: string };
   try {
     result = await db.runTransaction(async (transaction) => {
       const actorRef = db.collection('users').doc(admin.uid);
@@ -200,6 +201,20 @@ export async function PATCH(req: Request) {
         return { status: 403 } as const;
       if (!existing.exists || existing.get('deletionPending') === true)
         return { status: 404 } as const;
+      const isCurrentlyActiveAdmin =
+        existing.get('role') === 'admin' && existing.get('disabled') !== true;
+      const removesAdminAccess = (role !== undefined && role !== 'admin') || disabled === true;
+      if (isCurrentlyActiveAdmin && removesAdminAccess) {
+        const activeAdminsSnap = await transaction.get(
+          db.collection('users').where('role', '==', 'admin').where('disabled', '==', false)
+        );
+        const otherActiveAdmins = activeAdminsSnap.docs.filter(
+          (doc) => doc.id !== uid && doc.get('deletionPending') !== true
+        );
+        if (otherActiveAdmins.length === 0) {
+          return { status: 409 } as const;
+        }
+      }
       transaction.update(ref, updates);
       return {
         status: 200,
@@ -211,7 +226,14 @@ export async function PATCH(req: Request) {
   }
   if (result.status !== 200) {
     return NextResponse.json(
-      { error: result.status === 403 ? 'Forbidden.' : 'User not found.' },
+      {
+        error:
+          result.status === 403
+            ? 'Forbidden.'
+            : result.status === 409
+              ? 'Cannot demote or suspend the last active administrator account.'
+              : 'User not found.',
+      },
       { status: result.status }
     );
   }

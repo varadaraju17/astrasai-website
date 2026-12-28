@@ -360,7 +360,15 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
           </label>
         </div>
 
-        {status && <p className="text-xs text-amber-800">{status}</p>}
+        {status && (
+          <p
+            className={`text-xs ${
+              status === 'AI background applied!' ? 'font-medium text-[#0C7C92]' : 'text-amber-800'
+            }`}
+          >
+            {status}
+          </p>
+        )}
 
         <button
           type="button"

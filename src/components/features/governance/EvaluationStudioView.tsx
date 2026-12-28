@@ -38,7 +38,7 @@ function formatEvalHttpError(
 }
 
 const DEFAULT_CORPUS = `# Pricing
-Starter websites start at INR 25,000. Autonomous AI agents connected to CRM start at INR 75,000.
+Starter websites start at INR 15,000. Autonomous AI agents connected to CRM start at INR 75,000.
 
 # Refund Policy
 Refund requests are reviewed within 7 business days after written approval.

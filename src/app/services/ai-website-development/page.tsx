@@ -11,7 +11,7 @@ const domain = 'https://astrasai.in';
 export const metadata: Metadata = {
   title: 'AI Website Development Bangalore (From ₹15,000)',
   description:
-    'Astras AI builds AI-powered websites in Bangalore starting from ₹15,000 (~$162 USD). Next.js 16, AI chatbots, SEO optimization, delivered in 1–6 weeks.',
+    'Astras AI builds AI-powered websites in Bangalore starting from ₹15,000 (~$162 USD). Next.js 16, AI chatbots, SEO optimization, delivered in 1–4 weeks (6–10 weeks for Enterprise).',
   keywords: [
     'AI website development Bangalore',
     'AI website builder India',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'AI Website Development Bangalore — Starting ₹15,000 | Astras AI',
     description:
-      'Premium AI-powered websites built on Next.js 16. Chatbots, SEO, lightning speed. Delivered in 1–6 weeks from Bangalore.',
+      'Premium AI-powered websites built on Next.js 16. Chatbots, SEO, lightning speed. Delivered in 1–4 weeks from Bangalore.',
     url: `${domain}/services/ai-website-development`,
     locale: 'en_IN',
     images: [
@@ -44,7 +44,7 @@ const serviceSchema = {
   '@type': 'Service',
   name: 'AI-Powered Website Development',
   description:
-    'Astras AI builds intelligent, high-performance websites with AI chatbots, personalization engines, and SEO automation. Starting from ₹15,000. Delivered in 2–6 weeks from Bangalore, India.',
+    'Astras AI builds intelligent, high-performance websites with AI chatbots, personalization engines, and SEO automation. Starting from ₹15,000. Delivered in 1–4 weeks from Bangalore, India.',
   provider: { '@type': 'Organization', name: 'Astras AI', url: domain },
   serviceType: 'Web Development',
   areaServed: [
@@ -69,7 +69,7 @@ const faqSchema = {
       name: 'How much does AI website development cost in Bangalore?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Astras AI builds AI-powered websites starting from ₹15,000 for basic sites up to ₹2,00,000+ for enterprise web applications. The cost depends on the number of pages, AI features required, and integrations needed.',
+        text: 'Astras AI builds AI-powered websites starting from ₹15,000 for Starter sites, ₹45,000 for Business AI sites, and ₹1,20,000+ for Enterprise web applications. The cost depends on the number of pages, AI features required, and integrations needed.',
       },
     },
     {
@@ -77,7 +77,7 @@ const faqSchema = {
       name: 'How long does it take to build an AI website?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Standard business websites take 2–3 weeks. Web applications with AI chatbots, user authentication, and custom features take 4–8 weeks. We provide weekly updates and a staging link for review.',
+        text: 'Starter websites take 1–2 weeks, Business AI websites take 3–4 weeks, and Enterprise web applications take 6–10 weeks. We provide weekly updates and a staging link for review.',
       },
     },
     {
@@ -157,7 +157,7 @@ export default function AIWebsiteDevelopmentPage() {
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
                 Intelligent, high-performance websites built on Next.js 16 with integrated AI
                 chatbots, automated lead capture, and technical SEO precision. Starting from{' '}
-                <span className="text-slate-900 font-semibold">₹15,000</span>, delivered in 2–6
+                <span className="text-slate-900 font-semibold">₹15,000</span>, delivered in 1–4
                 weeks.
               </p>
 
@@ -198,7 +198,7 @@ export default function AIWebsiteDevelopmentPage() {
                     </div>
                   </div>
                   <div className="border-x border-slate-200/70">
-                    <div className="text-base font-bold text-sky-700">2–6 wks</div>
+                    <div className="text-base font-bold text-sky-700">1–4 wks</div>
                     <div className="text-[10px] text-slate-500 uppercase tracking-wider">
                       Timeline
                     </div>
@@ -218,7 +218,7 @@ export default function AIWebsiteDevelopmentPage() {
           <div className="max-w-7xl mx-auto">
             <div className="mb-12 max-w-2xl">
               <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
-                01 · Capabilities
+                Capabilities
               </p>
               <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em]">
                 What We Build
@@ -235,7 +235,7 @@ export default function AIWebsiteDevelopmentPage() {
                 {
                   title: 'AI Chatbot Interfaces',
                   desc: 'Train automated customer assistants qualified to address user queries, schedule appointments, and capture leads 24/7.',
-                  price: 'From ₹35,000',
+                  price: 'From ₹25,000',
                 },
                 {
                   title: 'Full E-Commerce Suites',
@@ -245,7 +245,7 @@ export default function AIWebsiteDevelopmentPage() {
                 {
                   title: 'Custom Web Apps',
                   desc: 'Secure custom apps with advanced role structures, database syncs, payment splits, and clean administrative dashboards.',
-                  price: 'From ₹1,20,000',
+                  price: 'From ₹1,20,000+',
                 },
                 {
                   title: 'CMS-Managed Hubs',
@@ -292,7 +292,7 @@ export default function AIWebsiteDevelopmentPage() {
                     </div>
                     <div className="flex items-center justify-between pt-4 border-t border-slate-200/70">
                       <span className={`text-xs font-semibold font-mono ${linkTone}`}>
-                        {String(idx + 1).padStart(2, '0')} · Build
+                        Web Build
                       </span>
                       <Link
                         href="/contact"
@@ -313,7 +313,7 @@ export default function AIWebsiteDevelopmentPage() {
         <section className="relative py-20 px-5 md:px-8 z-10 border-t border-slate-200/70">
           <div className="max-w-7xl mx-auto">
             <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
-              02 · Delivery Process
+              Delivery Process
             </p>
             <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em] mb-12">
               From Kickoff to Launch
@@ -459,7 +459,7 @@ export default function AIWebsiteDevelopmentPage() {
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Starting ₹15,000
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" /> Delivered in 2–6 weeks
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" /> Delivered in 1–4 weeks
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" /> 30 days free support

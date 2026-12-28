@@ -133,7 +133,7 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     });
     expect(wrongUser.status).toBe('failed');
 
-    // Tampered workflow graph on resume must fail (and consume checkpoint single-use)
+    // Tampered workflow graph on resume must fail WITHOUT destroying the checkpoint (SEC-01)
     const wfFresh = await executeWorkflow({
       workflow: tpl,
       inputText: 'Growth hit 42% in 2026 report.',
@@ -157,28 +157,35 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     expect(tamperRes.status).toBe('failed');
     expect(tamperRes.finalOutput).toMatch(/changed since approval/i);
 
-    // Valid owner resume on fresh checkpoint completes cleanly with same runId
-    const wfFresh2 = await executeWorkflow({
+    // SEC-02: flipping dryRunNoLlm on resume must be rejected WITHOUT destroying the checkpoint
+    const dryRunFlip = await executeWorkflow({
       workflow: tpl,
-      inputText: 'Growth hit 42% in 2026 report.',
-      requestId: 'wf-fresh-2',
+      inputText: '',
+      requestId: 'wf-dryrun-flip',
       userId: 'user-1',
-      dryRunNoLlm: true,
+      resumeRunId: wfFresh.runId,
+      approvalDecision: 'approved',
+      dryRunNoLlm: false,
     });
+    expect(dryRunFlip.status).toBe('failed');
+    expect(dryRunFlip.conflict).toBe(true);
+    expect(dryRunFlip.finalOutput).toMatch(/dryRunNoLlm/i);
+
+    // Valid owner resume on the SAME unconsumed checkpoint still completes cleanly
     const resumed = await executeWorkflow({
       workflow: tpl,
       inputText: '',
       requestId: 'wf-resume',
       userId: 'user-1',
-      resumeRunId: wfFresh2.runId,
+      resumeRunId: wfFresh.runId,
       approvalDecision: 'approved',
       dryRunNoLlm: true,
     });
     expect(resumed.status).toBe('completed');
-    expect(resumed.runId).toBe(wfFresh2.runId);
+    expect(resumed.runId).toBe(wfFresh.runId);
     expect(resumed.nodeLogs.length).toBe(tpl.nodes.length);
 
-    // Workspace checkpoint: creator cannot self-approve; peer admin can approve
+    // SEC-01: Workspace creator cannot self-approve, and self-approval MUST NOT destroy checkpoint
     const wsPaused = await executeWorkflow({
       workflow: tpl,
       inputText: 'Workspace report',
@@ -201,25 +208,19 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     expect(selfAttempt.status).toBe('failed');
     expect(selfAttempt.finalOutput).toMatch(/self-approve/i);
 
-    const wsPaused2 = await executeWorkflow({
-      workflow: tpl,
-      inputText: 'Workspace report',
-      workspaceId: 'ws-alpha',
-      requestId: 'wf-ws-pause-2',
-      userId: 'member-1',
-      dryRunNoLlm: true,
-    });
+    // Peer admin can still approve the SAME wsPaused checkpoint afterward
     const peerApproved = await executeWorkflow({
       workflow: tpl,
       inputText: '',
       workspaceId: 'ws-alpha',
       requestId: 'wf-ws-peer',
       userId: 'admin-peer',
-      resumeRunId: wsPaused2.runId,
+      resumeRunId: wsPaused.runId,
       approvalDecision: 'approved',
       dryRunNoLlm: true,
     });
     expect(peerApproved.status).toBe('completed');
+    expect(peerApproved.runId).toBe(wsPaused.runId);
   });
 
   // F-04: /api/observability/snapshot requires admin role
@@ -302,6 +303,26 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
       );
     }) as unknown as typeof fetch;
 
+    // F-07: openrouter/free is conservatively classified trainsOnData: true, so confidentialOnly blocks it fail-closed.
+    const blockedConf = await runOrchestratedTask({
+      requestId: 'orch-pii-conf',
+      userId: 'u-pii',
+      task: 'Draft a short greeting.',
+      agent: {
+        name: 'Safe Agent',
+        instructions: 'Contact support at secret-key sk-1234567890abcdefghij1234 if needed.',
+        tier: 'medium',
+        allowedTools: [],
+        maxSteps: 2,
+        tokenBudget: 1500,
+        requiresApprovalForActions: false,
+        confidentialOnly: true,
+      },
+    });
+    expect(blockedConf.status).toBe('failed');
+    expect(capturedBodies).toHaveLength(0);
+
+    // Non-confidential OpenRouter calls still enforce data_collection: 'deny' and redact PII in instructions.
     const res = await runOrchestratedTask({
       requestId: 'orch-pii',
       userId: 'u-pii',
@@ -314,7 +335,7 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
         maxSteps: 2,
         tokenBudget: 1500,
         requiresApprovalForActions: false,
-        confidentialOnly: true,
+        confidentialOnly: false,
       },
     });
     expect(res.status).toBe('completed');

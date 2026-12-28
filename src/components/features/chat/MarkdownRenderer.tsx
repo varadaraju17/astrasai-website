@@ -17,7 +17,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
 
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={key} className="font-semibold text-[#0F172A]">
+        <strong key={key} className="font-semibold text-[#07212B]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -31,7 +31,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
       parts.push(
         <code
           key={key}
-          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-slate-100 border border-slate-200 text-[#1D4ED8] font-mono text-[12px]"
+          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-[#EDF4F6] border border-[#07212B]/10 text-[#0C7C92] font-mono text-[12px]"
         >
           {token.slice(1, -1)}
         </code>
@@ -59,7 +59,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
             href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#2563EB] underline decoration-[#60A5FA]/40 underline-offset-2 hover:text-[#1D4ED8] transition-colors"
+            className="text-[#0C7C92] underline decoration-[#18C4D8]/50 underline-offset-2 hover:text-[#07212B] transition-colors"
           >
             {match[2]}
             {!isFirstParty && !labelIncludesHost ? (
@@ -75,7 +75,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
           href={token}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#2563EB] underline decoration-[#60A5FA]/40 underline-offset-2 hover:text-[#1D4ED8] break-all transition-colors"
+          className="text-[#0C7C92] underline decoration-[#18C4D8]/50 underline-offset-2 hover:text-[#07212B] break-all transition-colors"
         >
           {token}
         </a>
@@ -85,7 +85,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
         <a
           key={key}
           href={`mailto:${token}`}
-          className="text-[#2563EB] underline decoration-[#60A5FA]/40 underline-offset-2 hover:text-[#1D4ED8] transition-colors"
+          className="text-[#0C7C92] underline decoration-[#18C4D8]/50 underline-offset-2 hover:text-[#07212B] transition-colors"
         >
           {token}
         </a>
@@ -152,21 +152,53 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   );
 }
 
+function splitMarkdownCodeFences(
+  content: string
+): Array<{ type: 'text' | 'code'; content: string; lang?: string }> {
+  const result: Array<{ type: 'text' | 'code'; content: string; lang?: string }> = [];
+  const fenceRe = /```/g;
+  let lastIndex = 0;
+  let inCode = false;
+  let match: RegExpExecArray | null;
+
+  while ((match = fenceRe.exec(content)) !== null) {
+    const chunk = content.slice(lastIndex, match.index);
+    if (inCode) {
+      const firstNewline = chunk.indexOf('\n');
+      const lang = firstNewline !== -1 ? chunk.slice(0, firstNewline).trim() : '';
+      const code = firstNewline !== -1 ? chunk.slice(firstNewline + 1) : chunk;
+      result.push({ type: 'code', lang, content: code });
+    } else if (chunk) {
+      result.push({ type: 'text', content: chunk });
+    }
+    inCode = !inCode;
+    lastIndex = match.index + 3;
+  }
+
+  const tail = content.slice(lastIndex);
+  if (inCode) {
+    const firstNewline = tail.indexOf('\n');
+    const lang = firstNewline !== -1 ? tail.slice(0, firstNewline).trim() : '';
+    const code = firstNewline !== -1 ? tail.slice(firstNewline + 1) : '';
+    result.push({ type: 'code', lang, content: code });
+  } else if (tail) {
+    result.push({ type: 'text', content: tail });
+  }
+
+  return result;
+}
+
 export default function MarkdownRenderer({ content }: { content: string }) {
-  const segments = content.split(/(```[\s\S]*?```)/g);
+  const segments = splitMarkdownCodeFences(content);
 
   return (
     <div className="space-y-2.5 break-words text-[13.5px] sm:text-[14px] leading-[1.65] text-slate-800">
       {segments.map((segment, idx) => {
-        if (segment.startsWith('```') && segment.endsWith('```')) {
-          const inner = segment.slice(3, -3);
-          const firstNewline = inner.indexOf('\n');
-          const lang = firstNewline !== -1 ? inner.slice(0, firstNewline).trim() : '';
-          const code = firstNewline !== -1 ? inner.slice(firstNewline + 1) : inner;
-          return <CodeBlock key={idx} lang={lang} code={code} />;
+        if (segment.type === 'code') {
+          return <CodeBlock key={idx} lang={segment.lang || ''} code={segment.content} />;
         }
 
-        const lines = segment.split('\n');
+        const lines = segment.content.split('\n');
         const blocks: React.ReactNode[] = [];
         let i = 0;
 
@@ -204,7 +236,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
                 className="overflow-x-auto my-2.5 rounded-xl border border-slate-200 bg-slate-50"
               >
                 <table className="w-full text-[12.5px] text-left border-collapse">
-                  <thead className="bg-slate-50 text-[#1D4ED8] font-semibold">
+                  <thead className="bg-[#EDF4F6] text-[#0C7C92] font-semibold">
                     <tr>
                       {headerCells.map((cell, hi) => (
                         <th
@@ -220,7 +252,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
                     {rows.map((row, ri) => (
                       <tr
                         key={ri}
-                        className="border-b border-slate-200 last:border-0 odd:bg-transparent even:bg-white/[0.015]"
+                        className="border-b border-slate-200 last:border-0 odd:bg-white even:bg-[#EDF4F6]/60"
                       >
                         {row.map((cell, ci) => (
                           <td
@@ -247,7 +279,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
             blocks.push(
               <blockquote
                 key={`bq-${i}`}
-                className="pl-3.5 border-l-2 border-[#3B82F6]/70 text-slate-700 italic my-1.5"
+                className="pl-3.5 border-l-2 border-[#0C7C92]/70 text-slate-700 italic my-1.5"
               >
                 {quoteLines.map((ql, qi) => (
                   <p key={qi}>{renderInline(ql)}</p>
@@ -256,16 +288,47 @@ export default function MarkdownRenderer({ content }: { content: string }) {
             );
             continue;
           }
-          const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+          const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
           if (headingMatch) {
-            blocks.push(
-              <h4
-                key={`h-${i}`}
-                className="font-semibold text-[#0F172A] text-[14.5px] tracking-tight pt-1"
-              >
-                {renderInline(headingMatch[2])}
-              </h4>
-            );
+            const level = headingMatch[1].length;
+            const headingContent = renderInline(headingMatch[2]);
+            if (level === 1) {
+              blocks.push(
+                <h1
+                  key={`h-${i}`}
+                  className="font-display font-bold text-[#07212B] text-[18px] tracking-tight pt-1.5"
+                >
+                  {headingContent}
+                </h1>
+              );
+            } else if (level === 2) {
+              blocks.push(
+                <h2
+                  key={`h-${i}`}
+                  className="font-display font-bold text-[#07212B] text-[16px] tracking-tight pt-1.5"
+                >
+                  {headingContent}
+                </h2>
+              );
+            } else if (level === 3) {
+              blocks.push(
+                <h3
+                  key={`h-${i}`}
+                  className="font-semibold text-[#07212B] text-[14.5px] tracking-tight pt-1"
+                >
+                  {headingContent}
+                </h3>
+              );
+            } else {
+              blocks.push(
+                <h4
+                  key={`h-${i}`}
+                  className="font-semibold text-[#0C7C92] text-[13px] uppercase tracking-wide pt-1"
+                >
+                  {headingContent}
+                </h4>
+              );
+            }
             i++;
             continue;
           }
@@ -280,7 +343,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
             blocks.push(
               <ListTag
                 key={`list-${i}`}
-                className={`${isOrdered ? 'list-decimal' : 'list-disc'} pl-5 space-y-1.5 text-slate-800 marker:text-[#2563EB]`}
+                className={`${isOrdered ? 'list-decimal' : 'list-disc'} pl-5 space-y-1.5 text-slate-800 marker:text-[#0C7C92]`}
               >
                 {listItems.map((item, li) => (
                   <li key={li} className="pl-0.5 leading-relaxed">

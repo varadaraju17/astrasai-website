@@ -38,6 +38,7 @@ Production web platform and AI microservice for **Astras AI** (`https://astrasai
 ```
 
 ## Key Features
+
 - **Firebase Auth + HttpOnly Session Cookies** (Google OAuth & Email/Password) with Firestore-backed roles (`user`, `client`, `admin`) and daily tier quotas.
 - **Live AI Website Demo Builder (`/demo-preview`)**: Free-tier Gemini Flash-Lite + OpenRouter fallback, client-side brand logo upload (auto-resized, zero tokens), zero-token **Fetch Info** auto-fill for public reference URLs, **Keep Original Copy** / **Rewrite & Modernize** mode, sandboxed `<iframe srcDoc sandbox="allow-scripts">` preview, Save to Cloud, and HTML export.
 - **Interactive User Dashboard (`/dashboard`)**: Saved previews modal, daily quota tracking with reset countdown, activity log, profile management, and self-service deletion.
@@ -47,15 +48,18 @@ Production web platform and AI microservice for **Astras AI** (`https://astrasai
 ## Local Setup
 
 ### 1. Frontend / Next.js (Node 22)
+
 ```bash
 cp .env.example .env.local
 # Add AI keys, Firebase client & admin credentials, Upstash Redis, and optional EMAIL_USER / EMAIL_PASS
 npm install
 npm run dev
 ```
+
 Open `http://localhost:3000`.
 
 ### 2. Optional FastAPI Microservice (Python 3.12)
+
 ```bash
 cd backend
 python3 -m venv .venv
@@ -63,6 +67,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
+
 - Health: `http://127.0.0.1:8000/health`
 - Swagger UI: `http://127.0.0.1:8000/docs` in explicit development mode.
 - Set `FASTAPI_URL` and matching `FASTAPI_SHARED_SECRET` values to delegate `/api/generate-demo` to FastAPI. Next.js can generate directly when the backend URL is unset.
@@ -73,7 +78,9 @@ uvicorn app.main:app --reload --port 8000
 # Frontend
 npx tsc --noEmit
 npm run lint
+node scripts/check-concepts.mjs
 npm test
+npm audit --omit=dev --audit-level=critical
 npm run build
 npm run test:e2e
 
@@ -83,6 +90,7 @@ backend/.venv/bin/pytest backend/tests
 ```
 
 ## CI/CD & Deployment
+
 - **Vercel Preview (`staging`)**: Every push to `staging` builds with `X-Robots-Tag: noindex, nofollow` and runs `ci.yml`.
 - **Production (`main`)**: Protected by branch ruleset (PR required, force-push & deletion blocked). Merging `staging` → `main` triggers Vercel Production (`astrasai.in`), `deploy-firestore.yml` (when rules change), and `deploy-backend.yml` (when `backend/**` changes).
 - **Required GitHub Actions Secrets**: `GCP_SA_KEY`, `GCP_PROJECT_ID`, and `CLOUD_RUN_REGION`.

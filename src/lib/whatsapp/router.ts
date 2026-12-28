@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { checkRateLimit, reserveIdempotencyKey } from '@/lib/security/rateLimit';
 import {
+  hashWhatsAppId,
   type ParsedWhatsAppMessage,
   parseWhatsAppWebhookMessages,
   sendWhatsAppText,
@@ -14,9 +15,9 @@ function hashSender(from: string): string {
 }
 
 async function processSingleMessage(msg: ParsedWhatsAppMessage): Promise<boolean> {
-  // Idempotency guard per Meta `wamid` (24-hr TTL) — skip webhook retries silently
-  const idem = await reserveIdempotencyKey('wa-msg', msg.id, 86_400);
-  if (idem === 'duplicate') return false;
+  // Idempotency guard per hashed Meta `wamid` (24-hr TTL) — skip retries & fail closed on outage
+  const idem = await reserveIdempotencyKey('wa-msg', hashWhatsAppId(msg.id), 86_400);
+  if (idem === 'duplicate' || idem === 'unavailable') return false;
 
   const quota = await checkRateLimit('wa-sender', hashSender(msg.from), 12, 60);
   if (!quota.ok) return false;

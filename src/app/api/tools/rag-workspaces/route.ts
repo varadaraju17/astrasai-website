@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import {
-  countUserRagWorkspaces,
   deleteRagWorkspace,
   listUserRagWorkspaces,
   upsertRagWorkspace,
+  WorkspaceLimitError,
   WorkspaceNotFoundError,
 } from '@/lib/agent/rag/firestoreVectorStore';
 import {
@@ -96,25 +96,26 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (!parsed.data.workspaceId) {
-      const cap = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;
-      const existingCount = await countUserRagWorkspaces(user.uid);
-      if (existingCount >= cap) {
-        return NextResponse.json(
-          { error: `Workspace limit reached (${cap} max on your current plan).` },
-          { status: 403 }
-        );
-      }
-    }
+    const maxWorkspaces = parsed.data.workspaceId
+      ? undefined
+      : isAdmin
+        ? 50
+        : user.plan === 'pro'
+          ? 15
+          : 3;
 
     const workspace = await upsertRagWorkspace({
       userId: user.uid,
       name: parsed.data.name,
       workspaceId: parsed.data.workspaceId,
       isAdmin,
+      maxWorkspaces,
     });
     return NextResponse.json({ workspace }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
+    if (err instanceof WorkspaceLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     if (err instanceof WorkspaceNotFoundError) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }

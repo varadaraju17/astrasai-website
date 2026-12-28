@@ -202,7 +202,10 @@ export function verifyQStashSignature(params: {
   if (typeof payload.exp !== 'number' || payload.exp < now - 5) return false;
   if (typeof payload.nbf === 'number' && payload.nbf > now + 5) return false;
 
-  if (params.expectedUrl && typeof payload.sub === 'string' && payload.sub !== params.expectedUrl) {
+  if (
+    params.expectedUrl &&
+    (typeof payload.sub !== 'string' || payload.sub !== params.expectedUrl)
+  ) {
     return false;
   }
 

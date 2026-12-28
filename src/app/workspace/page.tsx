@@ -21,14 +21,16 @@ export default function WorkspacePage() {
     <WorkspaceShell
       activeId="overview"
       title="Enterprise Workspace Overview"
-      subtitle="Multi-tenant foundation (Phase 1) with honest module readiness status and strict ₹0 free-only inference enforcement."
+      subtitle="Multi-tenant foundation (Phase 1) with honest module readiness status and a free-only inference policy (billing unverified)."
     >
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#4B6470]">
             Spend Policy
           </p>
-          <p className="mt-2 font-display text-2xl font-semibold text-[#07212B]">₹0 Free-Only</p>
+          <p className="mt-2 font-display text-xl sm:text-2xl font-semibold text-[#07212B]">
+            Free-only policy (billing unverified)
+          </p>
           <p className="mt-1 text-xs text-[#3A535E]">
             ALLOW_PAID_INFERENCE defaults to false. Paid models are blocked server-side.
           </p>

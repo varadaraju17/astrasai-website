@@ -19,6 +19,8 @@ const DATE_RE = new RegExp(
 const CURRENCY_AND_PCT_RE =
   /(?:[₹$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\b(?:INR|Rs\.?|USD|EUR|GBP)\s?\d[\d,]*(?:\.\d{1,2})?|\b\d+(?:\.\d{1,2})?%)/gi;
 
+const UNIT_QUANTITY_RE = /\b(\d[\d,]*(?:\.\d+)?)\s+(days?|weeks?|months?|seats?|users?)\b/gi;
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -122,13 +124,30 @@ export function verifyAnswerCitations(
     }
   }
 
+  // 6) Verify bare prose quantities associated with key units (days, weeks, months, seats, users)
+  const unitQuantities = new Set<string>();
+  UNIT_QUANTITY_RE.lastIndex = 0;
+  let unitMatch: RegExpExecArray | null;
+  while ((unitMatch = UNIT_QUANTITY_RE.exec(answer)) !== null) {
+    const numPart = unitMatch[1].replace(/,/g, '');
+    const unitRaw = unitMatch[2].toLowerCase().replace(/s$/, '');
+    const key = `${numPart} ${unitRaw}`;
+    if (unitQuantities.has(key)) continue;
+    unitQuantities.add(key);
+    const unitPattern = new RegExp(`(?<!\\d)${escapeRegExp(numPart)}\\s+${unitRaw}s?\\b`, 'i');
+    if (!unitPattern.test(citedDigits)) {
+      unsupportedClaims.push(`Quantity not found in cited sources: ${unitMatch[0]}`);
+    }
+  }
+
   const totalChecks =
     verifiedCitations.size +
     invalidCitations.size +
     emails.length +
     moneyAndPct.length +
     invCodes.length +
-    dates.length;
+    dates.length +
+    unitQuantities.size;
   const failedChecks = invalidCitations.size + unsupportedClaims.length;
 
   let status: VerificationStatus = 'verified';

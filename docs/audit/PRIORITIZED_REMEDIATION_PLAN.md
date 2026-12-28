@@ -1,0 +1,33 @@
+# Astras AI — Prioritized Remediation Plan (`staging` @ `06c1927`)
+
+Strictly ₹0 additional expenditure. Execute in **4 tight, reviewable sprints** only after explicit approval.
+
+---
+
+## Sprint 1 — P0 / P1 Security, Integrity & DoS Blockers (~1.5 days)
+1. **Remove P0 fabricated metrics & align pricing SSOT:** `src/content/servicePages.ts`, `src/app/faq/page.tsx:55`, `src/data/services/individual.ts`, `RagSandboxView.tsx:54`, `EvaluationStudioView.tsx:41`, `knowledgeBase.ts:10-14`, `siteData.ts` superlatives (`#1 AI Agency`, `0 Breaches`, `99.99% Uptime`, `Bank-Grade`).
+2. **Fix `SEC-01` & `SEC-02` (`F-03-A/B`):** In `workflows/engine.ts` & `orchestrator/engine.ts`, **read → validate all invariants → Lua compare-and-delete**; persist & verify `dryRunNoLlm` and `payloadHash`; pass `effectiveConfidential` at `workflows/engine.ts:780`; discard-free `saveReceipt` handling + checkpoint receipt on `awaiting_approval`; enforce `workflow_studio`/`agent_studio` flags & daily quotas on `approvals/[runId]/decision/route.ts`; block workspace `viewer` on run endpoints.
+3. **Fix `SEC-03` (Workspace RBAC TOCTOU & Admin Demotion):** In `store.ts:224-332`, re-read actor role *inside* `runTransaction` and block modifying any existing member with `ROLE_RANK[existing] >= ROLE_RANK[actor]`. Unify `members/route.ts` `404`/`400` email-enumeration responses.
+4. **Fix `SEC-04` (Workflow OOM DoS):** Cap `loop` / `transform` output (`MAX_NODE_OUTPUT_CHARS = 32_000`) before `replaceAll`.
+5. **Fix `SEC-06` (HTML Sanitizer Bypasses):** Replace TS/Python regex sanitizers with allowlist AST parsers (`DOMPurify`/`parse5` in TS, `nh3` in Python); disallow `data:image/svg+xml`.
+6. **Fix `SEC-07` (Account Deletion & Last-Admin Race):** Clean up `workspace_members`, owned `orgs`/`workspaces`, pseudonymize `workspace_audit_logs`, and enforce last-admin check transactionally in `deletion.ts` & `admin/users/route.ts`.
+7. **Fix `SEC-09` (Unauth `brand_snapshot` bypass):** Remove `'brand_snapshot'` from unauthenticated bypass path in `/api/agent/run:107-115`.
+
+## Sprint 2 — P1 Cost, Quota, Privacy, RAG & AI Quality (~2 days)
+1. **Unify `reserveModelCall()` + Separate Embedding Bucket:** Separate `gemini-embed` daily cap from `gemini` chat/OCR (`500` vs `1,500 RPD`); route non-gateway callers through a shared helper using `reserveModelCall()`, cooldowns, and `res.body?.cancel()`; add `model` + `stream_options.include_usage` to `rag-chat:64` & `responder.ts:253`; track embedding tokens; fix `retryAfter === 60` TPM mislabel; route guest chat to `low` tier (`gpt-oss-20b` / `gemini-3.1-flash-lite`); charge per-fallback in `imageGenerator.ts`; fix Python `config.py` kill switches & `tts_provider.py` gate.
+2. **Fix `SEC-05` (`F-07`) Privacy & `F-05` Leftovers:** Default `trainsOnData` fail-closed; mark `openrouter/free` `trainsOnData: true`; expand `piiGuard.ts` (contiguous Aadhaar, `ghp_`/`cfat_`/`xoxb_`, JWTs, PEM, optional emails) & unify `policyGuard.ts`; redact before remaining 7 routes; replace hardcoded `Actual Cost: ₹0` in `PlaygroundView.tsx:207` and `workspace/page.tsx`.
+3. **Fix Gemini `!part.thought` Filter & Prompt Guardrails:** Add shared `extractGeminiText()` across 7 missing call sites; add no-fabrication rules to `doc-structure`, `marketing-run`, `voice-transcribe`, `imageGenerator`; fix `brand-snapshot` negation regex & grounding disclaimer; append truncation note in non-streaming `responder.ts:382`.
+4. **Fix RAG Correctness & Split Tenancy:** Add `orgId`/`workspaceId` bridge on `rag_workspaces` + RBAC; use server `evt.verification` (or `parentText`) in `RagSandboxView`; add refusal threshold on `rag-chat` (stop `sampleRepresentativeChunks` fallback); fix `evalRunner.ts` corpus-level `IDCG` & empty `expectedTerms`; pass `workspaceId` + ACL selector in `RagDeployPanel`; add transactional cap + concurrent-sync guard in `firestoreVectorStore.ts`; wire or remove `docVersioning.ts`.
+5. **Fix Upload/Webhook Caps & FastAPI:** Streaming byte caps on `parse-file`, `voice-transcribe`, `whatsapp-rag`, `whatsapp-process`; auth on `parse-file` Office mode; streamed ZIP decompression cap in `file_parser.py`; mandatory `sub` check in `qstash.ts:199`; hash `wa-msg:${msg.id}`.
+
+## Sprint 3 — P1/P2 Chat UX, Studios & Performance (~2 days)
+1. **Chat & Studio Fixes:** Hide `AskAIWidget` on `/workspace/*`; show `DemoPreviewBuilder` error on mobile `Live Preview`; fix `AgentWorkspace` `AbortController`/Stop/Clear race, guest `401` starter card, raw JSON Copy & trace clutter; fix `AskAI` iOS `16px` font, smart scroll anchor, error cards (`role="alert"` + Retry), and Aurora Porcelain teal palette; consolidate 4 markdown parsers into one streaming-safe `ChatMarkdown`.
+2. **Workflow & Studio Editors:** Add node/edge property inspector + `true`/`false` labels in `WorkflowStudioView`; fix transitive conditional skip & per-node `error_handler`; fix `PlaygroundView` `RAG Citation Check` template; fix `DocStudioView` `3 MB`/`2.2 MB` label & `handleExport` `catch`; clear stale `MarketingStudioView` result & amber success color; fix `InvoiceAuditor` currency label; fix `AgentStudioView` `"Verified Output"` badge.
+3. **Suggested Prompts & Clutter Cleanup:** Diversify `"dental clinic"` prompts; strip decorative `[01]`–`[05]` numbering & non-AI `"AI"` prefixes; consolidate near-duplicate `AGENT_TEMPLATES` & merge `/tools/url-inspector` + `/tools/seo-snapshot`.
+4. **Performance & Redis RTTs:** Collapse 5–6 serial Upstash REST calls into 1 `/pipeline`/Lua call; remove outer retry multiplication on LLM workflow nodes + add jitter; add `next/dynamic` for `@xyflow/react` & heavy studios; remove unused npm deps (`@tailwindcss/forms`, `clsx`, `tailwindcss-animate`).
+
+## Sprint 4 — Testing, Docs, Supply Chain & Release Prep (~1 day)
+1. Expand `tests/firestore-rules.emulator.test.ts` to cover `rag_*` & ops collections (`F-12`).
+2. Fix `F-13` MCP (`Origin` check, per-item batch rate limit, `405` on GET, negotiated `protocolVersion`, `_meta`, required prompt args).
+3. Fix `F-16` (`storageMode` updates in `rateLimit.ts`/cooldowns), `F-11` (atomic `createWorkspaceWithOrg` audit, paged hash verify), `F-10` (`failClosed: true` on remaining mutating routes, `/64` IPv6 norm), `F-17` (4 unenforced flags), `F-24` (`LLM05`/`LLM06` red-team labels), `F-20` (sync 5 stale docs), `auth/session` `revokeRefreshTokens`, CSV formula leading-space regex, and `shared/demo-prompt.json` sync test.
+4. Operator actions: copy `CLOUDFLARE_*` to Vercel Production, triage `1` GitHub Code scanning alert, verify provider billing dashboards, set minimal GCP budget alert on `astras-ai-main`, run authenticated multi-role staging tests.

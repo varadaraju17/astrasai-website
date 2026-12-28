@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   Calendar,
+  Check,
+  Copy,
   Download,
   Globe,
   Image as ImageIcon,
@@ -51,6 +53,36 @@ export default function MarketingStudioView() {
   const [exporting, setExporting] = useState<'pdf' | 'xlsx' | 'pptx' | null>(null);
   const [error, setError] = useState('');
   const [result, setResult] = useState<MarketingResponse | null>(null);
+  const [copiedPlan, setCopiedPlan] = useState(false);
+
+  const formatResultText = (res: MarketingResponse): string => {
+    const lines: string[] = [res.title, res.summary];
+    for (const sec of res.sections) {
+      lines.push('', `## ${sec.heading}`);
+      for (const p of sec.paragraphs) lines.push(p);
+      if (sec.bullets.length > 0) lines.push(...sec.bullets.map((b) => `- ${b}`));
+      if (sec.table && sec.table.rows.length > 0) {
+        lines.push(
+          `| ${sec.table.headers.join(' | ')} |`,
+          `| ${sec.table.headers.map(() => '---').join(' | ')} |`,
+          ...sec.table.rows.map((r) => `| ${r.join(' | ')} |`)
+        );
+      }
+    }
+    return lines.join('\n');
+  };
+
+  const handleCopyResult = async () => {
+    if (!result) return;
+    setError('');
+    try {
+      await navigator.clipboard.writeText(formatResultText(result));
+      setCopiedPlan(true);
+      window.setTimeout(() => setCopiedPlan(false), 1800);
+    } catch {
+      setError('Could not copy plan to clipboard.');
+    }
+  };
 
   const handleInstantKit = (mode: MarketingMode) => {
     setError('');
@@ -197,7 +229,14 @@ export default function MarketingStudioView() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                if (tab.id !== activeTab) {
+                  setActiveTab(tab.id);
+                  setResult(null);
+                  setError('');
+                  setCopiedPlan(false);
+                }
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 border transition-colors ${
                 active
                   ? 'border-[#07212B] bg-[#07212B] text-white'
@@ -371,7 +410,19 @@ export default function MarketingStudioView() {
                     <h3 className="text-lg font-bold text-[#0F172A]">{result.title}</h3>
                     <p className="text-xs text-[#475569] mt-0.5">{result.summary}</p>
                   </div>
-                  <div className="flex gap-1.5 shrink-0">
+                  <div className="flex flex-wrap gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyResult()}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-[#334155] hover:text-[#0F172A] inline-flex items-center gap-1"
+                    >
+                      {copiedPlan ? (
+                        <Check className="w-3 h-3 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-[#0C7C92]" />
+                      )}
+                      {copiedPlan ? 'Copied' : 'Copy'}
+                    </button>
                     {(['pdf', 'xlsx', 'pptx'] as const).map((fmt) => (
                       <button
                         key={fmt}

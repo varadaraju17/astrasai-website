@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { requireActiveUser } from '@/lib/auth/authorize';
@@ -39,6 +40,7 @@ const ragChatSchema = z.object({
     .max(5),
   consent: z.literal(true),
   stream: z.boolean().optional().default(false),
+  mode: z.enum(['hybrid', 'lexical', 'fuzzy', 'entity', 'overview', 'none']).optional(),
 });
 
 function sanitizeChunkLabel(raw: string, fallbackId: number): string {
@@ -54,6 +56,7 @@ function logTokenUsage(
   userId: string,
   providerId: AiProviderId,
   providerLabel: string,
+  modelId: string,
   promptTokens: number,
   completionTokens: number,
   totalTokens: number,
@@ -61,7 +64,7 @@ function logTokenUsage(
 ): void {
   const total = Math.max(0, Number(totalTokens || promptTokens + completionTokens || 0));
   if (total > 0) {
-    void recordProviderTokens(providerId, total).catch(() => {});
+    void recordProviderTokens(providerId, total, modelId).catch(() => {});
   }
   const db = getAdminDb();
   if (!db) return;
@@ -90,6 +93,7 @@ function createSseStream(
   userId: string,
   providerId: AiProviderId,
   internalProvider: string,
+  modelId: string,
   publicProvider = 'astras-ai'
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -107,6 +111,7 @@ function createSseStream(
       userId,
       providerId,
       internalProvider,
+      modelId,
       lastUsage.prompt,
       lastUsage.completion,
       lastUsage.total,
@@ -237,6 +242,19 @@ export async function POST(req: Request) {
     );
   }
 
+  if (parsed.data.mode === 'none') {
+    return NextResponse.json(
+      {
+        answer:
+          'I could not find sufficient supporting evidence in your indexed documents to answer that question reliably.',
+        insufficientEvidence: true,
+        provider: 'astras-ai',
+        verification: verifyAnswerCitations('', []),
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const dailyLimit = isAdmin ? 100 : user.plan === 'pro' ? 60 : 15;
   const quota = await checkRateLimit(
     `rag-day:${getUtcDayBucket()}`,
@@ -303,7 +321,9 @@ export async function POST(req: Request) {
           signal: AbortSignal.timeout(18_000),
         });
 
-        if (wantStream && res.ok && res.body) {
+        if (!res.ok) {
+          void res.body?.cancel().catch(() => {});
+        } else if (wantStream && res.body) {
           const stream = createSseStream(
             res.body,
             (payload) => {
@@ -330,12 +350,11 @@ export async function POST(req: Request) {
             user.uid,
             'groq',
             'groq/gpt-oss-20b',
+            'openai/gpt-oss-20b',
             'astras-ai'
           );
           return sseResponse(stream);
-        }
-
-        if (!wantStream && res.ok) {
+        } else if (!wantStream) {
           const data = (await res.json().catch(() => null)) as {
             choices?: Array<{ message?: { content?: string } }>;
             usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
@@ -346,6 +365,7 @@ export async function POST(req: Request) {
               user.uid,
               'groq',
               'groq/gpt-oss-20b',
+              'openai/gpt-oss-20b',
               Number(data?.usage?.prompt_tokens || 0),
               Number(data?.usage?.completion_tokens || 0),
               Number(data?.usage?.total_tokens || 0)
@@ -384,22 +404,23 @@ export async function POST(req: Request) {
           signal: AbortSignal.timeout(18_000),
         });
 
-        if (wantStream && res.ok && res.body) {
+        if (!res.ok) {
+          void res.body?.cancel().catch(() => {});
+        } else if (wantStream && res.body) {
           const stream = createSseStream(
             res.body,
             (payload) => {
               const json = JSON.parse(payload) as {
-                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+                candidates?: Array<{
+                  content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+                }>;
                 usageMetadata?: {
                   promptTokenCount?: number;
                   candidatesTokenCount?: number;
                   totalTokenCount?: number;
                 };
               };
-              const delta =
-                json.candidates?.[0]?.content?.parts
-                  ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
-                  .join('') ?? '';
+              const delta = extractGeminiText(json);
               return {
                 delta,
                 usage: json.usageMetadata
@@ -415,29 +436,27 @@ export async function POST(req: Request) {
             user.uid,
             'gemini',
             'gemini-3.5-flash-lite',
+            'gemini-3.5-flash-lite',
             'astras-ai'
           );
           return sseResponse(stream);
-        }
-
-        if (!wantStream && res.ok) {
+        } else if (!wantStream) {
           const data = (await res.json().catch(() => null)) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+            }>;
             usageMetadata?: {
               promptTokenCount?: number;
               candidatesTokenCount?: number;
               totalTokenCount?: number;
             };
           } | null;
-          const answer =
-            data?.candidates?.[0]?.content?.parts
-              ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
-              .join('')
-              .trim() || '';
+          const answer = extractGeminiText(data).trim();
           if (answer) {
             logTokenUsage(
               user.uid,
               'gemini',
+              'gemini-3.5-flash-lite',
               'gemini-3.5-flash-lite',
               Number(data?.usageMetadata?.promptTokenCount || 0),
               Number(data?.usageMetadata?.candidatesTokenCount || 0),

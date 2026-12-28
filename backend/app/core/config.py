@@ -61,6 +61,20 @@ def is_free_only_mode() -> bool:
     return get_env("ALLOW_PAID_INFERENCE").lower() != "true"
 
 
+def is_global_ai_kill_switch_active() -> bool:
+    return get_env("AI_GLOBAL_KILL_SWITCH").lower() == "true"
+
+
+def is_provider_disabled(provider: str) -> bool:
+    if is_global_ai_kill_switch_active():
+        return True
+    raw = get_env("AI_DISABLED_PROVIDERS").lower()
+    if not raw:
+        return False
+    disabled = {item.strip() for item in raw.split(",") if item.strip()}
+    return provider.strip().lower() in disabled
+
+
 def is_approved_free_model(provider: str, model: str) -> bool:
     normalized_model = model.strip()
     if not normalized_model:

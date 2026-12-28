@@ -17,6 +17,8 @@ import { WORKFLOW_TEMPLATES } from '@/lib/workflows/templates';
 import { GET as workspaceMetricsGet } from '@/app/api/workspaces/[workspaceId]/metrics/route';
 import { POST as approvalDecisionPost } from '@/app/api/approvals/[runId]/decision/route';
 import { POST as workflowRunPost } from '@/app/api/workflows/run/route';
+import { upsertWorkspaceMember } from '@/lib/workspace/store';
+import * as adminModule from '@/lib/firebase/admin';
 
 vi.mock('@/lib/auth/session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/session')>();
@@ -197,5 +199,98 @@ describe('Sprint B2 security deltas', () => {
       { params: Promise.resolve({ workspaceId: 'ws-1' }) }
     );
     expect(res?.status).toBe(401);
+  });
+
+  it('SEC-03: blocks workspace admin from demoting a peer admin inside transaction', async () => {
+    const wsDoc = {
+      id: 'ws-1',
+      orgId: 'org-1',
+      name: 'Alpha',
+      slug: 'alpha',
+      ownerUid: 'owner-1',
+      description: '',
+      quota: { maxDailyRuns: 30, maxMembers: 5, maxKnowledgeChunks: 60, confidentialOnly: false },
+      createdAt: '2026-12-27T00:00:00.000Z',
+      updatedAt: '2026-12-27T00:00:00.000Z',
+      auditSeq: 1,
+      auditLastHash: '0'.repeat(64),
+    };
+    const docs = new Map<string, Record<string, unknown>>([
+      ['workspaces/ws-1', wsDoc],
+      [
+        'workspace_members/ws-1__admin-a',
+        { userId: 'admin-a', role: 'admin', email: 'a@example.com' },
+      ],
+      [
+        'workspace_members/ws-1__admin-b',
+        { userId: 'admin-b', role: 'admin', email: 'b@example.com' },
+      ],
+    ]);
+    const fakeDb = {
+      collection: (name: string) => ({
+        doc: (id: string) => ({ path: `${name}/${id}` }),
+        where: () => ({
+          count: () => ({ path: 'count' }),
+        }),
+      }),
+      runTransaction: async <T>(
+        fn: (tx: {
+          get: (ref: { path: string }) => Promise<{
+            exists: boolean;
+            data: () => Record<string, unknown>;
+          }>;
+          set: ReturnType<typeof vi.fn>;
+          update: ReturnType<typeof vi.fn>;
+        }) => Promise<T>
+      ) =>
+        fn({
+          get: async (ref: { path: string }) => {
+            if (ref.path === 'count') {
+              return { exists: true, data: () => ({ count: 3 }) };
+            }
+            const data = docs.get(ref.path);
+            return { exists: Boolean(data), data: () => data ?? {} };
+          },
+          set: vi.fn(),
+          update: vi.fn(),
+        }),
+    };
+    vi.spyOn(adminModule, 'getAdminDb').mockReturnValue(
+      fakeDb as unknown as ReturnType<typeof adminModule.getAdminDb>
+    );
+
+    const peerDemote = await upsertWorkspaceMember({
+      workspace: wsDoc,
+      actorUid: 'admin-a',
+      actorEmail: 'a@example.com',
+      userId: 'admin-b',
+      email: 'b@example.com',
+      role: 'viewer',
+    });
+    expect(peerDemote).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('SEC-01: returns 404 for unknown approval runId on /api/approvals/[runId]/decision', async () => {
+    vi.mocked(getOptionalAuthUser).mockResolvedValue(adminUser);
+    const res = await approvalDecisionPost(
+      new Request(
+        'https://astrasai.in/api/approvals/11111111-1111-4111-8111-111111111111/decision',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://astrasai.in',
+          },
+          body: JSON.stringify({
+            kind: 'workflow',
+            decision: 'approved',
+            workflow: WORKFLOW_TEMPLATES[0],
+            dryRunNoLlm: true,
+          }),
+        }
+      ),
+      { params: Promise.resolve({ runId: '11111111-1111-4111-8111-111111111111' }) }
+    );
+    expect(res?.status).toBe(404);
   });
 });

@@ -131,7 +131,11 @@ export function parseTextToDocument(
 }
 
 function escapeCsvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const leading = value.replace(/^[ \t\r\n]+/, '');
+  const safe =
+    /^[=+\-@\t\r]/.test(value) || (leading.length > 0 && /^[=+\-@]/.test(leading))
+      ? `'${value}`
+      : value;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

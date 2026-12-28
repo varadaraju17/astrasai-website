@@ -65,7 +65,7 @@ const nextConfig = {
     qualities: [70, 75],
   },
   experimental: {
-    optimizePackageImports: ['lucide-react', 'clsx', 'framer-motion'],
+    optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
   async redirects() {
     return [

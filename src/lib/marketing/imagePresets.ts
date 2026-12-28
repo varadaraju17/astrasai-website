@@ -98,16 +98,16 @@ export const IMAGE_STYLE_PRESETS: ImageStylePreset[] = [
 
 export const IMAGE_STARTER_PROMPTS = [
   {
-    title: 'Modern Brand Logo',
+    title: 'Minimal Brand Mark',
     prompt:
-      'Create a minimalist geometric logo for my AI company called "Astras AI" with glowing sapphire blue accent on deep obsidian background',
+      'Minimalist geometric emblem for a botanical skincare brand called "Verda Studio" on a deep slate background, clean balanced symmetry',
     aspect: '1:1' as ImageAspectId,
-    style: 'auto' as ImageStyleId,
+    style: 'logo' as ImageStyleId,
   },
   {
-    title: 'Luxury Dental Clinic',
+    title: 'Boutique Architecture',
     prompt:
-      'Bright modern dental studio interior with sleek minimalist chair, warm natural light, calm luxury aesthetic',
+      'Sunlit Scandinavian architectural courtyard with travertine stone walls, olive trees, and soft morning shadows',
     aspect: '4:5' as ImageAspectId,
     style: 'photorealistic' as ImageStyleId,
   },
@@ -119,11 +119,11 @@ export const IMAGE_STARTER_PROMPTS = [
     style: 'studio_product' as ImageStyleId,
   },
   {
-    title: 'Festive Sale Poster',
+    title: 'Text-Free Ad Backdrop',
     prompt:
-      'Luxury Instagram sale poster with headline "FLAT 30% OFF" on deep navy silk background with warm gold lighting accents',
+      'Smooth deep teal and porcelain silk abstract gradient backdrop with soft studio rim lighting, clean negative space, no text',
     aspect: '4:5' as ImageAspectId,
-    style: 'auto' as ImageStyleId,
+    style: 'minimal_bg' as ImageStyleId,
   },
 ];
 

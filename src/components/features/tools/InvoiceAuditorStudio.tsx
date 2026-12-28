@@ -238,9 +238,14 @@ export default function InvoiceAuditorStudio() {
 
   const copyDraft = async () => {
     if (!result) return;
-    await navigator.clipboard.writeText(result.claimEmailDraft);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    setError('');
+    try {
+      await navigator.clipboard.writeText(result.claimEmailDraft);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError('Could not copy the email draft. Please select and copy it manually.');
+    }
   };
 
   return (
@@ -510,18 +515,26 @@ export default function InvoiceAuditorStudio() {
                 Recurring Vendors ({result.recurringVendors.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {result.recurringVendors.map((rv) => (
-                  <div
-                    key={rv.vendor}
-                    className="rounded-xl border border-slate-200/80 bg-white/90 p-3.5"
-                  >
-                    <p className="text-xs font-semibold text-slate-900 truncate">{rv.vendor}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{rv.count} charges detected</p>
-                    <p className="text-xs font-mono font-semibold text-emerald-700 mt-1">
-                      Est. {rv.estimatedAnnual.toLocaleString('en-US')}/yr
-                    </p>
-                  </div>
-                ))}
+                {result.recurringVendors.map((rv) => {
+                  const vendorCurrency = result.mixedCurrencies
+                    ? result.findings.find((f) => f.vendor === rv.vendor)?.currency ||
+                      result.currency
+                    : result.currency;
+                  return (
+                    <div
+                      key={rv.vendor}
+                      className="rounded-xl border border-slate-200/80 bg-white/90 p-3.5"
+                    >
+                      <p className="text-xs font-semibold text-slate-900 truncate">{rv.vendor}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {rv.count} charges detected
+                      </p>
+                      <p className="text-xs font-mono font-semibold text-emerald-700 mt-1">
+                        Est. {formatAmount(rv.estimatedAnnual, vendorCurrency)}/yr
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

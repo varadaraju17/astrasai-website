@@ -15,7 +15,7 @@ export default function HomePillarsSection() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2 max-w-xl">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#0C7C92]">
-                [01] · The Platform &amp; Agency
+                The Platform &amp; Agency
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#07212B]">
                 Four disciplines,{' '}
@@ -40,7 +40,7 @@ export default function HomePillarsSection() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-100/90 text-sky-700 border border-sky-200/80">
-                    01 / BUILD
+                    BUILD
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold mt-2.5 text-slate-900">
                     AI Websites &amp; Live Concept Generator
@@ -78,7 +78,7 @@ export default function HomePillarsSection() {
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-[#E3A148]">02 / INTELLIGENCE</span>
+                  <span className="font-mono text-xs text-[#E3A148]">INTELLIGENCE</span>
                   <ArrowUpRight className="w-4 h-4 text-[#6DE4F2] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </div>
                 <h3 className="text-xl font-bold mt-1.5">Private RAG Support Agents</h3>
@@ -115,7 +115,7 @@ export default function HomePillarsSection() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-100/90 text-amber-800 border border-amber-200/80">
-                    03 / CREATIVE
+                    CREATIVE
                   </span>
                   <ArrowUpRight className="w-4 h-4 text-amber-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </div>
@@ -133,7 +133,7 @@ export default function HomePillarsSection() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-100/90 text-emerald-700 border border-emerald-200/80">
-                    04 / AUTOMATE
+                    AUTOMATE
                   </span>
                   <ArrowUpRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </div>
@@ -151,7 +151,7 @@ export default function HomePillarsSection() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-100/90 text-sky-700 border border-sky-200/80">
-                    05 / SCALE
+                    SCALE
                   </span>
                   <ArrowUpRight className="w-4 h-4 text-sky-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </div>
@@ -169,7 +169,7 @@ export default function HomePillarsSection() {
         <div>
           <div className="max-w-xl mb-8 space-y-2">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#0C7C92]">
-              [02] · Engineering Principles
+              Engineering Principles
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#07212B]">
               Precision architecture,{' '}
@@ -187,8 +187,7 @@ export default function HomePillarsSection() {
                 className="p-6 flex flex-col justify-between gap-7 hover:bg-white/60 transition-colors"
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#5B7883]">
-                    <span className="text-[#C97A1B]">{pillar.index}</span>
+                  <div className="flex items-center text-[11px] font-mono text-[#0C7C92]">
                     <span>{pillar.benefit}</span>
                   </div>
                   <h3 className="text-base font-bold text-[#07212B]">{pillar.title}</h3>

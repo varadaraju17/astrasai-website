@@ -31,12 +31,22 @@ SCRIPT_TAG_RE = re.compile(
 )
 DANGEROUS_INLINE_SCRIPT_RE = re.compile(
     r"\bdocument\s*\.\s*cookie\b"
+    r"|\bdocument\s*\.\s*write\s*\("
     r"|\bfetch\s*\("
     r"|\bXMLHttpRequest\b"
     r"|\beval\s*\("
     r"|\bFunction\s*\("
     r"|\bwindow\s*\.\s*top\b"
-    r"|\b(?:window\s*\.\s*)?location\s*\.\s*href\s*=",
+    r"|\bwindow\s*\.\s*open\s*\("
+    r"|\bwindow\s*\[\s*['\"]"
+    r"|\b(?:window\s*\.\s*|parent\s*\.\s*|top\s*\.\s*)?location\s*(?:=|\.\s*(?:href\s*=|replace\s*\(|assign\s*\())"
+    r"|\bsendBeacon\b"
+    r"|\bWebSocket\b"
+    r"|\bEventSource\b"
+    r"|\blocalStorage\b"
+    r"|\bsessionStorage\b"
+    r"|\bindexedDB\b"
+    r"|\bimport\s*\(",
     re.IGNORECASE,
 )
 LINK_TAG_RE = re.compile(rf"<link\b({_ATTRS_PATTERN})/?>", re.IGNORECASE)
@@ -59,7 +69,7 @@ STYLE_ATTR_RE = re.compile(
     r"""((?:(?<=\s)|(?<=/) )style\s*=\s*)(?:"([^"]*)"|'([^']*)')""".replace(" ", ""),
     re.IGNORECASE,
 )
-ALLOWED_DATA_IMG_RE = re.compile(r"^data:image/(?:svg\+xml|png|jpeg|webp);", re.IGNORECASE)
+ALLOWED_DATA_IMG_RE = re.compile(r"^data:image/(?:png|jpeg|webp);", re.IGNORECASE)
 
 STYLE_TAG_RE = re.compile(r"<style\b[\s\S]*?</style\s*>", re.IGNORECASE)
 STYLE_OPEN_BODY_CLOSE_RE = re.compile(

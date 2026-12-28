@@ -59,9 +59,14 @@ export default function UrlInspectorView() {
     (!summary!.bodyExcerpt || summary!.bodyExcerpt.length < 200);
 
   const copyColor = async (hex: string) => {
-    await navigator.clipboard.writeText(hex);
-    setCopiedHex(hex);
-    window.setTimeout(() => setCopiedHex(''), 1500);
+    setError('');
+    try {
+      await navigator.clipboard.writeText(hex);
+      setCopiedHex(hex);
+      window.setTimeout(() => setCopiedHex(''), 1500);
+    } catch {
+      setError(`Could not copy ${hex} to clipboard.`);
+    }
   };
 
   return (
@@ -133,7 +138,7 @@ export default function UrlInspectorView() {
                     Search &amp; Identity Preview
                   </p>
                   <Link
-                    href="/demo-preview"
+                    href={`/demo-preview?ref=${encodeURIComponent(summary.url || url.trim())}`}
                     className="text-xs font-semibold text-cyan-700 hover:text-[#0F172A] inline-flex items-center gap-1 shrink-0"
                   >
                     Open in Builder <ArrowRight className="w-3.5 h-3.5" />

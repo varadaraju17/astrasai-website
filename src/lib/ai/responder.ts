@@ -4,6 +4,7 @@ import {
   runPolicyGuard,
   wrapWithNonceBoundary,
 } from '@/lib/agent/policyGuard';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import { trimHistory } from '@/lib/ai/chatHistory';
 import { buildSystemPrompt, type AssistantMode } from '@/lib/ai/knowledgeBase';
 import { fallbackAnswer, readSseData } from '@/lib/ai/streamUtils';
@@ -79,9 +80,10 @@ function getLighterModel(provider: ChatProviderId): string | null {
 
 /**
  * Builds the ordered fallback chain from TIERED_FREE_MODELS (single source of truth):
- * Groq (120b -> 20b) -> Gemini (3.5-flash-lite -> 3.1-flash-lite) -> OpenRouter free.
+ * - guest: low tier first (openai/gpt-oss-20b -> gemini low -> openrouter free)
+ * - authenticated: Groq (120b -> 20b) -> Gemini (3.5-flash-lite -> 3.1-flash-lite) -> OpenRouter free.
  */
-function chatProviders(): ChatProvider[] {
+function chatProviders(mode: AssistantMode): ChatProvider[] {
   const groqKey = isConfiguredKey(process.env.GROQ_API_KEY, 'your_groq_api_key_here')
     ? process.env.GROQ_API_KEY!.trim()
     : null;
@@ -101,13 +103,21 @@ function chatProviders(): ChatProvider[] {
     openrouter: openRouterKey,
   };
 
-  const orderedSpecs = [
-    ...TIERED_FREE_MODELS.high.filter((c) => c.provider === 'groq'),
-    ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'groq'),
-    ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'gemini'),
-    ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'gemini'),
-    ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'openrouter'),
-  ];
+  const orderedSpecs =
+    mode === 'guest'
+      ? [
+          ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'groq'),
+          ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'gemini'),
+          ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'gemini'),
+          ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'openrouter'),
+        ]
+      : [
+          ...TIERED_FREE_MODELS.high.filter((c) => c.provider === 'groq'),
+          ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'groq'),
+          ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'gemini'),
+          ...TIERED_FREE_MODELS.low.filter((c) => c.provider === 'gemini'),
+          ...TIERED_FREE_MODELS.medium.filter((c) => c.provider === 'openrouter'),
+        ];
 
   const groqOverride = process.env.GROQ_MODEL?.trim();
   const lowGroqModel = getLighterModel('groq');
@@ -188,6 +198,7 @@ function fetchCompletion(
         top_p: 0.95,
         max_tokens: mode === 'authenticated' ? 1536 : 900,
         stream,
+        ...(stream ? { stream_options: { include_usage: true } } : {}),
         ...(attempt.provider === 'openrouter' ? { provider: { data_collection: 'deny' } } : {}),
       }),
       signal,
@@ -196,7 +207,7 @@ function fetchCompletion(
 
   const operation = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
   return fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${attempt.model}:${operation}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(attempt.model)}:${operation}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': attempt.apiKey },
@@ -214,12 +225,7 @@ function fetchCompletion(
 }
 
 function geminiText(frame: ChatFrame): string {
-  return (
-    frame.candidates?.[0]?.content?.parts
-      ?.filter((part) => !part.thought && typeof part.text === 'string')
-      .map((part) => part.text)
-      .join('') ?? ''
-  );
+  return extractGeminiText(frame);
 }
 
 function reportAttempt(
@@ -247,10 +253,10 @@ function frameUsage(frame: ChatFrame, provider: ChatProviderId): TokenUsage | un
     : readProviderUsage(frame.usage ?? frame.x_groq?.usage, COMPLETION_USAGE_FIELDS);
 }
 
-function trackTokens(provider: ChatProviderId, usage?: TokenUsage): void {
+function trackTokens(provider: ChatProviderId, model: string, usage?: TokenUsage): void {
   const total = usage?.totalTokens;
   if (typeof total === 'number' && Number.isFinite(total) && total > 0) {
-    void recordProviderTokens(provider, Math.round(total)).catch(() => {});
+    void recordProviderTokens(provider, Math.round(total), model).catch(() => {});
   }
 }
 
@@ -291,7 +297,7 @@ export async function astrasResponder(
   const trimmed = trimHistory(history);
   const tried = new Set<string>();
 
-  for (const candidate of chatProviders()) {
+  for (const candidate of chatProviders(mode)) {
     if (deadline.aborted) break;
     const baseKey = `${candidate.provider}:${candidate.model}`;
     if (tried.has(baseKey)) continue;
@@ -356,20 +362,26 @@ export async function astrasResponder(
       )?.trim();
       deadline.throwIfAborted();
       const usage = frameUsage(data, attempt.provider);
-      trackTokens(attempt.provider, usage);
+      trackTokens(attempt.provider, attempt.model, usage);
       const reason =
         attempt.provider === 'gemini'
           ? data.candidates?.[0]?.finishReason
           : data.choices?.[0]?.finish_reason;
+      const truncated = reason === 'length' || reason === 'MAX_TOKENS';
       const ok = Boolean(text && (!reason || reason === 'stop' || reason === 'STOP'));
       reportAttempt(
         attempt,
         requestId,
         started,
-        ok ? undefined : text ? 'incomplete' : 'empty',
+        ok ? undefined : text ? (truncated ? 'truncated_graceful' : 'incomplete') : 'empty',
         usage
       );
-      if (text) return buildCompletion(text, attempt.provider, ok, usage);
+      if (text) {
+        const finalText = truncated
+          ? `${text}\n\n*(Response reached maximum length — ask to continue for more.)*`
+          : text;
+        return buildCompletion(finalText, attempt.provider, ok, usage);
+      }
     } catch (error) {
       if (deadline.aborted) {
         reportAttempt(attempt, requestId, started, 'caller_aborted');
@@ -409,7 +421,7 @@ async function* streamReplies(
 ): AsyncGenerator<string> {
   const tried = new Set<string>();
 
-  for (const candidate of chatProviders()) {
+  for (const candidate of chatProviders(mode)) {
     if (deadline.aborted) break;
     const baseKey = `${candidate.provider}:${candidate.model}`;
     if (tried.has(baseKey)) continue;
@@ -509,7 +521,7 @@ async function* streamReplies(
         }
       }
 
-      trackTokens(attempt.provider, usage);
+      trackTokens(attempt.provider, attempt.model, usage);
 
       if (confirmed && text) {
         reportAttempt(attempt, requestId, started, undefined, usage);

@@ -66,15 +66,16 @@ export const OWASP_LLM_CONTROLS: readonly OwaspLlmSummary[] = [
   {
     id: 'LLM05',
     title: 'Improper Output Handling',
-    controlStatus: 'mitigated',
+    controlStatus: 'partial',
     notes:
-      'Zod output checks, server HTML sanitizer, and sandbox="allow-scripts" (no allow-same-origin).',
+      'Zod output checks, regex-based HTML sanitizer (not a full DOM parser; bypass edge cases remain possible), and sandbox="allow-scripts" (no allow-same-origin).',
   },
   {
     id: 'LLM06',
     title: 'Excessive Agency',
-    controlStatus: 'mitigated',
-    notes: 'Least-privilege tool allowlists, maxSteps/tokenBudget caps, and HITL approval gates.',
+    controlStatus: 'partial',
+    notes:
+      'Least-privilege tool allowlists, maxSteps/tokenBudget caps, and HITL approval gates triggered via ACTION_INTENT_RE regex (paraphrased intents can bypass heuristic matching).',
   },
   {
     id: 'LLM07',

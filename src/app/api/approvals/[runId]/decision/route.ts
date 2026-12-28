@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { runOrchestratedTask } from '@/lib/agent/orchestrator/engine';
 import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
+import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { executeWorkflow } from '@/lib/workflows/engine';
 import { workflowDefinitionSchema } from '@/lib/workflows/types';
 import {
@@ -14,6 +15,7 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
+import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
 import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
@@ -67,6 +69,24 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
     return NextResponse.json({ error: 'Invalid approval decision payload.' }, { status: 400 });
   }
 
+  if (isFirebaseAdminConfigured()) {
+    const isAdmin = auth.user.role === 'admin';
+    try {
+      const settings = await getSystemSettings();
+      const flagId = parsed.data.kind === 'workflow' ? 'workflow_studio' : 'agent_studio';
+      if (!isFeatureEnabled(settings, flagId) && !isAdmin) {
+        return NextResponse.json(
+          {
+            error: `${flagId === 'workflow_studio' ? 'Workflow Studio' : 'Agent Studio'} is currently disabled behind a feature flag.`,
+          },
+          { status: 503 }
+        );
+      }
+    } catch {
+      return NextResponse.json({ error: 'Platform settings unavailable.' }, { status: 503 });
+    }
+  }
+
   let forceConfidential = false;
   if (parsed.data.workspaceId) {
     const summary = await getWorkspaceForMember(
@@ -104,8 +124,16 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
       userId: auth.user.uid,
       signal: req.signal,
     });
+    const status =
+      result.status !== 'failed'
+        ? 200
+        : result.failureReason === 'not_found'
+          ? 404
+          : result.failureReason === 'unavailable'
+            ? 503
+            : 409;
     return NextResponse.json(result, {
-      status: result.status === 'failed' ? 409 : 200,
+      status,
       headers: { 'Cache-Control': 'no-store' },
     });
   }
@@ -123,8 +151,16 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
     approvalDecision: parsed.data.decision,
     signal: req.signal,
   });
+  const status =
+    result.status !== 'failed'
+      ? 200
+      : /temporarily unavailable/i.test(result.answer)
+        ? 503
+        : /no matching pending approval checkpoint/i.test(result.answer)
+          ? 404
+          : 409;
   return NextResponse.json(result, {
-    status: result.status === 'failed' ? 409 : 200,
+    status,
     headers: { 'Cache-Control': 'no-store' },
   });
 }

@@ -12,6 +12,7 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export async function POST(req: Request) {
@@ -72,6 +73,12 @@ export async function POST(req: Request) {
     );
     if (!summary) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (!isRoleAtLeast(summary.role, 'editor')) {
+      return NextResponse.json(
+        { error: 'Workspace viewers cannot execute orchestrated agents.' },
+        { status: 403 }
+      );
     }
     forceConfidential = summary.workspace.quota.confidentialOnly;
   }

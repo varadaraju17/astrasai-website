@@ -25,10 +25,10 @@ export const metadata: Metadata = {
     'about Astras AI',
     'AI company Bangalore',
     'AI innovation studio India',
-    'best AI agency India',
+    'AI agency India',
     'technology company Bangalore',
     'AI development team India',
-    'elite software company Bangalore',
+    'software studio Bangalore',
   ],
   alternates: { canonical: `${domain}/about` },
   openGraph: {
@@ -59,8 +59,8 @@ export default function AboutPage() {
   const stats = [
     { value: '2025', label: 'Founded', icon: Calendar },
     { value: '11', label: 'Live AI Studios', icon: Zap },
-    { value: '2', label: 'Live Client Websites', icon: Award },
-    { value: '5', label: 'Global Markets Served', icon: Shield },
+    { value: '2', label: 'Verified Live Client Sites', icon: Award },
+    { value: '5', label: 'Global Markets', icon: Shield },
   ];
 
   const pillars = [
@@ -69,21 +69,21 @@ export default function AboutPage() {
       desc: "AI shouldn't replace humans; it should amplify them. We design intuitive, explainable AI workflows that seamlessly integrate into your daily business processes.",
       image: '/assets/3d/neural_intelligence.webp',
       icon: Brain,
-      tag: '01 · Philosophy',
+      tag: 'Philosophy',
     },
     {
-      title: 'Sovereign Security',
-      desc: 'In the age of LLMs, your data is your competitive moat. We implement absolute 256-bit encryption and zero-trust architectures so your proprietary data stays strictly yours.',
+      title: 'Layered Security',
+      desc: 'In the age of LLMs, your data boundaries matter. We enforce TLS transport, Firestore Security Rules, Zod input validation, and SSRF guards across every workflow.',
       image: '/assets/3d/secure_protocols.webp',
       icon: Shield,
-      tag: '02 · Security',
+      tag: 'Security',
     },
     {
       title: 'Infinite Scalability',
-      desc: 'Built on modern cloud-native architectures that automatically scale from your first user to millions of concurrent sessions without slowdowns.',
+      desc: 'Built on modern cloud-native architectures that automatically scale from your first user to enterprise traffic without slowdowns.',
       image: '/assets/3d/infinite_scalability.webp',
       icon: Zap,
-      tag: '03 · Architecture',
+      tag: 'Architecture',
     },
   ];
 

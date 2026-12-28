@@ -42,7 +42,7 @@ const TOOLS: Array<{
   {
     name: 'Astras Document Studio',
     category: 'Documents & Data',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/doc-studio',
     desc: 'Transform notes, CSVs, or uploaded images into watermark-free PDF, Excel, Word, PowerPoint, and Markdown files.',
     kind: 'docs',
@@ -51,7 +51,7 @@ const TOOLS: Array<{
   {
     name: 'AI Image Studio',
     category: 'Visual Creation',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/image-studio',
     desc: 'Generate studio-quality ad visuals, product photography, and Story backdrops — then send straight to Poster Designer.',
     kind: 'brand',
@@ -60,7 +60,7 @@ const TOOLS: Array<{
   {
     name: 'Creative & Marketing Studio',
     category: 'Growth & Design',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/marketing-studio',
     desc: 'Design Instagram posters, feed ads, Stories, and banners — plus build campaigns, funnels, ad copy, and 30-day calendars.',
     kind: 'brand',
@@ -69,7 +69,7 @@ const TOOLS: Array<{
   {
     name: 'Technical SEO & Brand Snapshot',
     category: 'Growth Intelligence',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/seo-snapshot',
     desc: 'Run a 10-check technical SEO audit with score diagnostics and inspect how leading AI assistants mention your brand.',
     kind: 'seo',
@@ -78,7 +78,7 @@ const TOOLS: Array<{
   {
     name: 'Astras Voice Studio',
     category: 'Audio Intelligence',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/voice-studio',
     desc: 'Record or upload audio for clean transcripts and action items, or convert scripts into neural MP3 narration.',
     kind: 'voice',
@@ -87,7 +87,7 @@ const TOOLS: Array<{
   {
     name: 'Private Invoice & Spend Auditor',
     category: 'Finance Operations',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/invoice-auditor',
     desc: 'Detect duplicate charges, price spikes, and recurring subscriptions privately inside your browser.',
     kind: 'invoice',
@@ -96,7 +96,7 @@ const TOOLS: Array<{
   {
     name: 'Claim Evidence Kit',
     category: 'Research & Trust',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/claim-evidence',
     desc: 'Isolate verbatim checkable statements, framing signals, and direct primary-source verification links.',
     kind: 'evidence',
@@ -114,7 +114,7 @@ const TOOLS: Array<{
   {
     name: 'Custom RAG Chatbot Sandbox',
     category: 'Enterprise Knowledge AI',
-    status: 'Ready',
+    status: 'Live',
     href: '/tools/rag-sandbox',
     desc: 'Upload FAQs or product docs in your browser to test a grounded AI support agent with exact source citations.',
     kind: 'rag',

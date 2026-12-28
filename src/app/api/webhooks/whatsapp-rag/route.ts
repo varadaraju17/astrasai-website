@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { after, NextResponse } from 'next/server';
 import { logEvent } from '@/lib/observability/logger';
 import { enqueueBackgroundJob, isQStashConfigured } from '@/lib/queue/qstash';
-import { getRequestId } from '@/lib/security/http';
+import { getRequestId, readTextWithLimit } from '@/lib/security/http';
 import { handleWhatsAppWebhookPayload } from '@/lib/whatsapp/router';
 
 export const runtime = 'nodejs';
@@ -46,16 +46,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const contentLength = Number(req.headers.get('content-length') || 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
-    return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
-  }
-
   const signature = req.headers.get('x-hub-signature-256') || '';
-  const rawBody = await req.text();
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_WEBHOOK_BYTES) {
+  const bodyRes = await readTextWithLimit(req, MAX_WEBHOOK_BYTES);
+  if (!bodyRes.ok) {
     return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
   }
+  const rawBody = bodyRes.text;
 
   const expected = `sha256=${crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex')}`;
   if (!timingSafeEquals(signature, expected)) {

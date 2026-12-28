@@ -10,6 +10,7 @@ export interface EvalCaseOutcome {
   id: string;
   question: string;
   hit: boolean;
+  skipped?: boolean;
   recallScore: number;
   reciprocalRank: number;
   ndcgAtK: number;
@@ -36,7 +37,7 @@ function round4(n: number): number {
 }
 
 function chunkMatchesExpected(text: string, expected: readonly string[]): number {
-  if (expected.length === 0) return 1;
+  if (expected.length === 0) return 0;
   const lower = text.toLowerCase();
   const matched = expected.filter((term) => lower.includes(term)).length;
   return matched / expected.length;
@@ -80,25 +81,40 @@ export function runGoldenEvaluation(
       .join('\n')
       .toLowerCase();
     const expected = tc.expectedTerms.map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (expected.length === 0) {
+      return {
+        id: tc.id,
+        question: tc.question,
+        hit: false,
+        skipped: true,
+        recallScore: 0,
+        reciprocalRank: 0,
+        ndcgAtK: 0,
+        contextPrecision: 0,
+        matchedTerms: [],
+        missingTerms: [],
+        topSourceLabel: retrieval.chunks[0]?.label ?? 'None',
+        mode: retrieval.mode,
+      };
+    }
+
     const matched = expected.filter((term) => contextText.includes(term));
     const missing = expected.filter((term) => !contextText.includes(term));
-    const recallScore =
-      expected.length === 0
-        ? retrieval.chunks.length > 0
-          ? 100
-          : 0
-        : Math.round((matched.length / expected.length) * 100);
-    const hit = recallScore >= 50 || (expected.length === 0 && retrieval.chunks.length > 0);
+    const recallScore = Math.round((matched.length / expected.length) * 100);
+    const hit = recallScore >= 50;
 
-    // Per-chunk graded relevance (0..1) for MRR, nDCG@k, and Context Precision
+    // Per-chunk graded relevance (0..1) for MRR, corpus-level nDCG@k, and Context Precision
     const gains = retrieval.chunks.map((c) => chunkMatchesExpected(c.text, expected));
     const firstRelevantIdx = gains.findIndex((g) => g >= 0.5);
     const reciprocalRank = firstRelevantIdx >= 0 ? round4(1 / (firstRelevantIdx + 1)) : 0;
 
     const dcg = computeDcg(gains);
-    const idealGains = gains.slice().sort((a, b) => b - a);
-    const idcg = computeDcg(idealGains);
-    const ndcgAtK = idcg > 0 ? round4(dcg / idcg) : 0;
+    const corpusIdealGains = chunks
+      .map((c) => chunkMatchesExpected(c.text, expected))
+      .sort((a, b) => b - a)
+      .slice(0, Math.max(1, topK));
+    const idcg = computeDcg(corpusIdealGains);
+    const ndcgAtK = idcg > 0 ? round4(Math.min(1, dcg / idcg)) : 0;
 
     const relevantChunkCount = gains.filter((g) => g >= 0.5).length;
     const contextPrecision =

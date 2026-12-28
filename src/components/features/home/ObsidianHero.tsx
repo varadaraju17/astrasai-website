@@ -25,10 +25,10 @@ const HERO_PRESETS: Record<
   builder: {
     label: 'Website Builder',
     short: 'Builder',
-    prompt: 'Design a calm luxury dental clinic site with WhatsApp booking',
+    prompt: 'Design a minimalist architectural studio site with project inquiry booking',
     badge: 'Live Preview · ~28s',
-    title: 'Aura Dental Studio',
-    subtitle: 'Precision implants, aligners & smile design crafted with brand-matched layouts.',
+    title: 'Kaveri Atelier Architects',
+    subtitle: 'Residential, civic & timber spaces showcased with brand-matched layouts.',
     kpi: 'Responsive HTML',
     chips: ['Desktop + Mobile', 'SEO Schema', 'Sandboxed Preview'],
     href: '/demo-preview',

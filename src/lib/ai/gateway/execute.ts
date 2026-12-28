@@ -1,3 +1,4 @@
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import {
   COMPLETION_USAGE_FIELDS,
   GEMINI_USAGE_FIELDS,
@@ -153,14 +154,10 @@ async function callGemini(params: {
     return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
   }
   const data = (await res.json().catch(() => null)) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
     usageMetadata?: unknown;
   } | null;
-  const text =
-    data?.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('')
-      .trim() ?? '';
+  const text = extractGeminiText(data).trim();
   return {
     ok: Boolean(text),
     status: text ? 200 : 502,

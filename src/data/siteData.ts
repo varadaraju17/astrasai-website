@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'ASTRAS',
   suffix: 'AI',
-  badge: "Bangalore's #1 AI Agency",
+  badge: 'AI Engineering Studio · Bangalore',
   email: 'services@astrasai.in',
   phone: '+91 81974 89255',
   whatsapp: 'https://wa.me/918197489255',
@@ -43,8 +43,8 @@ export const PILLARS = [
     description:
       'We believe true intelligence comes from understanding your business, not just writing algorithms. Our AI systems think like a partner, adapting to your specific needs and goals.',
     image: '/assets/3d/intelligent_systems_porcelain_v2.webp',
-    statPrimary: { value: '100%', label: 'User Adoption' },
-    statSecondary: { value: '50%', label: 'Efficiency Boost' },
+    statPrimary: { value: '11', label: 'Live AI Studios' },
+    statSecondary: { value: '30 Days', label: 'Free Support' },
   },
   {
     id: 'security',
@@ -52,10 +52,10 @@ export const PILLARS = [
     benefit: 'Uncompromised Security',
     title: 'Your Data, Your Rules',
     description:
-      'In a world of data leaks, we build vaults. We prioritize your privacy and security above all else, ensuring your proprietary information remains encrypted, protected, and sovereign.',
+      'We prioritize your privacy and security with TLS transport, Firestore Security Rules, Zod input validation, and SSRF guards so your operational data stays under your control.',
     image: '/assets/3d/bank_grade_security_porcelain_v2.webp',
-    statPrimary: { value: '0', label: 'Security Breaches' },
-    statSecondary: { value: '256-bit', label: 'Encryption' },
+    statPrimary: { value: 'TLS + RBAC', label: 'Firestore Rules' },
+    statSecondary: { value: 'SSRF + Zod', label: 'Input Guards' },
   },
   {
     id: 'growth',
@@ -63,10 +63,10 @@ export const PILLARS = [
     benefit: 'Infinite Scalability',
     title: 'Built for Growth',
     description:
-      'We build for where you want to be tomorrow. Our cloud-native systems grow seamlessly with your ambition from your first user to your billionth.',
+      'We build for where you want to be tomorrow. Our cloud-native systems grow seamlessly with your ambition from your first user to enterprise scale.',
     image: '/assets/3d/global_scale_porcelain_v2.webp',
-    statPrimary: { value: '99.99%', label: 'Uptime Guarantee' },
-    statSecondary: { value: 'Auto', label: 'Scaling' },
+    statPrimary: { value: 'Next.js 16', label: 'Edge & Cloud Run' },
+    statSecondary: { value: '1–4 wks', label: 'Web Launches' },
   },
   {
     id: 'global',
@@ -74,10 +74,10 @@ export const PILLARS = [
     benefit: 'Borderless Impact',
     title: 'Global Innovation',
     description:
-      'Boundaries do not exist in the digital realm. We scout the globe for breakthroughs in AI so you always operate with the most advanced tools worldwide.',
+      'Boundaries do not exist in the digital realm. We scout the globe for breakthroughs in AI so you always operate with modern, verifiable tooling.',
     image: '/assets/3d/global_innovation.webp',
-    statPrimary: { value: 'Global', label: 'Client Reach' },
-    statSecondary: { value: '4+', label: 'Countries Served' },
+    statPrimary: { value: 'Global', label: 'Remote Delivery' },
+    statSecondary: { value: '5', label: 'Global Markets' },
   },
 ];
 
@@ -109,7 +109,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     title: 'AI-Driven Mobile App Development',
     benefit: 'Native Speed & Smart Personalization',
     desc: 'High-performance iOS & Android applications engineered on Flutter and React Native, packed with predictive behavior analysis and cognitive voice models.',
-    meta: 'From ₹50,000 · 6–12 wks',
+    meta: 'From ₹50,000 · 4–12 wks',
     image: '/services/app_dev_porcelain_v2.webp',
     href: '/services/mobile-app-development',
   },
@@ -118,7 +118,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     num: '03',
     title: 'Enterprise AI Software',
     benefit: 'Automated Systems & Predictive Analytics',
-    desc: 'Bespoke scalable platforms and unified dashboards engineered to automate complex data processing and predict operational trends with 99.9% precision.',
+    desc: 'Bespoke scalable platforms and unified dashboards engineered to automate complex data processing and support operational decision-making.',
     meta: 'From ₹1,00,000',
     image: '/services/software_dev_porcelain_v2.webp',
     href: '/services/custom-software',
@@ -139,7 +139,7 @@ export const BUSINESS_SERVICES: ServiceItem[] = [
     title: 'Autonomous AI Agents',
     benefit: '24/7 Autopilot Operations',
     desc: 'Deploy intelligent round-the-clock digital workforces trained on your unique knowledge bases to handle support, qualify leads, and close deals automatically.',
-    meta: 'From ₹25,000 · 60% Savings',
+    meta: 'From ₹25,000 · 1–5 wks',
     image: '/services/ai_agents_porcelain_v2.webp',
     href: '/services/ai-agents',
   },
@@ -237,16 +237,16 @@ export const FEATURES = [
   {
     id: 'bank-grade-security',
     num: '02',
-    title: 'Bank-Grade Security',
-    benefit: 'Total Protection',
-    desc: 'Military-grade encryption and Zero-Trust architecture safeguarding your most valuable proprietary data.',
+    title: 'Layered App Security',
+    benefit: 'Data Protection',
+    desc: 'TLS transport, Firestore Security Rules, Zod schema validation, and SSRF guards protecting your application data.',
     metaphor: 'A diamond shield deflecting all incoming threats.',
     image: '/assets/3d/bank_grade_security_porcelain_v2.webp',
     points: [
-      '256-bit Encryption',
-      'Zero-Trust Architecture',
-      '24/7 Threat Monitoring',
-      'Complete Data Privacy',
+      'TLS Transport Security',
+      'Firestore Security Rules',
+      'Zod Input Validation',
+      'SSRF & Origin Guards',
     ],
   },
   {
@@ -276,7 +276,7 @@ export const FEATURES = [
       'Auto-Scaling Servers',
       'Worldwide Delivery',
       'Traffic Resilience',
-      '99.99% Reliability',
+      'Edge & Cloud Run Ready',
     ],
   },
   {
@@ -311,9 +311,9 @@ export const CONTACT_SERVICES = [
   'AI Social Media Management',
   'AI Business Automation',
   'AI Driven SEO',
-  'AI Academic Projects',
-  'AI Profile Makeover',
-  'AI Career Mentorship',
+  'Academic Projects',
+  'Profile Makeover',
+  'Career Mentorship',
 ];
 
 export const TECH_ECOSYSTEM = [
@@ -344,7 +344,7 @@ export const PROCESS_STEPS = [
     step: '03',
     title: 'QA, Security & SEO Launch',
     duration: 'Launch Week',
-    desc: 'End-to-end performance tuning, 256-bit security hardening, technical SEO setup, and seamless production deployment.',
+    desc: 'End-to-end performance tuning, TLS and Firestore Security Rules verification, technical SEO setup, and seamless production deployment.',
   },
   {
     step: '04',
@@ -403,7 +403,7 @@ export const PRICING_TIERS = [
     highlights: [
       'Custom AI agents & auth',
       'Payment & CRM integration',
-      'Zero-trust security model',
+      'RBAC & Firestore Security Rules',
       '6 months free support',
     ],
     featured: false,
@@ -429,6 +429,6 @@ export const FAQS = [
   },
   {
     q: 'How do Autonomous AI Agents reduce operational costs?',
-    a: 'Our 24/7 AI agents automate customer support, lead qualification, and sales pipeline workflows—reducing repetitive operational overhead by up to 60%.',
+    a: 'Our 24/7 AI agents handle customer support, lead qualification, and sales pipeline routing around the clock so your team spends less time on repetitive triage.',
   },
 ];

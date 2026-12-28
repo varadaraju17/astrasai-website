@@ -5,6 +5,7 @@ import type { Auth } from 'firebase-admin/auth';
 const LEGACY_COLLECTIONS: Array<{ name: string; batchSize: number }> = [
   { name: 'saved_previews', batchSize: 100 },
   { name: 'usage_events', batchSize: 100 },
+  { name: 'workspace_members', batchSize: 400 },
   { name: 'rag_workspaces', batchSize: 400 },
   { name: 'rag_chunks', batchSize: 400 },
   { name: 'rag_widgets', batchSize: 400 },
@@ -46,27 +47,69 @@ async function deleteByField(
   }
 }
 
+async function pseudonymizeAuditEmails(db: Firestore, uid: string): Promise<void> {
+  const col = db.collection('workspace_audit_logs');
+  if (typeof col.where !== 'function') return;
+  const hashPrefix = createHash('sha256').update(uid).digest('hex').slice(0, 12);
+  const redactedEmail = `deleted-${hashPrefix}@redacted.invalid`;
+  let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  try {
+    for (let page = 0; page < 5; page++) {
+      let query = col.where('actorUid', '==', uid).limit(200);
+      if (lastDoc && typeof query.startAfter === 'function') {
+        query = query.startAfter(lastDoc);
+      }
+      const snap = await query.get();
+      if (snap.empty) break;
+      const batch = db.batch();
+      let pending = 0;
+      for (const doc of snap.docs) {
+        if (typeof doc.get === 'function' && doc.get('actorEmail') !== redactedEmail) {
+          batch.update(doc.ref, { actorEmail: redactedEmail });
+          pending += 1;
+        }
+      }
+      if (pending > 0) await batch.commit();
+      if (snap.docs.length < 200) break;
+      lastDoc = snap.docs[snap.docs.length - 1];
+    }
+  } catch {
+    // Best-effort pseudonymization; do not block account deletion completion.
+  }
+}
+
 export async function deleteAccount(db: Firestore, auth: Auth, uid: string): Promise<void> {
   const profile = db.collection('users').doc(uid);
   const deletion = accountDeletionRef(db, uid);
-
-  // Prevent deleting the last active administrator account.
   const usersCol = db.collection('users');
-  if (typeof usersCol.where === 'function') {
-    const currentProfile = await profile.get();
-    if (currentProfile.exists && currentProfile.get('role') === 'admin') {
-      const adminsSnap = await usersCol.where('role', '==', 'admin').limit(5).get();
+
+  // Atomically enforce last-admin protection and mark deletionPending inside one transaction
+  // so concurrent admin deletions cannot leave zero active administrators.
+  await db.runTransaction(async (transaction) => {
+    const [profileSnapshot, deletionSnapshot] = await transaction.getAll(profile, deletion);
+    const isAdmin =
+      profileSnapshot.exists &&
+      typeof profileSnapshot.get === 'function' &&
+      profileSnapshot.get('role') === 'admin';
+    if (isAdmin && typeof usersCol.where === 'function' && typeof transaction.get === 'function') {
+      const activeAdminsQuery = usersCol
+        .where('role', '==', 'admin')
+        .where('disabled', '==', false);
+      const adminsSnap = await transaction.get(activeAdminsQuery);
       const otherActiveAdmins = adminsSnap.docs.filter(
-        (doc) =>
-          doc.id !== uid && doc.get('disabled') !== true && doc.get('deletionPending') !== true
+        (doc) => doc.id !== uid && doc.get('deletionPending') !== true
       );
       if (otherActiveAdmins.length === 0) {
         throw new LastAdminDeletionError();
       }
     }
-  }
+    if (profileSnapshot.exists) transaction.update(profile, { deletionPending: true });
+    if (!deletionSnapshot.exists) {
+      transaction.create(deletion, { createdAt: FieldValue.serverTimestamp() });
+    }
+  });
 
-  // Revoke refresh tokens up front so existing sessions cannot renew during cleanup.
+  // Revoke refresh tokens so existing sessions cannot renew during cleanup.
   if (typeof auth.revokeRefreshTokens === 'function') {
     try {
       await auth.revokeRefreshTokens(uid);
@@ -76,15 +119,6 @@ export async function deleteAccount(db: Firestore, auth: Auth, uid: string): Pro
       }
     }
   }
-
-  // The profile write conflicts with transactions that admit saves or usage events.
-  await db.runTransaction(async (transaction) => {
-    const [profileSnapshot, deletionSnapshot] = await transaction.getAll(profile, deletion);
-    if (profileSnapshot.exists) transaction.update(profile, { deletionPending: true });
-    if (!deletionSnapshot.exists) {
-      transaction.create(deletion, { createdAt: FieldValue.serverTimestamp() });
-    }
-  });
 
   const workspaceIds = new Set<string>();
   for (const { name, batchSize } of LEGACY_COLLECTIONS) {
@@ -101,6 +135,7 @@ export async function deleteAccount(db: Firestore, auth: Auth, uid: string): Pro
   for (const workspaceId of Array.from(workspaceIds)) {
     await deleteByField(db, 'rag_chunks', 'workspaceId', workspaceId, 400);
   }
+  await pseudonymizeAuditEmails(db, uid);
 
   // Firebase Auth is the final step so a failed cleanup remains retryable.
   await profile.delete();

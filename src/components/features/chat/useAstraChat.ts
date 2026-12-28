@@ -4,14 +4,26 @@ import { useRef, useState } from 'react';
 import type { ChatMessage } from '@/types';
 import { trimHistory } from '@/lib/ai/chatHistory';
 
-export const WELCOME_MESSAGE: ChatMessage = {
+export interface AstraChatMessage extends ChatMessage {
+  id: string;
+  isError?: boolean;
+}
+
+let messageSeq = 0;
+function createMessageId(): string {
+  messageSeq += 1;
+  return `astra-msg-${messageSeq}`;
+}
+
+const WELCOME_MESSAGE: AstraChatMessage = {
+  id: 'astra-welcome',
   role: 'assistant',
   content:
     "Hi! I'm **Astra**, your AI assistant from Astras AI. Ask me about our AI websites, mobile apps, custom agents, or anything else—tech, coding, or general knowledge.",
 };
 
 export function useAstraChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState<AstraChatMessage[]>([WELCOME_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -37,18 +49,22 @@ export function useAstraChat() {
     if (messages.length === 0) setMessages([WELCOME_MESSAGE]);
   };
 
-  const runCompletion = async (historyToSend: ChatMessage[]) => {
+  const runCompletion = async (historyToSend: AstraChatMessage[]) => {
     setIsLoading(true);
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    let hasAssistantSlot = false;
+    let assistantId: string | null = null;
     try {
+      const payloadMessages: ChatMessage[] = historyToSend
+        .filter((message) => message.id !== WELCOME_MESSAGE.id && !message.isError)
+        .map(({ role, content }) => ({ role, content }));
+
       const response = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: trimHistory(historyToSend.filter((message) => message !== WELCOME_MESSAGE)),
+          messages: trimHistory(payloadMessages),
           stream: true,
         }),
         signal: controller.signal,
@@ -86,14 +102,19 @@ export function useAstraChat() {
         if (data.error) throw new Error(data.error);
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', content: data.response || "Sorry, I couldn't generate a response." },
+          {
+            id: createMessageId(),
+            role: 'assistant',
+            content: data.response || "Sorry, I couldn't generate a response.",
+          },
         ]);
       } else if (response.body) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let accumulated = '';
-        hasAssistantSlot = true;
-        setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
+        const newId = createMessageId();
+        assistantId = newId;
+        setMessages((prev) => [...prev, { id: newId, role: 'assistant', content: '' }]);
 
         while (true) {
           const { done, value } = await reader.read();
@@ -101,24 +122,25 @@ export function useAstraChat() {
           if (controller.signal.aborted) return;
           accumulated += decoder.decode(value, { stream: true });
           const snapshot = accumulated;
-          setMessages((prev) => {
-            const updated = [...prev];
-            updated[updated.length - 1] = { role: 'assistant', content: snapshot };
-            return updated;
-          });
+          setMessages((prev) =>
+            prev.map((msg) => (msg.id === newId ? { ...msg, content: snapshot } : msg))
+          );
         }
         accumulated += decoder.decode();
 
         if (controller.signal.aborted) return;
         if (!accumulated.trim()) {
-          setMessages((prev) => {
-            const updated = [...prev];
-            updated[updated.length - 1] = {
-              role: 'assistant',
-              content: "Sorry, I couldn't generate a response. Please try again.",
-            };
-            return updated;
-          });
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === newId
+                ? {
+                    ...msg,
+                    content: "Sorry, I couldn't generate a response. Please try again.",
+                    isError: true,
+                  }
+                : msg
+            )
+          );
         }
       }
     } catch (err) {
@@ -128,17 +150,23 @@ export function useAstraChat() {
           ? err.message
           : 'Sorry, I encountered an error. Please try again or reach us at services@astrasai.in.';
       setMessages((prev) => {
-        const last = prev.at(-1);
-        if (!hasAssistantSlot) return [...prev, { role: 'assistant', content: errMessage }];
-        return [
-          ...prev.slice(0, -1),
-          {
-            role: 'assistant',
-            content: last?.content
-              ? `${last.content}\n\nThe response was interrupted. Please try again.`
-              : errMessage,
-          },
-        ];
+        if (!assistantId) {
+          return [
+            ...prev,
+            { id: createMessageId(), role: 'assistant', content: errMessage, isError: true },
+          ];
+        }
+        return prev.map((msg) =>
+          msg.id === assistantId
+            ? {
+                ...msg,
+                content: msg.content
+                  ? `${msg.content}\n\nThe response was interrupted. Please try again.`
+                  : errMessage,
+                isError: true,
+              }
+            : msg
+        );
       });
     } finally {
       if (abortControllerRef.current === controller) {
@@ -151,7 +179,10 @@ export function useAstraChat() {
   const sendMessage = async (text: string): Promise<boolean> => {
     const userQuery = text.trim();
     if (!userQuery || isLoading) return false;
-    const newMessages: ChatMessage[] = [...messages, { role: 'user', content: userQuery }];
+    const newMessages: AstraChatMessage[] = [
+      ...messages,
+      { id: createMessageId(), role: 'user', content: userQuery },
+    ];
     setMessages(newMessages);
     await runCompletion(newMessages);
     return true;

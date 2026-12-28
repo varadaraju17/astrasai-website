@@ -22,7 +22,7 @@ const domain = 'https://astrasai.in';
 const companyName = 'Astras AI';
 
 const description =
-  "Astras AI — Bangalore's #1 AI agency. We build AI websites, mobile apps & autonomous AI agents for startups & enterprises. Get results in weeks, not months.";
+  'Astras AI — Bangalore-based AI engineering studio. We build AI websites, mobile apps & autonomous AI agents for startups & enterprises in weeks, not months.';
 
 const keywords = [
   'Astras AI',
@@ -51,7 +51,7 @@ const keywords = [
 export const metadata: Metadata = {
   metadataBase: new URL(domain),
   title: {
-    default: 'Astras AI | #1 AI Agency in Bangalore — Websites, Apps & AI Agents',
+    default: 'Astras AI | AI Engineering Studio in Bangalore — Websites, Apps & AI Agents',
     template: `%s | ${companyName}`,
   },
   description,

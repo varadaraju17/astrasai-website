@@ -51,7 +51,7 @@ import {
 } from '@/lib/agent/skills/ragEngine';
 
 const SAMPLE_DOCS = `Pricing & Delivery
-Standard AI websites launch in 2 to 4 weeks. Starter builds begin at ₹15,000, Growth builds at ₹35,000, and custom enterprise web platforms are scoped individually. Payment terms are 50% advance and 50% upon final delivery.
+Standard AI websites launch in 2 to 4 weeks. Starter builds begin at ₹15,000, Business builds at ₹45,000, and custom enterprise web platforms are scoped individually. Payment terms are 50% advance and 50% upon final delivery.
 
 Support & Maintenance
 Every launch includes 30 days of post-launch bug-fix support. Optional monthly care plans cover security updates, uptime checks, analytics reporting, and content updates.
@@ -92,6 +92,7 @@ export default function RagSandboxView() {
   const [workspaces, setWorkspaces] = useState<string[]>(['Default']);
   const [activeWorkspace, setActiveWorkspace] = useState<string>('Default');
   const [activeTab, setActiveTab] = useState<'chat' | 'eval' | 'deploy'>('chat');
+  const [mobilePanel, setMobilePanel] = useState<'sources' | 'chat' | 'eval'>('chat');
   const [pasteText, setPasteText] = useState('');
   const [question, setQuestion] = useState('');
   const [useAi, setUseAi] = useState(false);
@@ -152,12 +153,21 @@ export default function RagSandboxView() {
   const enabledDocs = useMemo(() => workspaceDocs.filter((d) => d.enabled), [workspaceDocs]);
 
   // Combine chunks across all enabled docs with globally unique Source #N IDs
-  const chunks = useMemo<RagChunk[]>(() => {
+  const { chunks, truncatedNote } = useMemo<{
+    chunks: RagChunk[];
+    truncatedNote: string;
+  }>(() => {
     const out: RagChunk[] = [];
+    const maxChunks = 160;
     for (const doc of enabledDocs) {
       const local = chunkKnowledgeText(doc.text);
       for (const ch of local) {
-        if (out.length >= 160) return out;
+        if (out.length >= maxChunks) {
+          return {
+            chunks: out,
+            truncatedNote: `Chunk limit (${maxChunks}) reached — some content from larger documents was omitted from indexing.`,
+          };
+        }
         const id = out.length + 1;
         out.push({
           id,
@@ -167,7 +177,7 @@ export default function RagSandboxView() {
         });
       }
     }
-    return out;
+    return { chunks: out, truncatedNote: '' };
   }, [enabledDocs]);
 
   const hierarchicalChunks = useMemo(() => buildParentChildChunks(chunks), [chunks]);
@@ -181,11 +191,23 @@ export default function RagSandboxView() {
   );
 
   const addDocument = (name: string, format: string, text: string) => {
+    const cleanName = name.slice(0, 80);
+    const normalizedText = text.trim();
+    const isDuplicate = docs.some(
+      (d) =>
+        (d.workspace || 'Default') === activeWorkspace &&
+        d.name.toLowerCase() === cleanName.toLowerCase() &&
+        d.text.trim() === normalizedText
+    );
+    if (isDuplicate) {
+      setError(`"${cleanName}" is already in this workspace.`);
+      return;
+    }
     setDocs((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
-        name: name.slice(0, 80),
+        name: cleanName,
         format,
         text,
         enabled: true,
@@ -566,6 +588,7 @@ export default function RagSandboxView() {
         const decoder = new TextDecoder();
         let buffer = '';
         const streamedParts: string[] = [];
+        let serverVerification: CitationVerificationResult | undefined;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -580,6 +603,7 @@ export default function RagSandboxView() {
               const evt = JSON.parse(trimmed.slice(5).trim()) as {
                 delta?: string;
                 truncated?: boolean;
+                verification?: CitationVerificationResult;
               };
               if (evt.delta) {
                 streamedParts.push(evt.delta);
@@ -587,6 +611,9 @@ export default function RagSandboxView() {
                 setMessages((prev) =>
                   prev.map((m) => (m.id === assistantId ? { ...m, content: nextContent } : m))
                 );
+              }
+              if (evt.verification) {
+                serverVerification = evt.verification;
               }
               if (evt.truncated) {
                 setError('Response was interrupted before finishing. Showing partial output.');
@@ -599,8 +626,12 @@ export default function RagSandboxView() {
         buffer += decoder.decode();
         if (buffer.trim().startsWith('data:')) {
           try {
-            const evt = JSON.parse(buffer.trim().slice(5).trim()) as { delta?: string };
+            const evt = JSON.parse(buffer.trim().slice(5).trim()) as {
+              delta?: string;
+              verification?: CitationVerificationResult;
+            };
             if (evt.delta) streamedParts.push(evt.delta);
+            if (evt.verification) serverVerification = evt.verification;
           } catch {
             // Ignore trailing incomplete chunk
           }
@@ -620,10 +651,12 @@ export default function RagSandboxView() {
             )
           );
         } else {
-          const verification = verifyAnswerCitations(
-            finalText,
-            candidates.map((c) => ({ id: c.id, text: c.text }))
-          );
+          const verification =
+            serverVerification ??
+            verifyAnswerCitations(
+              finalText,
+              candidates.map((c) => ({ id: c.id, text: parentById.get(c.id) || c.text }))
+            );
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -637,6 +670,7 @@ export default function RagSandboxView() {
 
       const data = (await res.json().catch(() => null)) as {
         answer?: string;
+        verification?: CitationVerificationResult;
         error?: string;
       } | null;
       if (!res.ok || !data?.answer) {
@@ -658,6 +692,12 @@ export default function RagSandboxView() {
         return;
       }
 
+      const jsonVerification =
+        data.verification ??
+        verifyAnswerCitations(
+          data.answer,
+          candidates.map((c) => ({ id: c.id, text: parentById.get(c.id) || c.text }))
+        );
       setMessages((prev) => [
         ...prev,
         {
@@ -667,6 +707,8 @@ export default function RagSandboxView() {
           queryContext: q,
           badge: aiBadge,
           sources: candidates,
+          verification: jsonVerification,
+          lowConfidence: jsonVerification.status === 'warning',
         },
       ]);
     } catch {
@@ -691,364 +733,442 @@ export default function RagSandboxView() {
   const sourceBadge =
     chunks.length === 0 ? 'Empty' : `${chunks.length} Source${chunks.length === 1 ? '' : 's'}`;
 
+  const lastAssistantMsg = [...messages].reverse().find((m) => m.role === 'assistant');
+  const showFooterSuggestions =
+    messages.length > 0 &&
+    starterQuestions.length > 0 &&
+    !(lastAssistantMsg?.suggestions && lastAssistantMsg.suggestions.length > 0);
+
   return (
     <>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <RagSourceLibrary
-          workspaces={workspaces}
-          activeWorkspace={activeWorkspace}
-          onSelectWorkspace={(ws) => {
-            setActiveWorkspace(ws);
-            setMessages([]);
-            vectorsMapRef.current = new Map();
-            setIndexedVectorCount(0);
-          }}
-          onCreateWorkspace={(name) => {
-            setWorkspaces((prev) => (prev.includes(name) ? prev : [...prev, name]));
-            setActiveWorkspace(name);
-            setMessages([]);
-            vectorsMapRef.current = new Map();
-            setIndexedVectorCount(0);
-          }}
-          docs={workspaceDocs}
-          totalChunks={chunks.length}
-          importing={importing}
-          importingUrl={importingUrl}
-          onImportFiles={(files) => void handleImportFiles(files)}
-          onImportUrl={handleImportUrl}
-          onToggleDoc={(id) => {
-            vectorsMapRef.current = new Map();
-            setIndexedVectorCount(0);
-            setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d)));
-          }}
-          onRemoveDoc={(id) => {
-            vectorsMapRef.current = new Map();
-            setIndexedVectorCount(0);
-            setDocs((prev) => prev.filter((d) => d.id !== id));
-          }}
-          onClearAll={() => {
-            const remaining = docs.filter((d) => (d.workspace || 'Default') !== activeWorkspace);
-            setDocs(remaining);
-            setMessages([]);
-            vectorsMapRef.current = new Map();
-            setIndexedVectorCount(0);
-            if (remaining.length === 0) void clearLocalLibrary();
-          }}
-          onLoadSample={() => {
-            addDocument('Sample Company FAQs', 'md', SAMPLE_DOCS);
-            setError('');
-          }}
-          pendingImage={pendingImage}
-          pendingImageUrl={pendingImageUrl}
-          imageConsent={imageConsent}
-          onImageConsentChange={setImageConsent}
-          onExtractImage={() => void handleExtractImage()}
-          onClearImage={() => {
-            setPendingImage(null);
-            setPendingImageUrl('');
-            setImageConsent(false);
-          }}
-          pasteText={pasteText}
-          onPasteTextChange={setPasteText}
-          onAddPastedText={() => {
-            if (!pasteText.trim()) return;
-            addDocument(`Pasted Note ${workspaceDocs.length + 1}`, 'txt', pasteText.trim());
-            setPasteText('');
-          }}
-          useAi={useAi}
-          onUseAiChange={setUseAi}
-          useVectors={useVectors}
-          onUseVectorsChange={setUseVectors}
-          indexedVectorCount={indexedVectorCount}
-          indexingVectors={indexingVectors}
-          onBuildVectorIndex={() => void handleBuildVectorIndex()}
-          consent={consent}
-          onConsentChange={setConsent}
-        />
-
-        <div className="lg:col-span-7">
-          <WindowChrome
-            title="Enterprise RAG Console"
-            subtitle={useAi ? 'Smart AI + Verified Citations' : 'Instant Search + Table Analytics'}
-            badge={sourceBadge}
+      <div className="space-y-4">
+        {error && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
           >
-            {/* Enterprise Console Tabs */}
-            <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
-              {(
-                [
-                  { id: 'chat', label: 'Chat' },
-                  { id: 'eval', label: 'Eval & Trust' },
-                  { id: 'deploy', label: 'Deploy & Leads' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-[#07212B] text-white border border-[#07212B]'
-                      : 'text-[#385763] hover:text-[#07212B] border border-transparent'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
 
-            {activeTab === 'eval' ? (
-              <RagEvalPanel chunks={chunks} />
-            ) : activeTab === 'deploy' ? (
-              <RagDeployPanel
-                workspaceName={activeWorkspace}
-                docCount={enabledDocs.length}
-                chunks={chunks}
-                consent={consent}
-              />
-            ) : (
-              <div className="flex flex-col min-h-[560px] bg-white">
-                <RagFeedbackExportBar
-                  messages={messages}
-                  sourceNames={enabledDocs.map((d) => d.name)}
-                  onError={setError}
+        {truncatedNote && (
+          <div
+            role="status"
+            className="p-3 rounded-xl border border-[#0C7C92]/25 bg-[#EDF4F6] text-[#07212B] text-xs flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#0C7C92]" />
+            <span>{truncatedNote}</span>
+          </div>
+        )}
+
+        {/* Mobile Sources | Chat | Eval Tab Toggle */}
+        <div
+          role="tablist"
+          aria-label="RAG workspace view"
+          className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-xl border border-[#07212B]/10 bg-white"
+        >
+          {(
+            [
+              { id: 'sources', label: `Sources (${workspaceDocs.length})` },
+              { id: 'chat', label: 'Chat' },
+              { id: 'eval', label: 'Eval' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={mobilePanel === t.id}
+              onClick={() => {
+                setMobilePanel(t.id);
+                if (t.id === 'chat') setActiveTab('chat');
+                if (t.id === 'eval') setActiveTab('eval');
+              }}
+              className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                mobilePanel === t.id ? 'bg-[#07212B] text-white' : 'text-[#385763]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div
+            className={`${mobilePanel === 'sources' ? 'block' : 'hidden'} lg:block lg:col-span-5`}
+          >
+            <RagSourceLibrary
+              workspaces={workspaces}
+              activeWorkspace={activeWorkspace}
+              onSelectWorkspace={(ws) => {
+                setActiveWorkspace(ws);
+                setMessages([]);
+                vectorsMapRef.current = new Map();
+                setIndexedVectorCount(0);
+              }}
+              onCreateWorkspace={(name) => {
+                setWorkspaces((prev) => (prev.includes(name) ? prev : [...prev, name]));
+                setActiveWorkspace(name);
+                setMessages([]);
+                vectorsMapRef.current = new Map();
+                setIndexedVectorCount(0);
+              }}
+              docs={workspaceDocs}
+              totalChunks={chunks.length}
+              importing={importing}
+              importingUrl={importingUrl}
+              onImportFiles={(files) => void handleImportFiles(files)}
+              onImportUrl={handleImportUrl}
+              onToggleDoc={(id) => {
+                vectorsMapRef.current = new Map();
+                setIndexedVectorCount(0);
+                setDocs((prev) =>
+                  prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d))
+                );
+              }}
+              onRemoveDoc={(id) => {
+                vectorsMapRef.current = new Map();
+                setIndexedVectorCount(0);
+                setDocs((prev) => prev.filter((d) => d.id !== id));
+              }}
+              onClearAll={() => {
+                const remaining = docs.filter(
+                  (d) => (d.workspace || 'Default') !== activeWorkspace
+                );
+                setDocs(remaining);
+                setMessages([]);
+                vectorsMapRef.current = new Map();
+                setIndexedVectorCount(0);
+                if (remaining.length === 0) void clearLocalLibrary();
+              }}
+              onLoadSample={() => {
+                addDocument('Sample Company FAQs', 'md', SAMPLE_DOCS);
+                setError('');
+              }}
+              pendingImage={pendingImage}
+              pendingImageUrl={pendingImageUrl}
+              imageConsent={imageConsent}
+              onImageConsentChange={setImageConsent}
+              onExtractImage={() => void handleExtractImage()}
+              onClearImage={() => {
+                setPendingImage(null);
+                setPendingImageUrl('');
+                setImageConsent(false);
+              }}
+              pasteText={pasteText}
+              onPasteTextChange={setPasteText}
+              onAddPastedText={() => {
+                if (!pasteText.trim()) return;
+                addDocument(`Pasted Note ${workspaceDocs.length + 1}`, 'txt', pasteText.trim());
+                setPasteText('');
+              }}
+              useAi={useAi}
+              onUseAiChange={setUseAi}
+              useVectors={useVectors}
+              onUseVectorsChange={setUseVectors}
+              indexedVectorCount={indexedVectorCount}
+              indexingVectors={indexingVectors}
+              onBuildVectorIndex={() => void handleBuildVectorIndex()}
+              consent={consent}
+              onConsentChange={setConsent}
+            />
+          </div>
+
+          <div
+            className={`${mobilePanel === 'sources' ? 'hidden' : 'block'} lg:block lg:col-span-7`}
+          >
+            <WindowChrome
+              title="Enterprise RAG Console"
+              subtitle={
+                useAi ? 'Smart AI + Verified Citations' : 'Instant Search + Table Analytics'
+              }
+              badge={sourceBadge}
+            >
+              {/* Enterprise Console Tabs */}
+              <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
+                {(
+                  [
+                    { id: 'chat', label: 'Chat' },
+                    { id: 'eval', label: 'Eval & Trust' },
+                    { id: 'deploy', label: 'Deploy & Leads' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      if (tab.id === 'chat') setMobilePanel('chat');
+                      if (tab.id === 'eval') setMobilePanel('eval');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      activeTab === tab.id
+                        ? 'bg-[#07212B] text-white border border-[#07212B]'
+                        : 'text-[#385763] hover:text-[#07212B] border border-transparent'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {activeTab === 'eval' ? (
+                <RagEvalPanel chunks={chunks} />
+              ) : activeTab === 'deploy' ? (
+                <RagDeployPanel
+                  workspaceName={activeWorkspace}
+                  docCount={enabledDocs.length}
+                  chunks={chunks}
+                  consent={consent}
                 />
+              ) : (
+                <div className="flex flex-col min-h-[560px] bg-white">
+                  <RagFeedbackExportBar
+                    messages={messages}
+                    sourceNames={enabledDocs.map((d) => d.name)}
+                    onError={setError}
+                  />
 
-                <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
-                  {messages.length === 0 ? (
-                    <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
-                      <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
-                        <StudioMark kind="rag" className="w-8 h-8" />
+                  <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
+                    {messages.length === 0 ? (
+                      <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
+                        <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
+                          <StudioMark kind="rag" className="w-8 h-8" />
+                        </div>
+                        <h3 className="text-base font-bold text-[#0F172A]">
+                          Test your knowledge agent
+                        </h3>
+                        <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
+                          Add one or more PDF, Excel, Word, CSV, text, or image files on the left.
+                          Ask questions, run exact table counts, or click any citation pill to
+                          inspect highlighted quotes.
+                        </p>
+                        {enabledDocs.length > 0 && (
+                          <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
+                            {starterQuestions.map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => void submitQuestion(s)}
+                                className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
+                              >
+                                {s}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <h3 className="text-base font-bold text-[#0F172A]">
-                        Test your knowledge agent
-                      </h3>
-                      <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
-                        Add one or more PDF, Excel, Word, CSV, text, or image files on the left. Ask
-                        questions, run exact table counts, or click any citation pill to inspect
-                        highlighted quotes.
-                      </p>
-                      {enabledDocs.length > 0 && (
-                        <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
-                          {starterQuestions.map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => void submitQuestion(s)}
-                              className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
-                            >
-                              {s}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    messages.map((m) =>
-                      m.role === 'user' ? (
-                        <div key={m.id} className="flex justify-end">
-                          <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
-                            {m.content}
+                    ) : (
+                      messages.map((m) =>
+                        m.role === 'user' ? (
+                          <div key={m.id} className="flex justify-end">
+                            <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
+                              {m.content}
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <div key={m.id} className="flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
-                            <StudioMark kind="rag" className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
-                              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
-                                  <Sparkles className="w-3 h-3" />
-                                  {m.badge || 'Grounded Answer'}
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    aria-label="Helpful answer"
-                                    onClick={() =>
-                                      setMessages((prev) =>
-                                        prev.map((x) =>
-                                          x.id === m.id ? { ...x, feedback: 'up' } : x
+                        ) : (
+                          <div key={m.id} className="flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
+                              <StudioMark kind="rag" className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
+                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
+                                    <Sparkles className="w-3 h-3" />
+                                    {m.badge || 'Grounded Answer'}
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      aria-label="Helpful answer"
+                                      onClick={() =>
+                                        setMessages((prev) =>
+                                          prev.map((x) =>
+                                            x.id === m.id ? { ...x, feedback: 'up' } : x
+                                          )
                                         )
-                                      )
-                                    }
-                                    className={`p-1 rounded-md transition-colors ${
-                                      m.feedback === 'up'
-                                        ? 'text-emerald-700 bg-emerald-50'
-                                        : 'text-[#475569] hover:text-[#0F172A]'
-                                    }`}
-                                  >
-                                    <ThumbsUp className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label="Needs improvement"
-                                    onClick={() =>
-                                      setMessages((prev) =>
-                                        prev.map((x) =>
-                                          x.id === m.id ? { ...x, feedback: 'down' } : x
+                                      }
+                                      className={`p-1 rounded-md transition-colors ${
+                                        m.feedback === 'up'
+                                          ? 'text-emerald-700 bg-emerald-50'
+                                          : 'text-[#475569] hover:text-[#0F172A]'
+                                      }`}
+                                    >
+                                      <ThumbsUp className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="Needs improvement"
+                                      onClick={() =>
+                                        setMessages((prev) =>
+                                          prev.map((x) =>
+                                            x.id === m.id ? { ...x, feedback: 'down' } : x
+                                          )
                                         )
-                                      )
-                                    }
-                                    className={`p-1 rounded-md transition-colors ${
-                                      m.feedback === 'down'
-                                        ? 'text-amber-700 bg-amber-50'
-                                        : 'text-[#475569] hover:text-[#0F172A]'
-                                    }`}
-                                  >
-                                    <ThumbsDown className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      void navigator.clipboard.writeText(m.content);
-                                      setCopiedId(m.id);
-                                      window.setTimeout(
-                                        () => setCopiedId((prev) => (prev === m.id ? null : prev)),
-                                        1500
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
-                                  >
-                                    {copiedId === m.id ? (
-                                      <Check className="w-3 h-3 text-emerald-700" />
-                                    ) : (
-                                      <Copy className="w-3 h-3" />
-                                    )}
-                                  </button>
+                                      }
+                                      className={`p-1 rounded-md transition-colors ${
+                                        m.feedback === 'down'
+                                          ? 'text-amber-700 bg-amber-50'
+                                          : 'text-[#475569] hover:text-[#0F172A]'
+                                      }`}
+                                    >
+                                      <ThumbsDown className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        void navigator.clipboard
+                                          .writeText(m.content)
+                                          .then(() => {
+                                            setCopiedId(m.id);
+                                            window.setTimeout(
+                                              () =>
+                                                setCopiedId((prev) =>
+                                                  prev === m.id ? null : prev
+                                                ),
+                                              1500
+                                            );
+                                          })
+                                          .catch(() => {
+                                            setError(
+                                              'Could not copy answer to clipboard. Please copy manually.'
+                                            );
+                                          });
+                                      }}
+                                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
+                                    >
+                                      {copiedId === m.id ? (
+                                        <Check className="w-3 h-3 text-emerald-700" />
+                                      ) : (
+                                        <Copy className="w-3 h-3" />
+                                      )}
+                                    </button>
+                                  </div>
                                 </div>
+
+                                {m.content ? (
+                                  <RagAnswerContent
+                                    content={m.content}
+                                    onCitationClick={(srcId) =>
+                                      openCitation(m.queryContext || '', m.sources || [], srcId)
+                                    }
+                                  />
+                                ) : (
+                                  <p className="text-xs text-[#475569] inline-flex items-center gap-2">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
+                                    Streaming grounded response…
+                                  </p>
+                                )}
+
+                                {m.suggestions && m.suggestions.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {m.suggestions.map((s) => (
+                                      <button
+                                        key={s}
+                                        type="button"
+                                        onClick={() => void submitQuestion(s)}
+                                        className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
+                                      >
+                                        {s}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
 
-                              {m.content ? (
-                                <RagAnswerContent
-                                  content={m.content}
-                                  onCitationClick={(srcId) =>
-                                    openCitation(m.queryContext || '', m.sources || [], srcId)
-                                  }
-                                />
-                              ) : (
-                                <p className="text-xs text-[#475569] inline-flex items-center gap-2">
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
-                                  Streaming grounded response…
-                                </p>
+                              {m.verification && (
+                                <div
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
+                                    m.verification.status === 'verified'
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                      : m.verification.status === 'partial'
+                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
+                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                  }`}
+                                >
+                                  <ShieldCheck className="w-3 h-3" />
+                                  {m.verification.status === 'verified'
+                                    ? `Verified (${m.verification.faithfulnessScore}%)`
+                                    : m.verification.status === 'partial'
+                                      ? `Partial Check (${m.verification.faithfulnessScore}%)`
+                                      : `Review Needed (${m.verification.faithfulnessScore}%)`}
+                                </div>
                               )}
 
-                              {m.suggestions && m.suggestions.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {m.suggestions.map((s) => (
-                                    <button
-                                      key={s}
-                                      type="button"
-                                      onClick={() => void submitQuestion(s)}
-                                      className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
-                                    >
-                                      {s}
-                                    </button>
-                                  ))}
-                                </div>
+                              {m.sources && m.sources.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openCitation(m.queryContext || '', m.sources || [], null)
+                                  }
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
+                                >
+                                  <FileText className="w-3 h-3 text-cyan-700" />
+                                  Inspect {m.sources.length} highlighted source
+                                  {m.sources.length === 1 ? '' : 's'}
+                                </button>
                               )}
                             </div>
-
-                            {m.verification && (
-                              <div
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
-                                  m.verification.status === 'verified'
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                    : m.verification.status === 'partial'
-                                      ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
-                                      : 'border-amber-200 bg-amber-50 text-amber-800'
-                                }`}
-                              >
-                                <ShieldCheck className="w-3 h-3" />
-                                {m.verification.status === 'verified'
-                                  ? `Verified (${m.verification.faithfulnessScore}%)`
-                                  : m.verification.status === 'partial'
-                                    ? `Partial Check (${m.verification.faithfulnessScore}%)`
-                                    : `Review Needed (${m.verification.faithfulnessScore}%)`}
-                              </div>
-                            )}
-
-                            {m.sources && m.sources.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openCitation(m.queryContext || '', m.sources || [], null)
-                                }
-                                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
-                              >
-                                <FileText className="w-3 h-3 text-cyan-700" />
-                                Inspect {m.sources.length} highlighted source
-                                {m.sources.length === 1 ? '' : 's'}
-                              </button>
-                            )}
                           </div>
-                        </div>
+                        )
                       )
-                    )
-                  )}
-                  <div ref={threadEndRef} />
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void submitQuestion(question);
-                  }}
-                  className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
-                >
-                  {error && (
-                    <div
-                      role="alert"
-                      className="p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{error}</span>
-                    </div>
-                  )}
-                  {messages.length > 0 && starterQuestions.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
-                        Suggested:
-                      </span>
-                      {starterQuestions.slice(0, 4).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          disabled={loading}
-                          onClick={() => void submitQuestion(s)}
-                          className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="flex gap-2.5">
-                    <input
-                      type="text"
-                      placeholder="Ask across all active documents (or request counts/totals)..."
-                      value={question}
-                      onChange={(e) => setQuestion(e.target.value)}
-                      className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
-                    />
-                    <button
-                      type="submit"
-                      disabled={loading || !question.trim()}
-                      className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
-                    >
-                      {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Send className="w-4 h-4" />
-                      )}
-                      Ask
-                    </button>
+                    )}
+                    <div ref={threadEndRef} />
                   </div>
-                </form>
-              </div>
-            )}
-          </WindowChrome>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitQuestion(question);
+                    }}
+                    className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
+                  >
+                    {showFooterSuggestions && (
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
+                          Suggested:
+                        </span>
+                        {starterQuestions.slice(0, 4).map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            disabled={loading}
+                            onClick={() => void submitQuestion(s)}
+                            className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Ask across all active documents (or request counts/totals)..."
+                        value={question}
+                        onChange={(e) => setQuestion(e.target.value)}
+                        className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={loading || !question.trim()}
+                        className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
+                      >
+                        {loading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                        Ask
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </WindowChrome>
+          </div>
         </div>
       </div>
 

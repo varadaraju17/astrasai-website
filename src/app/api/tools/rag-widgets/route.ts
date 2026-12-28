@@ -134,32 +134,36 @@ export async function POST(req: Request) {
   const ownerUid = String(wsDoc.data()?.userId || user.uid);
 
   const cap = isAdmin ? 50 : user.plan === 'pro' ? 15 : 3;
-  const existingSnap = await db
-    .collection('rag_widgets')
-    .where('userId', '==', ownerUid)
-    .select()
-    .get();
-  if (existingSnap.size >= cap && !isAdmin) {
+  const sanitizedOrigins = Array.from(
+    new Set(parsed.data.allowedOrigins.map(sanitizeWidgetOrigin).filter(Boolean))
+  );
+
+  const ref = db.collection('rag_widgets').doc();
+  const created = await db.runTransaction(async (tx) => {
+    const existingQuery = db.collection('rag_widgets').where('userId', '==', ownerUid).select();
+    const existingSnap = await tx.get(existingQuery);
+    if (existingSnap.size >= cap && !isAdmin) {
+      return false;
+    }
+    tx.set(ref, {
+      userId: ownerUid,
+      workspaceId: parsed.data.workspaceId,
+      name: parsed.data.name,
+      primaryColor: parsed.data.primaryColor,
+      greeting: parsed.data.greeting,
+      allowedOrigins: sanitizedOrigins,
+      active: parsed.data.active,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+
+  if (!created) {
     return NextResponse.json(
       { error: `Widget limit reached (${cap} max on your current plan).` },
       { status: 403 }
     );
   }
-
-  const sanitizedOrigins = Array.from(
-    new Set(parsed.data.allowedOrigins.map(sanitizeWidgetOrigin).filter(Boolean))
-  );
-
-  const ref = await db.collection('rag_widgets').add({
-    userId: ownerUid,
-    workspaceId: parsed.data.workspaceId,
-    name: parsed.data.name,
-    primaryColor: parsed.data.primaryColor,
-    greeting: parsed.data.greeting,
-    allowedOrigins: sanitizedOrigins,
-    active: parsed.data.active,
-    createdAt: FieldValue.serverTimestamp(),
-  });
 
   return NextResponse.json(
     {

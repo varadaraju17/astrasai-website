@@ -220,16 +220,35 @@ export default function VoiceStudioView() {
     }
   };
 
+  const buildTranscriptExport = (): string => {
+    const sections: string[] = [];
+    if (summary?.trim()) {
+      sections.push(`EXECUTIVE SUMMARY\n${summary.trim()}`);
+    }
+    if (actionItems.length > 0) {
+      sections.push(`ACTION ITEMS\n${actionItems.map((item) => `- ${item}`).join('\n')}`);
+    }
+    if (transcript.trim()) {
+      sections.push(`TRANSCRIPT\n${transcript.trim()}`);
+    }
+    return sections.join('\n\n');
+  };
+
   const copyTranscript = async () => {
     if (!transcript) return;
-    await navigator.clipboard.writeText(transcript);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    setSttError('');
+    try {
+      await navigator.clipboard.writeText(buildTranscriptExport());
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setSttError('Could not copy transcript to clipboard. Please copy it manually.');
+    }
   };
 
   const downloadTranscript = () => {
     if (!transcript) return;
-    const blob = new Blob([transcript], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([buildTranscriptExport()], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

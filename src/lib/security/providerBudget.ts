@@ -26,6 +26,9 @@ const DEFAULT_PROVIDER_LIMITS: Record<AiProviderId, number> = {
   cloudflare: 100,
 };
 
+const DEFAULT_GEMINI_EMBED_DAILY_LIMIT = 1_500;
+const GEMINI_EMBED_MODEL_ID = 'gemini-embedding-001';
+
 export interface ModelFreeQuota {
   rpd: number;
   tpd: number;
@@ -36,9 +39,30 @@ export interface ModelFreeQuota {
 }
 
 export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = {
-  'groq:openai/gpt-oss-120b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
-  'groq:openai/gpt-oss-20b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
-  'groq:qwen/qwen3.8-27b': { rpd: 100, tpd: 200_000, tpm: 8_000, rpm: 10, freeTier: true },
+  'groq:openai/gpt-oss-120b': {
+    rpd: 100,
+    tpd: 200_000,
+    tpm: 8_000,
+    rpm: 10,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'groq:openai/gpt-oss-20b': {
+    rpd: 100,
+    tpd: 200_000,
+    tpm: 8_000,
+    rpm: 10,
+    freeTier: true,
+    trainsOnData: false,
+  },
+  'groq:qwen/qwen3.8-27b': {
+    rpd: 100,
+    tpd: 200_000,
+    tpm: 8_000,
+    rpm: 10,
+    freeTier: true,
+    trainsOnData: false,
+  },
   'gemini:gemini-3.1-flash-lite': {
     rpd: 500,
     tpd: 1_000_000,
@@ -51,7 +75,13 @@ export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = 
     freeTier: true,
     trainsOnData: true,
   },
-  'openrouter:openrouter/free': { rpd: 50, tpd: 200_000, rpm: 20, freeTier: true },
+  'openrouter:openrouter/free': {
+    rpd: 50,
+    tpd: 200_000,
+    rpm: 20,
+    freeTier: true,
+    trainsOnData: true,
+  },
   'cloudflare:@cf/meta/llama-3.1-8b-instruct': {
     rpd: 120,
     tpd: 300_000,
@@ -76,6 +106,7 @@ export const MODEL_FREE_TIER_LIMITS: Readonly<Record<string, ModelFreeQuota>> = 
     tpd: 2_000_000,
     rpm: 20,
     freeTier: true,
+    trainsOnData: false,
   },
   'cloudflare:@cf/black-forest-labs/flux-2-klein-9b': {
     rpd: 100,
@@ -294,6 +325,13 @@ export function getProviderDailyLimit(provider: AiProviderId): number {
   return DEFAULT_PROVIDER_LIMITS[provider];
 }
 
+function getGeminiEmbedDailyLimit(): number {
+  const raw = process.env.GEMINI_EMBED_DAILY_LIMIT?.trim();
+  const parsed = raw ? Number(raw) : NaN;
+  if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
+  return DEFAULT_GEMINI_EMBED_DAILY_LIMIT;
+}
+
 export function formatMaintenanceResponse(
   retryAfter: number,
   retryAfterIso?: string,
@@ -359,34 +397,29 @@ export async function reserveProviderCall(
     }
   }
 
-  const limit = getProviderDailyLimit(provider);
+  const isGeminiEmbed = provider === 'gemini' && options?.model === GEMINI_EMBED_MODEL_ID;
+  const budgetKey = isGeminiEmbed ? `embed-day:${day}` : `provider:${provider}:${day}`;
+  const limit = isGeminiEmbed ? getGeminiEmbedDailyLimit() : getProviderDailyLimit(provider);
   const { softPct, hardPct } = getThresholds();
   const hardLimit = Math.max(1, Math.floor((limit * hardPct) / 100));
   const softLimit = Math.max(1, Math.floor((limit * softPct) / 100));
 
-  const res = await checkRateLimit(
-    `provider:${provider}:${day}`,
-    'global',
-    hardLimit,
-    window,
-    signal,
-    {
-      failClosed: true,
-      units,
-    }
-  );
+  const res = await checkRateLimit(budgetKey, 'global', hardLimit, window, signal, {
+    failClosed: true,
+    units,
+  });
 
   if (!res.ok) {
-    const unavailable = res.retryAfter === 60 && window > 120;
+    const unavailable = Boolean(res.unavailable);
     emitThrottledWarning(
-      `${provider}:${unavailable ? 'unavailable' : 'hard'}:${day}`,
+      `${provider}:${isGeminiEmbed ? 'embed:' : ''}${unavailable ? 'unavailable' : 'hard'}:${day}`,
       unavailable
         ? `AI capacity check unavailable for slot ${provider}.`
         : `AI provider daily hard threshold (${hardPct}%) reached for ${provider}.`
     );
     return {
       ok: false,
-      retryAfter: unavailable ? res.retryAfter : Math.max(1, res.retryAfter),
+      retryAfter: Math.max(1, res.retryAfter),
       retryAfterIso,
       nearLimit: !unavailable,
       underMaintenance: true,
@@ -396,11 +429,11 @@ export async function reserveProviderCall(
 
   let nearLimit = false;
   try {
-    const used = await getRateLimitCount(`provider:${provider}:${day}`, 'global');
+    const used = await getRateLimitCount(budgetKey, 'global');
     if (used >= softLimit) {
       nearLimit = true;
       emitThrottledWarning(
-        `${provider}:soft:${day}`,
+        `${provider}:${isGeminiEmbed ? 'embed:' : ''}soft:${day}`,
         `AI provider daily soft threshold (${softPct}%) crossed for ${provider}.`
       );
     }
@@ -744,7 +777,7 @@ export function isApprovedFreeModel(
   if (isFreeOnlyMode() && !quota) {
     return { allowed: false, reason: 'paid_blocked' };
   }
-  if (options?.isConfidential && quota?.trainsOnData) {
+  if (options?.isConfidential && quota?.trainsOnData !== false) {
     return { allowed: false, reason: 'confidential_blocked' };
   }
   return { allowed: true };
@@ -757,7 +790,7 @@ async function reserveMinuteTokensAtomic(
   est: number,
   hardTpm: number,
   secondsLeft: number
-): Promise<{ ok: boolean; retryAfter: number }> {
+): Promise<{ ok: boolean; retryAfter: number; unavailable?: boolean }> {
   if (est <= 0) return { ok: true, retryAfter: 0 };
   const localKey = `model-tpm-res:${provider}:${safeModel}:${minuteBucket}`;
   const redis = getValidatedRedisConfig();
@@ -787,13 +820,13 @@ async function reserveMinuteTokensAtomic(
         }
       }
       markRedisFail();
-      if (isProductionLike()) return { ok: false, retryAfter: 60 };
+      if (isProductionLike()) return { ok: false, retryAfter: 60, unavailable: true };
     } catch {
       markRedisFail();
-      if (isProductionLike()) return { ok: false, retryAfter: 60 };
+      if (isProductionLike()) return { ok: false, retryAfter: 60, unavailable: true };
     }
   } else if (isProductionLike()) {
-    return { ok: false, retryAfter: 60 };
+    return { ok: false, retryAfter: 60, unavailable: true };
   }
 
   const nowMs = Date.now();
@@ -881,9 +914,9 @@ export async function reserveModelCall(
           ok: false,
           retryAfter: tpmRes.retryAfter,
           retryAfterIso: new Date(now.getTime() + tpmRes.retryAfter * 1000).toISOString(),
-          nearLimit: true,
-          underMaintenance: false,
-          reason: tpmRes.retryAfter === 60 ? 'unavailable' : 'token_budget',
+          nearLimit: !tpmRes.unavailable,
+          underMaintenance: Boolean(tpmRes.unavailable),
+          reason: tpmRes.unavailable ? 'unavailable' : 'token_budget',
         };
       }
     }
@@ -898,15 +931,16 @@ export async function reserveModelCall(
         { failClosed: true, units: 1 }
       );
       if (!rpmRes.ok) {
+        const unavailable = Boolean(rpmRes.unavailable);
         return {
           ok: false,
           retryAfter: Math.max(1, rpmRes.retryAfter),
           retryAfterIso: new Date(
             now.getTime() + Math.max(1, rpmRes.retryAfter) * 1000
           ).toISOString(),
-          nearLimit: true,
-          underMaintenance: false,
-          reason: 'budget',
+          nearLimit: !unavailable,
+          underMaintenance: unavailable,
+          reason: unavailable ? 'unavailable' : 'budget',
         };
       }
     }
@@ -920,7 +954,7 @@ export async function reserveModelCall(
       { failClosed: true, units: 1 }
     );
     if (!modelRes.ok) {
-      const unavailable = modelRes.retryAfter === 60 && window > 120;
+      const unavailable = Boolean(modelRes.unavailable);
       return {
         ok: false,
         retryAfter: Math.max(1, modelRes.retryAfter),
@@ -932,7 +966,10 @@ export async function reserveModelCall(
     }
   }
 
-  return reserveProviderCall(provider, options?.signal, 1);
+  return reserveProviderCall(provider, options?.signal, 1, {
+    model,
+    isConfidential: options?.isConfidential,
+  });
 }
 
 export function resetInMemoryProviderBudgets(): void {

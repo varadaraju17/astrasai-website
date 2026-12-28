@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 
 const GRAPH_VERSION = 'v25.0';
@@ -63,6 +64,10 @@ const webhookPayloadSchema = z.object({
     )
     .optional(),
 });
+
+export function hashWhatsAppId(rawId: string): string {
+  return crypto.createHash('sha256').update(rawId).digest('hex').slice(0, 32);
+}
 
 /**
  * SSRF allowlist for Meta WhatsApp media download URLs (`*.fbsbx.com`, `*.fbcdn.net`, `*.whatsapp.net`).

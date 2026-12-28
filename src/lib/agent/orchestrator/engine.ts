@@ -4,7 +4,12 @@ import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { executeRegisteredTool } from '@/lib/agent/tools/registry';
 import { executeGatewayChat } from '@/lib/ai/gateway/execute';
 import { compactEvidenceSections, estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
-import { consumePersistentJson, writePersistentJson } from '@/lib/security/persistentState';
+import {
+  deletePersistentJsonIfEquals,
+  readPersistentJson,
+  readPersistentJsonRaw,
+  writePersistentJson,
+} from '@/lib/security/persistentState';
 import { resolveActualCostUsd } from '@/lib/security/providerBudget';
 import type {
   OrchestratorCheckpoint,
@@ -110,40 +115,25 @@ export async function runOrchestratedTask(
 
   if (input.approvalDecision && input.resumeRunId) {
     const ckptKey = orchCheckpointKey(actorId, workspaceScope, input.resumeRunId);
-    const ckptRes = await consumePersistentJson<PersistedOrchestratorCheckpoint>(ckptKey, {
+    const consumedKey = `${ckptKey}:consumed`;
+    const ckptRes = await readPersistentJsonRaw<PersistedOrchestratorCheckpoint>(ckptKey, {
       failClosedInProd: true,
     });
-    const ckpt = ckptRes.ok ? ckptRes.value : null;
-    const expired = ckpt ? Date.now() >= new Date(ckpt.expiresAt).getTime() : true;
-    const isWorkspace = workspaceScope !== 'personal';
-    const actorAllowed = isWorkspace ? true : ckpt?.userId === actorId;
-    const selfApprovalBlocked = isWorkspace && ckpt?.userId === actorId;
-    if (
-      !ckpt ||
-      expired ||
-      ckpt.status !== 'awaiting_approval' ||
-      !actorAllowed ||
-      selfApprovalBlocked ||
-      ckpt.workspaceId !== workspaceScope
-    ) {
-      const checkpoint: OrchestratorCheckpoint = {
-        runId: input.resumeRunId,
-        agentName: input.agent.name,
-        status: 'failed',
-        stepsCompleted: 0,
-        totalTokensUsed: 0,
-        tokenBudget,
-        compactedEvidence: '',
-        createdAt,
-      };
+    const failedCheckpoint = (): OrchestratorCheckpoint => ({
+      runId: input.resumeRunId!,
+      agentName: input.agent.name,
+      status: 'failed',
+      stepsCompleted: 0,
+      totalTokensUsed: 0,
+      tokenBudget,
+      compactedEvidence: '',
+      createdAt,
+    });
+    if (!ckptRes.ok) {
       return {
         runId: input.resumeRunId,
         status: 'failed',
-        answer: expired
-          ? 'Approval checkpoint has expired or was already consumed.'
-          : selfApprovalBlocked
-            ? 'Separation of duties: workspace run creator cannot self-approve.'
-            : 'No matching pending approval checkpoint found for this run.',
+        answer: 'Approval checkpoint store is temporarily unavailable.',
         modelId: 'none',
         provider: 'none',
         actualCostUsd: resolveActualCostUsd(),
@@ -151,9 +141,108 @@ export async function runOrchestratedTask(
         shadowCostUsd: 0,
         totalTokensUsed: 0,
         steps: [],
-        checkpoint,
+        checkpoint: failedCheckpoint(),
       };
     }
+    const ckpt = ckptRes.value;
+    if (!ckpt || !ckptRes.raw) {
+      const marker = await readPersistentJson<{ consumedAt: string }>(consumedKey, {
+        failClosedInProd: true,
+      });
+      const alreadyConsumed = marker.ok && Boolean(marker.value);
+      return {
+        runId: input.resumeRunId,
+        status: 'failed',
+        answer: alreadyConsumed
+          ? 'Approval checkpoint has expired or was already consumed.'
+          : 'No matching pending approval checkpoint found for this run.',
+        modelId: 'none',
+        provider: 'none',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        shadowCostUsd: 0,
+        totalTokensUsed: 0,
+        steps: [],
+        checkpoint: failedCheckpoint(),
+      };
+    }
+    const expired = Date.now() >= new Date(ckpt.expiresAt).getTime();
+    const isWorkspace = workspaceScope !== 'personal';
+    const actorAllowed = isWorkspace ? true : ckpt.userId === actorId;
+    const selfApprovalBlocked = isWorkspace && ckpt.userId === actorId;
+    if (!actorAllowed || ckpt.workspaceId !== workspaceScope) {
+      return {
+        runId: input.resumeRunId,
+        status: 'failed',
+        answer: 'No matching pending approval checkpoint found for this run.',
+        modelId: 'none',
+        provider: 'none',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        shadowCostUsd: 0,
+        totalTokensUsed: 0,
+        steps: [],
+        checkpoint: failedCheckpoint(),
+      };
+    }
+    if (expired || ckpt.status !== 'awaiting_approval' || selfApprovalBlocked) {
+      return {
+        runId: input.resumeRunId,
+        status: 'failed',
+        answer: expired
+          ? 'Approval checkpoint has expired or was already consumed.'
+          : selfApprovalBlocked
+            ? 'Separation of duties: workspace run creator cannot self-approve.'
+            : 'Approval checkpoint is no longer awaiting approval.',
+        modelId: 'none',
+        provider: 'none',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        shadowCostUsd: 0,
+        totalTokensUsed: 0,
+        steps: [],
+        checkpoint: failedCheckpoint(),
+      };
+    }
+    const deleted = await deletePersistentJsonIfEquals(ckptKey, ckptRes.raw, {
+      failClosedInProd: true,
+    });
+    if (!deleted.ok) {
+      return {
+        runId: input.resumeRunId,
+        status: 'failed',
+        answer: 'Approval checkpoint store is temporarily unavailable.',
+        modelId: 'none',
+        provider: 'none',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        shadowCostUsd: 0,
+        totalTokensUsed: 0,
+        steps: [],
+        checkpoint: failedCheckpoint(),
+      };
+    }
+    if (!deleted.deleted) {
+      return {
+        runId: input.resumeRunId,
+        status: 'failed',
+        answer: 'Approval checkpoint was already consumed by a concurrent request.',
+        modelId: 'none',
+        provider: 'none',
+        actualCostUsd: resolveActualCostUsd(),
+        currency: 'USD',
+        shadowCostUsd: 0,
+        totalTokensUsed: 0,
+        steps: [],
+        checkpoint: failedCheckpoint(),
+      };
+    }
+    await writePersistentJson(
+      consumedKey,
+      { consumedAt: new Date().toISOString() },
+      ORCH_CHECKPOINT_TTL_SECONDS,
+      { failClosedInProd: false }
+    );
 
     runId = ckpt.runId;
     steps = [...ckpt.steps];
@@ -495,7 +584,7 @@ export async function runOrchestratedTask(
     step: steps.length + 1,
     role: 'verifier',
     name: 'Citation & safety verifier',
-    status: 'ok',
+    status: !verification ? 'skipped' : verification.status === 'verified' ? 'ok' : 'failed',
     tokensUsed: 0,
     latencyMs: 0,
     summary: verification

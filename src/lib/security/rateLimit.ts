@@ -64,6 +64,7 @@ function reportRedisDegradation(reason: string): void {
 export interface RateLimitResult {
   ok: boolean;
   retryAfter: number;
+  unavailable?: boolean;
 }
 
 export interface CheckRateLimitOptions {
@@ -177,10 +178,10 @@ export async function checkRateLimit(
       signal?.throwIfAborted();
       reportRedisDegradation(err instanceof Error ? err.name : 'fetch_error');
     }
-    if (failClosed) return { ok: false, retryAfter: 60 };
+    if (failClosed) return { ok: false, retryAfter: 60, unavailable: true };
   } else if (failClosed) {
     reportRedisDegradation('redis_unconfigured');
-    return { ok: false, retryAfter: 60 };
+    return { ok: false, retryAfter: 60, unavailable: true };
   }
 
   signal?.throwIfAborted();

@@ -18,6 +18,7 @@ export default function AskAIWidget() {
     pathname === '/demo-preview' ||
     pathname === '/admin' ||
     pathname === '/dashboard' ||
+    pathname?.startsWith('/workspace') ||
     pathname?.startsWith('/tools/') ||
     pathname?.startsWith('/widget/')
   )

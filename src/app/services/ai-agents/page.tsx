@@ -114,8 +114,9 @@ export default function AIAgentsPage() {
 
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
                 Deploy dedicated, round-the-clock digital workforces trained on your unique
-                knowledge bases. Automate up to 80% of client support and qualification channels.
-                Starting from <span className="text-slate-900 font-semibold">₹25,000</span>.
+                knowledge bases to handle customer support, lead qualification, and workflow
+                routing. Starting from <span className="text-slate-900 font-semibold">₹25,000</span>
+                .
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -149,21 +150,21 @@ export default function AIAgentsPage() {
                 </div>
                 <div className="p-5 grid grid-cols-3 gap-3 text-center border-t border-slate-200/70">
                   <div>
-                    <div className="text-base font-bold text-slate-900">80%</div>
+                    <div className="text-base font-bold text-slate-900">₹25K+</div>
                     <div className="text-[10px] text-slate-500 uppercase tracking-wider">
-                      Auto Resolved
+                      Chatbot Tier
                     </div>
                   </div>
                   <div className="border-x border-slate-200/70">
-                    <div className="text-base font-bold text-emerald-700">24/7</div>
+                    <div className="text-base font-bold text-emerald-700">1–5 wks</div>
                     <div className="text-[10px] text-slate-500 uppercase tracking-wider">
-                      Active
+                      Delivery
                     </div>
                   </div>
                   <div>
-                    <div className="text-base font-bold text-sky-700">60%</div>
+                    <div className="text-base font-bold text-sky-700">24/7</div>
                     <div className="text-[10px] text-slate-500 uppercase tracking-wider">
-                      Cost Cut
+                      Routing
                     </div>
                   </div>
                 </div>
@@ -177,7 +178,7 @@ export default function AIAgentsPage() {
           <div className="max-w-7xl mx-auto">
             <div className="mb-12 max-w-2xl">
               <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#0C7C92] mb-3">
-                01 · Capabilities
+                Capabilities
               </p>
               <h2 className="text-3xl sm:text-5xl font-bold text-[#07212B] tracking-[-0.03em]">
                 Types of AI Agents We Build
@@ -199,17 +200,17 @@ export default function AIAgentsPage() {
                 {
                   icon: Cpu,
                   title: 'Auto Support Agents',
-                  desc: 'Instantly resolve up to 80% of support requests using grounded knowledge bases and dynamic prompt routing.',
+                  desc: 'Answer routine support requests using grounded knowledge bases, citation checks, and human escalation routing.',
                 },
                 {
                   icon: Calendar,
                   title: 'Appointment Co-pilots',
-                  desc: 'Manage booking flows, send automatic confirmation sheets, coordinate schedules, and reduce no-shows by 70%.',
+                  desc: 'Manage booking flows, send automatic confirmation sheets, coordinate schedules, and send timely follow-up reminders.',
                 },
                 {
                   icon: Database,
                   title: 'Structured Data Extraction',
-                  desc: 'Read invoices, parse complex documents, and automatically update CRM records with 99.9% precision.',
+                  desc: 'Read invoices, parse complex documents, and update CRM records using validated Zod JSON schemas.',
                 },
                 {
                   icon: Mail,
@@ -250,9 +251,7 @@ export default function AIAgentsPage() {
                       <p className="text-slate-600 text-sm leading-relaxed mb-6">{item.desc}</p>
                     </div>
                     <div className="flex items-center justify-between pt-4 border-t border-slate-200/70">
-                      <span className="text-xs font-mono text-slate-500">
-                        {String(idx + 1).padStart(2, '0')} · Agent
-                      </span>
+                      <span className="text-xs font-mono text-slate-500">AI Agent</span>
                       <Link
                         href="/contact"
                         className={`text-xs font-semibold ${linkTone} flex items-center gap-1 transition-colors`}
@@ -273,10 +272,10 @@ export default function AIAgentsPage() {
           <div className="max-w-6xl mx-auto">
             <div className="grid grid-cols-2 md:grid-cols-4 rounded-2xl porcelain-sky divide-x divide-y md:divide-y-0 divide-slate-200/70 overflow-hidden">
               {[
-                { value: '80%', label: 'Automatic Issue Resolution' },
-                { value: '24/7', label: 'Continuous Operation' },
-                { value: '60%', label: 'Support Overhead Cut' },
-                { value: '3×', label: 'Lead Capture Lift' },
+                { value: '₹25,000', label: 'FAQ Chatbot Starting Price' },
+                { value: '1–2 wks', label: 'Chatbot Delivery Window' },
+                { value: '₹75,000', label: 'Smart Agent (3–5 Weeks)' },
+                { value: '30 days', label: 'Free Post-Launch Support' },
               ].map(({ value, label }) => (
                 <div key={label} className="text-center p-8">
                   <div className="text-3xl sm:text-4xl font-bold text-[#07212B] mb-2 tracking-tight">

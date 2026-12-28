@@ -79,20 +79,21 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
       return NextResponse.json({ error: 'Insufficient role to assign member.' }, { status: 403 });
     }
     // F-19: Verify member identity against Firebase Auth when Admin Auth is configured.
+    // Return one generic error for mismatch or unknown account to prevent email enumeration.
     const adminAuth = getAdminAuth();
     if (adminAuth) {
       try {
         const userRecord = await adminAuth.getUserByEmail(parsed.data.email);
         if (userRecord.uid !== parsed.data.userId) {
           return NextResponse.json(
-            { error: 'Supplied userId does not match the registered account for that email.' },
+            { error: 'Unable to add member with the provided account details.' },
             { status: 400 }
           );
         }
       } catch {
         return NextResponse.json(
-          { error: 'No registered user account found for the supplied email.' },
-          { status: 404 }
+          { error: 'Unable to add member with the provided account details.' },
+          { status: 400 }
         );
       }
     }
@@ -103,6 +104,7 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
       userId: parsed.data.userId,
       email: parsed.data.email,
       role: parsed.data.role,
+      isPlatformAdmin: auth.user.role === 'admin',
     });
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: res.status });
@@ -155,6 +157,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ workspac
       actorEmail: auth.user.email,
       actorRole: summary.role,
       targetUserId: parsed.data.userId,
+      isPlatformAdmin: auth.user.role === 'admin',
     });
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: res.status });

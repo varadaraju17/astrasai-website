@@ -34,17 +34,39 @@ export function getRequestId(req: Request): string {
   return crypto.randomUUID();
 }
 
+function normalizeIpv6Prefix64(ip: string): string {
+  // Handle IPv4-mapped IPv6 (e.g. ::ffff:1.2.3.4)
+  if (ip.includes('.')) {
+    const lastColon = ip.lastIndexOf(':');
+    const v4Part = ip.slice(lastColon + 1);
+    if (isIP(v4Part) === 4) {
+      return v4Part;
+    }
+  }
+  const halves = ip.toLowerCase().split('::');
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = Math.max(0, 8 - left.length - right.length);
+  const full = [...left, ...Array<string>(missing).fill('0'), ...right].slice(0, 8);
+  const prefix = full.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '') || '0');
+  return `${prefix.join(':')}::/64`;
+}
+
 function normalizeCandidateIp(raw: string | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim().slice(0, 64);
   if (!trimmed) return null;
-  if (isIP(trimmed) !== 0) return trimmed;
+  const directFamily = isIP(trimmed);
+  if (directFamily === 4) return trimmed;
+  if (directFamily === 6) return normalizeIpv6Prefix64(trimmed);
   // Strip port on bracketed IPv6 ([::1]:3000) or IPv4 (1.2.3.4:3000)
   if (trimmed.startsWith('[')) {
     const close = trimmed.indexOf(']');
     if (close > 1) {
       const inner = trimmed.slice(1, close);
-      if (isIP(inner) !== 0) return inner;
+      const innerFamily = isIP(inner);
+      if (innerFamily === 4) return inner;
+      if (innerFamily === 6) return normalizeIpv6Prefix64(inner);
     }
   } else if (trimmed.includes(':') && trimmed.indexOf(':') === trimmed.lastIndexOf(':')) {
     const host = trimmed.slice(0, trimmed.indexOf(':'));
@@ -89,15 +111,15 @@ export function checkBodySize(req: Request, maxBytes: number): boolean {
   return Number.isNaN(contentLength) || contentLength <= maxBytes;
 }
 
-export async function readJsonWithLimit(
+export async function readTextWithLimit(
   req: Request,
   maxBytes: number
-): Promise<{ ok: true; data: unknown } | { ok: false; reason: 'too_large' | 'invalid_json' }> {
+): Promise<{ ok: true; text: string } | { ok: false; reason: 'too_large' }> {
   if (!checkBodySize(req, maxBytes)) {
     return { ok: false, reason: 'too_large' };
   }
   if (!req.body) {
-    return { ok: false, reason: 'invalid_json' };
+    return { ok: true, text: '' };
   }
 
   const reader = req.body.getReader();
@@ -115,16 +137,24 @@ export async function readJsonWithLimit(
     chunks.push(value);
   }
 
-  if (total === 0) return { ok: false, reason: 'invalid_json' };
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
+export async function readJsonWithLimit(
+  req: Request,
+  maxBytes: number
+): Promise<{ ok: true; data: unknown } | { ok: false; reason: 'too_large' | 'invalid_json' }> {
+  const textRes = await readTextWithLimit(req, maxBytes);
+  if (!textRes.ok) return textRes;
+  if (!textRes.text) return { ok: false, reason: 'invalid_json' };
   try {
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    const text = new TextDecoder().decode(merged);
-    return { ok: true, data: JSON.parse(text) as unknown };
+    return { ok: true, data: JSON.parse(textRes.text) as unknown };
   } catch {
     return { ok: false, reason: 'invalid_json' };
   }

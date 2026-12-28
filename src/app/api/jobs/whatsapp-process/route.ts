@@ -5,7 +5,7 @@ import {
   getQStashSigningKeys,
   verifyQStashSignature,
 } from '@/lib/queue/qstash';
-import { getRequestId } from '@/lib/security/http';
+import { getRequestId, readTextWithLimit } from '@/lib/security/http';
 import { handleWhatsAppWebhookPayload } from '@/lib/whatsapp/router';
 
 export const runtime = 'nodejs';
@@ -28,15 +28,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const contentLength = Number(req.headers.get('content-length') || 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_JOB_BYTES) {
+  const bodyRes = await readTextWithLimit(req, MAX_JOB_BYTES);
+  if (!bodyRes.ok) {
     return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
   }
-
-  const rawBody = await req.text();
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_JOB_BYTES) {
-    return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
-  }
+  const rawBody = bodyRes.text;
 
   const signature = req.headers.get('upstash-signature') || '';
   const baseUrl = getPublicAppBaseUrl();

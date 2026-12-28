@@ -111,7 +111,6 @@ export async function POST(req: Request) {
     'invoice_auditor',
     'rag_sandbox',
     'voice_studio',
-    'brand_snapshot',
     'website_builder',
   ]);
   if (skillMeta.requiresAuth && !user && !HAS_HANDOFF_OR_LOCAL.has(decision.skillId)) {

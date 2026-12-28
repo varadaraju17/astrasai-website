@@ -1,6 +1,8 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { redactPiiText } from '@/lib/agent/rag/piiGuard';
+import { extractGeminiText } from '@/lib/ai/geminiText';
 import type { BrandMentionSample } from '@/lib/agent/types';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
@@ -51,6 +53,9 @@ function isBrandMentioned(excerpt: string, brandName: string): boolean {
 const POSITIVE_CUE_RE =
   /\b(?:leader|leading|popular|trusted|best|top|renowned|innovative|strong|widely|recommended|known\s+for|specializ(?:es|ing)|flagship|premier)\b/i;
 
+const NEGATION_OR_NEGATIVE_CUE_RE =
+  /\b(?:not|never|no\s+longer|rarely|hardly|isn't|aren't|doesn't|don't|poor|worst|avoid|scam|lawsuit|complaint|complaints|criticiz(?:ed|es)|negative|unreliable|weak)\b/i;
+
 function classifyMentionSentiment(
   excerpt: string,
   brandName: string,
@@ -60,6 +65,7 @@ function classifyMentionSentiment(
   const idx = excerpt.toLowerCase().indexOf(brandName.toLowerCase());
   const window =
     idx >= 0 ? excerpt.slice(Math.max(0, idx - 60), idx + brandName.length + 140) : excerpt;
+  if (NEGATION_OR_NEGATIVE_CUE_RE.test(window)) return 'neutral';
   return POSITIVE_CUE_RE.test(window) ? 'positive' : 'neutral';
 }
 
@@ -84,20 +90,19 @@ async function queryGeminiSample(
         signal: AbortSignal.timeout(15_000),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return null;
+    }
     const data = (await res.json().catch(() => null)) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
       usageMetadata?: { totalTokenCount?: number };
     } | null;
     const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
       await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
     }
-    const text =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((p) => (typeof p.text === 'string' ? p.text : ''))
-        .join('')
-        .trim() ?? '';
+    const text = extractGeminiText(data).trim();
     if (!text) return null;
     return {
       provider: 'AI Assistant A',
@@ -129,7 +134,10 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
       }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return null;
+    }
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
       usage?: { total_tokens?: number };
@@ -179,7 +187,10 @@ async function queryOpenRouterSample(
       }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return null;
+    }
     const data = (await res.json().catch(() => null)) as {
       model?: string;
       choices?: Array<{ message?: { content?: string } }>;
@@ -251,9 +262,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const brandName = sanitizePromptField(parsed.data.brandName);
-  const industry = sanitizePromptField(parsed.data.industry);
-  const region = sanitizePromptField(parsed.data.region) || 'India';
+  const brandName = redactPiiText(sanitizePromptField(parsed.data.brandName)).redactedText;
+  const industry = redactPiiText(sanitizePromptField(parsed.data.industry)).redactedText;
+  const region = redactPiiText(sanitizePromptField(parsed.data.region) || 'India').redactedText;
   if (brandName.length < 2 || industry.length < 2) {
     return NextResponse.json({ error: 'Enter a valid brand name and industry.' }, { status: 400 });
   }
@@ -322,7 +333,7 @@ export async function POST(req: Request) {
       sampleCount: samples.length,
       samples,
       disclaimer:
-        'Single-run sampled responses — outputs vary over time and sentiment is estimated heuristically from the surrounding excerpt.',
+        'Single-run sampled responses — outputs vary over time, mentions are not verified rankings, and sentiment is estimated heuristically with basic negation checks from the surrounding excerpt.',
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );
