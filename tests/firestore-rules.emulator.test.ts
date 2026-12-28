@@ -49,6 +49,39 @@ describe.skipIf(!emulator)('Firestore client rules', () => {
         workspaceId: 'ws-alice',
         seq: 1,
       }),
+      // Phase 2 RAG & V4 collections (strictly Admin SDK only)
+      setDoc(doc(fixture, 'rag_workspaces', 'rag-ws-alice'), {
+        userId: 'astras-alice',
+        enterpriseWorkspaceId: 'ws-alice',
+      }),
+      setDoc(doc(fixture, 'rag_chunks', 'chunk-1'), {
+        userId: 'astras-alice',
+        workspaceId: 'rag-ws-alice',
+      }),
+      setDoc(doc(fixture, 'rag_widgets', 'widget-1'), {
+        userId: 'astras-alice',
+        workspaceId: 'rag-ws-alice',
+      }),
+      setDoc(doc(fixture, 'rag_leads', 'lead-1'), {
+        userId: 'astras-alice',
+        widgetId: 'widget-1',
+      }),
+      setDoc(doc(fixture, 'projects', 'proj-alice'), {
+        workspaceId: 'ws-alice',
+        ownerUid: 'astras-alice',
+      }),
+      setDoc(doc(fixture, 'conversations', 'conv-alice'), {
+        workspaceId: 'ws-alice',
+        ownerUid: 'astras-alice',
+      }),
+      setDoc(doc(fixture, 'conversation_messages', 'msg-alice'), {
+        conversationId: 'conv-alice',
+        workspaceId: 'ws-alice',
+      }),
+      setDoc(doc(fixture, 'agent_memories', 'mem-alice'), {
+        workspaceId: 'ws-alice',
+        ownerUid: 'astras-alice',
+      }),
     ]);
   });
 
@@ -92,6 +125,35 @@ describe.skipIf(!emulator)('Firestore client rules', () => {
       ['workspaces', 'ws-alice'],
       ['workspace_members', 'ws-alice__astras-alice'],
       ['workspace_audit_logs', 'audit-1'],
+    ];
+
+    const ops = targets.flatMap(([col, id]) => [
+      getDoc(doc(anon, col, id)),
+      getDoc(doc(alice, col, id)),
+      getDoc(doc(other, col, id)),
+      setDoc(doc(alice, col, id), { tampered: true }),
+      setDoc(doc(other, col, id), { tampered: true }),
+    ]);
+
+    await Promise.all(
+      ops.map((op) => expect(op).rejects.toMatchObject({ code: 'permission-denied' }))
+    );
+  });
+
+  // Phase 2: RAG & V4 collections must deny direct client reads and writes for all actors
+  it('denies anon, owner, and non-member access to rag_* and V4 collections', async () => {
+    const anon = client('astras-p2-anon');
+    const alice = client('astras-p2-owner', 'astras-alice');
+    const other = client('astras-p2-other', 'astras-other');
+    const targets: Array<[string, string]> = [
+      ['rag_workspaces', 'rag-ws-alice'],
+      ['rag_chunks', 'chunk-1'],
+      ['rag_widgets', 'widget-1'],
+      ['rag_leads', 'lead-1'],
+      ['projects', 'proj-alice'],
+      ['conversations', 'conv-alice'],
+      ['conversation_messages', 'msg-alice'],
+      ['agent_memories', 'mem-alice'],
     ];
 
     const ops = targets.flatMap(([col, id]) => [

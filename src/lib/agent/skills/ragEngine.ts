@@ -152,6 +152,22 @@ const SYNONYM_GROUPS: string[][] = [
   ['success', 'passed', 'completed', 'ok', 'resolved', 'sent'],
   ['salary', 'compensation', 'ctc', 'wage', 'stipend', 'payout'],
   ['late', 'overdue', 'penalty', 'interest', 'delay'],
+  [
+    'paid',
+    'billing',
+    'inference',
+    'allow_paid_inference',
+    'spend',
+    'cost',
+    'free',
+    'pay',
+    'budget',
+  ],
+  ['blocked', 'block', 'deny', 'denied', 'reject', 'disabled', 'false', 'prevent', 'guard', 'lock'],
+  ['region', 'asia-south1', 'south1', 'mumbai', 'datacenter', 'location', 'zone', 'cloudrun'],
+  ['backend', 'fastapi', 'uvicorn', 'server', 'service', 'cloud'],
+  ['secret', 'x-internal-secret', 'token', 'header', 'auth', 'key', 'hmac', 'credential'],
+  ['protection', 'protect', 'security', 'validate', 'verify', 'enforce', '403', '503'],
 ];
 
 const SYNONYM_MAP = (() => {
@@ -227,12 +243,25 @@ function stemWord(word: string): string {
 }
 
 function tokenizeRaw(input: string): string[] {
-  return input
+  const base = input
     .toLowerCase()
     .replace(/[^a-z0-9@._\-\s]/g, ' ')
     .split(/\s+/)
     .map((w) => w.replace(/^[._-]+|[._-]+$/g, ''))
     .filter((w) => w.length >= 2);
+
+  const out: string[] = [];
+  for (const w of base) {
+    out.push(w);
+    if (w.includes('_') || w.includes('-')) {
+      for (const part of w.split(/[_-]+/)) {
+        if (part.length >= 2 && part !== w) {
+          out.push(part);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function tokenize(input: string): string[] {
@@ -629,7 +658,10 @@ export function retrieveChunksForQuery(
       }
     }
 
-    const total = bm25 + synonymBonus + fuzzyBonus + phraseBonus + entityBonus;
+    const headingBoost =
+      chunk.heading && queryTerms.some((t) => chunk.heading!.toLowerCase().includes(t)) ? 0.55 : 0;
+
+    const total = bm25 + synonymBonus + fuzzyBonus + phraseBonus + entityBonus + headingBoost;
     if (total > 0) {
       scored.push({
         ...chunk,
@@ -701,4 +733,26 @@ export function retrieveChunksForQuery(
  */
 export function retrieveTopChunks(chunks: RagChunk[], query: string, topK = 4): RankedRagChunk[] {
   return retrieveChunksForQuery(chunks, query, topK).chunks;
+}
+
+/**
+ * Lightweight zero-token contextual reranker: boosts chunks whose heading or
+ * dense term coverage aligns closely with the query without ever promoting
+ * zero-score chunks.
+ */
+export function rerankChunks(chunks: RankedRagChunk[], query: string): RankedRagChunk[] {
+  if (chunks.length <= 1) return chunks;
+  const qTerms = Array.from(new Set(tokenize(query)));
+  if (qTerms.length === 0) return chunks;
+
+  return chunks
+    .map((c) => {
+      const headingLower = (c.heading ?? '').toLowerCase();
+      const textLower = c.text.toLowerCase();
+      const headingHits = qTerms.filter((t) => headingLower.includes(t)).length;
+      const coverage = qTerms.filter((t) => textLower.includes(t)).length / qTerms.length;
+      const adjusted = Math.min(99, Math.round(c.score + headingHits * 5 + coverage * 10));
+      return { ...c, score: adjusted };
+    })
+    .sort((a, b) => b.score - a.score);
 }

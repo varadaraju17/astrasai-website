@@ -30,3 +30,34 @@ export function rewriteFollowUpQuery(
   const anchor = prev.slice(0, 90);
   return { rewritten: `${q} (context: ${anchor})`, didRewrite: true };
 }
+
+const DOMAIN_EXPANSIONS: Array<{ pattern: RegExp; additions: string[] }> = [
+  { pattern: /\b(?:paid|billing|charge|spend)\b/i, additions: ['allow_paid_inference', 'free'] },
+  { pattern: /\b(?:region|datacenter|location)\b/i, additions: ['asia-south1', 'mumbai'] },
+  {
+    pattern: /\b(?:internal\s+secret|secret\s+protection|backend\s+auth)\b/i,
+    additions: ['x-internal-secret'],
+  },
+];
+
+/**
+ * Deterministic zero-token domain query expander for short technical questions.
+ */
+export function expandDomainQuery(query: string): { expanded: string; addedTerms: string[] } {
+  const q = query.trim();
+  if (!q) return { expanded: q, addedTerms: [] };
+  const addedTerms: string[] = [];
+  const lower = q.toLowerCase();
+  for (const rule of DOMAIN_EXPANSIONS) {
+    if (rule.pattern.test(q)) {
+      for (const term of rule.additions) {
+        if (!lower.includes(term) && !addedTerms.includes(term)) {
+          addedTerms.push(term);
+        }
+      }
+    }
+  }
+  return addedTerms.length > 0
+    ? { expanded: `${q} ${addedTerms.join(' ')}`, addedTerms }
+    : { expanded: q, addedTerms: [] };
+}

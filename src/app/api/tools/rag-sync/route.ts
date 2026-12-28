@@ -10,6 +10,10 @@ import {
   WorkspaceLimitError,
   WorkspaceNotFoundError,
 } from '@/lib/agent/rag/firestoreVectorStore';
+import {
+  resolveDocumentVersion,
+  type VersionedDocumentRecord,
+} from '@/lib/agent/rag/docVersioning';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM } from '@/lib/agent/rag/vectorStore';
@@ -34,6 +38,8 @@ const syncSchema = z.object({
   workspaceId: z.string().trim().max(80).optional(),
   enterpriseWorkspaceId: z.string().trim().min(1).max(80).optional(),
   workspaceName: z.string().trim().min(1).max(60),
+  docKey: z.string().trim().min(1).max(80).optional(),
+  rawContent: z.string().max(100_000).optional(),
   docCount: z.number().int().min(1).max(50),
   aclTag: z.enum(['public', 'sales', 'hr', 'internal']).default('public'),
   consent: z.literal(true),
@@ -215,6 +221,12 @@ export async function POST(req: Request) {
       chunks: preparedChunks,
     });
 
+    const existingVersionRecords: VersionedDocumentRecord[] = [];
+    const docKey = parsed.data.docKey ?? parsed.data.workspaceName;
+    const versionContent =
+      parsed.data.rawContent ?? preparedChunks.map((c) => `${c.heading}\n${c.text}`).join('\n');
+    const versionOutcome = resolveDocumentVersion(existingVersionRecords, docKey, versionContent);
+
     if (linkedEntId && derivedOrgId) {
       void appendWorkspaceAuditLog({
         orgId: derivedOrgId,
@@ -223,7 +235,7 @@ export async function POST(req: Request) {
         actorEmail: user.email || '',
         action: 'rag.workspace.synced',
         target: ws.id,
-        details: `Synced ${syncedCount} chunks across ${parsed.data.docCount} docs (quarantined: ${flaggedCount}).`,
+        details: `Synced ${syncedCount} chunks across ${parsed.data.docCount} docs (v${versionOutcome.record.version}, quarantined: ${flaggedCount}).`,
       });
     }
 
@@ -235,6 +247,12 @@ export async function POST(req: Request) {
         flaggedInjectionChunks: flaggedCount,
         quarantinedChunks: flaggedCount,
         redactedPiiCount: redactedCount,
+        versionInfo: {
+          docKey: versionOutcome.record.docKey,
+          version: versionOutcome.record.version,
+          contentHash: versionOutcome.record.contentHash,
+          duplicate: versionOutcome.duplicate,
+        },
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );

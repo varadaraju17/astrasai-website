@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { FieldValue, type Query } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase/admin';
-import { l2Normalize } from '@/lib/agent/rag/rrf';
+import { l2Normalize, fuseRankingsRrf } from '@/lib/agent/rag/rrf';
+import { retrieveChunksForQuery } from '@/lib/agent/skills/ragEngine';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
 
 export type RagAclTag = 'public' | 'sales' | 'hr' | 'internal' | 'quarantined';
@@ -433,9 +434,63 @@ export async function syncChunksToFirestoreVectors(params: {
  * workspace and optional ACL tag (`public` for embedded website widgets / WhatsApp bots).
  * Filters to the workspace's `activeVersion` (also accepting legacy chunks without `syncVersion`).
  */
+/**
+ * Pure RRF fusion of cosine vector candidates + BM25 lexical ranking (0 LLM tokens).
+ */
+export function hybridMergeVectorAndLexicalHits(
+  vectorHits: VectorSearchHit[],
+  query: string,
+  topK = 5
+): VectorSearchHit[] {
+  if (vectorHits.length <= 1 || !query.trim()) {
+    return vectorHits.slice(0, topK);
+  }
+
+  const byIdx = new Map<number, VectorSearchHit>();
+  const vectorList = vectorHits.map((h, idx) => {
+    const numId = idx + 1;
+    byIdx.set(numId, h);
+    return { id: numId, score: h.score };
+  });
+
+  const ragChunks = vectorHits.map((h, idx) => ({
+    id: idx + 1,
+    label: h.label,
+    heading: h.heading,
+    text: h.text,
+  }));
+  const lexicalResult = retrieveChunksForQuery(ragChunks, query, vectorHits.length);
+  const lexicalList = lexicalResult.chunks.map((c) => ({
+    id: c.id,
+    score: c.score,
+  }));
+
+  if (lexicalList.length === 0) {
+    return vectorHits.slice(0, topK);
+  }
+
+  const fused = fuseRankingsRrf(
+    [
+      { name: 'vector', weight: 1, items: vectorList },
+      { name: 'bm25', weight: 1.15, items: lexicalList },
+    ],
+    60,
+    topK
+  );
+  return fused
+    .map((item) => {
+      const hit = byIdx.get(item.id);
+      if (!hit) return null;
+      const blendedScore = Math.min(99, Math.max(hit.score, item.normalizedScore));
+      return { ...hit, score: blendedScore };
+    })
+    .filter((x): x is VectorSearchHit => x !== null);
+}
+
 export async function searchFirestoreVectors(params: {
   workspaceId: string;
   queryVector: number[];
+  queryText?: string;
   aclTag?: RagAclTag;
   activeVersion?: string;
   topK?: number;
@@ -458,7 +513,8 @@ export async function searchFirestoreVectors(params: {
   }
 
   const desiredK = Math.min(10, Math.max(1, params.topK ?? 5));
-  const fetchK = activeVersion ? Math.min(25, desiredK * 2) : desiredK;
+  const poolSize = params.queryText ? Math.min(25, Math.max(desiredK * 3, 12)) : desiredK;
+  const fetchK = activeVersion ? Math.min(25, poolSize * 2) : poolSize;
 
   try {
     const snap = await baseQuery
@@ -471,7 +527,7 @@ export async function searchFirestoreVectors(params: {
       })
       .get();
 
-    const hits: VectorSearchHit[] = [];
+    const candidates: VectorSearchHit[] = [];
     for (const doc of snap.docs) {
       const d = doc.data();
       const docAcl = (d.aclTag as RagAclTag) || 'public';
@@ -483,7 +539,7 @@ export async function searchFirestoreVectors(params: {
       const distance = typeof d._distance === 'number' ? d._distance : 0.5;
       // Cosine distance ranges 0 (identical) .. 2 (opposite)
       const sim = Math.max(0, Math.min(1, 1 - distance));
-      hits.push({
+      candidates.push({
         id: Number(d.chunkIndex || 1),
         label: String(d.label || 'Source'),
         heading: String(d.heading || ''),
@@ -491,8 +547,12 @@ export async function searchFirestoreVectors(params: {
         aclTag: docAcl,
         score: Math.round(sim * 100),
       });
-      if (hits.length >= desiredK) break;
+      if (candidates.length >= poolSize) break;
     }
+
+    const hits = params.queryText
+      ? hybridMergeVectorAndLexicalHits(candidates, params.queryText, desiredK)
+      : candidates.slice(0, desiredK);
     return { hits };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';

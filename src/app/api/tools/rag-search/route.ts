@@ -155,6 +155,7 @@ export async function POST(req: Request) {
     const result = await searchFirestoreVectors({
       workspaceId: parsed.data.workspaceId,
       queryVector: l2Normalize(rawVec),
+      queryText: safeQuery,
       aclTag: parsed.data.aclTag,
       activeVersion,
       topK: parsed.data.topK,
