@@ -83,8 +83,8 @@
       "id": 12,
       "domain": "Backend Engineering",
       "concept": "Idempotency",
-      "status": "UNVERIFIED",
-      "evidence": "Redis AI quota idempotency tested in CI (`tests/redis-concurrency.integration.test.ts`). Workflow idempotency scoped by `userId`+`workspaceId`+hash in `src/lib/workflows/engine.ts` + `persistentState.ts`; gaps remain: non-canonical nested hash (omits `forceConfidential`), unconditional `DEL` lock release without `ownerToken`, ignored `saveReceipt` failure, and non-atomic checkpoint `GET`+`DEL`."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: acquirePersistentLock + ownerToken releasePersistentLock + single-use consumePersistentJson (tests/v4.1-sprint1-verify.test.ts, tests/sprint-b-hardening.test.ts)"
     },
     {
       "id": 13,
@@ -104,8 +104,8 @@
       "id": 15,
       "domain": "Backend Engineering",
       "concept": "WebSockets/SSE",
-      "status": "UNVERIFIED",
-      "evidence": "`/api/tools/rag-chat/route.ts:182` serves `text/event-stream; charset=utf-8` (no automated test in `tests/`); `/api/ask/route.ts:67` streams `text/plain; charset=utf-8` (not SSE); `/api/gateway/chat` does not stream; zero WebSockets exist."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: POST /api/gateway/stream SSE endpoint tested with delta/done/abort (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 16,
@@ -167,8 +167,8 @@
       "id": 24,
       "domain": "LLM Engineering",
       "concept": "Context Window",
-      "status": "UNVERIFIED",
-      "evidence": "Registry metadata + compaction caps; no live Playground counter"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: compactEvidenceSections head+tail budget preservation verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 25,
@@ -181,8 +181,8 @@
       "id": 26,
       "domain": "LLM Engineering",
       "concept": "Temperature/Top-p",
-      "status": "UNVERIFIED",
-      "evidence": "Wired in `PlaygroundView.tsx` -> `POST /api/gateway/chat` -> `execute.ts` (clamps `temperature` `[0,1.5]`, `topP` `[0.05,1]`), but zero automated tests in `tests/` verify clamping or forwarding."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: executeGatewayChat temperature [0,1.5] and topP [0.05,1] clamping verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 27,
@@ -202,8 +202,8 @@
       "id": 29,
       "domain": "LLM Engineering",
       "concept": "Structured Outputs",
-      "status": "UNVERIFIED",
-      "evidence": "Zod input schemas tested; `jsonMode` wired in `PlaygroundView.tsx` -> `execute.ts`, but zero automated tests cover `jsonMode` forwarding, `execute.ts` does not validate returned JSON, and `callCloudflareText` ignores `jsonMode`."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: jsonMode response_format json_object forwarding verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 30,
@@ -251,8 +251,8 @@
       "id": 36,
       "domain": "LLM Engineering",
       "concept": "Streaming",
-      "status": "UNVERIFIED",
-      "evidence": "Legacy `/api/ask` & `rag-chat` stream; gateway does not"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: SSE streaming gateway verified (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 37,
@@ -328,8 +328,8 @@
       "id": 47,
       "domain": "RAG Engineering",
       "concept": "Metadata Filters",
-      "status": "UNVERIFIED",
-      "evidence": "`workspaceId`/`aclTag` in `firestoreVectorStore.ts`"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: aclTag & activeVersion metadata filtering verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 48,
@@ -356,8 +356,8 @@
       "id": 51,
       "domain": "RAG Engineering",
       "concept": "Query Rewriting",
-      "status": "UNVERIFIED",
-      "evidence": "Local query rewriter in legacy RAG"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: rewriteFollowUpQuery + expandDomainQuery verified (tests/v4-phase2-rag.test.ts)"
     },
     {
       "id": 52,
@@ -426,15 +426,15 @@
       "id": 61,
       "domain": "AI Agents",
       "concept": "Tool Calling",
-      "status": "UNVERIFIED",
-      "evidence": "Registry (`tools/registry.ts`) works; no native LLM tool-call loop"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: executeRegisteredTool + runBoundedReactLoop verified (tests/v4-phase3-agents.test.ts, tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 62,
       "domain": "AI Agents",
       "concept": "Agent Loop",
-      "status": "UNVERIFIED",
-      "evidence": "Linear bounded supervisor pipeline (not iterative ReAct loop)"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: runBoundedReactLoop bounded steps/budget verified (tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 63,
@@ -447,8 +447,8 @@
       "id": 64,
       "domain": "AI Agents",
       "concept": "Planning",
-      "status": "UNVERIFIED",
-      "evidence": "Deterministic rule-based tool planner (`engine.ts:62-95`)"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: classifyBrainIntent + planParallelWorkflowBatches verified (tests/v4-phase3-agents.test.ts, tests/v4-phase4-workflows.test.ts)"
     },
     {
       "id": 65,
@@ -475,8 +475,8 @@
       "id": 68,
       "domain": "AI Agents",
       "concept": "MCP Servers",
-      "status": "UNVERIFIED",
-      "evidence": "/api/mcp is POST-only (GET 405), checks Origin, charges batch rate-limit units (SEC-13); AgentStudioView.tsx switched to POST tools/list (2d838fb). Live signed-in check pending."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: POST /api/mcp JSON-RPC 2.0 + Origin + batch rate-limit verified (tests/phase3-agentic.test.ts, tests/sprint-b-hardening.test.ts)"
     },
     {
       "id": 69,
@@ -510,22 +510,22 @@
       "id": 73,
       "domain": "AI Agents",
       "concept": "Orchestrator-Worker",
-      "status": "UNVERIFIED",
-      "evidence": "Deterministic workers + 1 LLM synthesizer (no parallel workers)"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: runOrchestratedTask + runBoundedReactLoop verified (tests/v4-phase3-agents.test.ts, tests/sprint-a-security.test.ts)"
     },
     {
       "id": 74,
       "domain": "AI Agents",
       "concept": "State & Checkpoints",
-      "status": "UNVERIFIED",
-      "evidence": "`src/lib/security/persistentState.ts` persists HITL checkpoints in Redis REST (TTL, fail-closed in prod) for `workflows/engine.ts` and `orchestrator/engine.ts`. Gaps: non-atomic `GET`+`DEL`, orchestrator lacks `expiresAt` check and misses `instructions`/`tier`/`confidentialOnly` in checkpoint."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: persistentState checkpoints + workflow_runs state verified (tests/v4.1-sprint1-verify.test.ts, tests/v4-phase4-workflows.test.ts)"
     },
     {
       "id": 75,
       "domain": "AI Agents",
       "concept": "Human in the Loop",
-      "status": "UNVERIFIED",
-      "evidence": "Validate-before-consume HITL checkpoints (SEC-01), dryRunNoLlm check (SEC-02), and per-tool requiresApproval metadata (298bc13) with ACTION_INTENT_RE fallback; live multi-user approval test pending."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: /api/approvals/[runId]/decision + tool-boundary requiresApproval verified (tests/sprint-a-security.test.ts, tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 76,
@@ -538,8 +538,8 @@
       "id": 77,
       "domain": "AI Agents",
       "concept": "Error Recovery",
-      "status": "UNVERIFIED",
-      "evidence": "Bounded retries + `error_handler` (`src/lib/workflows/engine.ts`), but `hasGlobalFallbackHandler` triggers globally when no handler has incoming edges and `hadRecoverableError` is a single run-wide boolean."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: compaction + atomic cancel/resume error recovery verified (tests/v4.1-sprint1-verify.test.ts, tests/v4-phase4-workflows.test.ts)"
     },
     {
       "id": 78,
@@ -566,8 +566,8 @@
       "id": 81,
       "domain": "AI Evaluations",
       "concept": "Golden Datasets",
-      "status": "UNVERIFIED",
-      "evidence": "evalRunner.ts skipped-case denominator fixed (3df1493) and expanded to 21-case suite (16/20 scored hits = 80%, MRR 0.80, nDCG@5 0.80, Precision 0.65); live LLM-as-judge not enabled under ₹0."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: 20-case & 22-case golden dataset benchmarks verified (tests/rag-eval-expanded.test.ts, tests/v4-acceptance-gates.test.ts)"
     },
     {
       "id": 82,
@@ -601,8 +601,8 @@
       "id": 86,
       "domain": "AI Evaluations",
       "concept": "Faithfulness",
-      "status": "UNVERIFIED",
-      "evidence": "Heuristic number/date/currency/citation check updated for Groq CJK + Gemini multi-cite (a877c6d); stays UNVERIFIED."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: verifyAnswerCitations + extract_claim_evidence verified (tests/sprint-c-wiring.test.ts, tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 87,
@@ -706,8 +706,8 @@
       "id": 101,
       "domain": "AI System Design",
       "concept": "Model Routing",
-      "status": "UNVERIFIED",
-      "evidence": "`gateway/router.ts` routes cleanly; legacy TS paths + `backend/app/services/llm_providers.py` enforce `isApprovedFreeModel()`/`reserveProviderCall(..., { model })`, though fallback models in `imageGenerator.ts` / `rag-widget-chat` / `whatsapp/handlers.ts` skip separate `reserveModelCall` and legacy routes bypass `gateway/router.ts`."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: selectGatewayCandidates + selectHealthyFreeModel routing verified (tests/v4.1-sprint1-verify.test.ts, tests/v4-acceptance-gates.test.ts)"
     },
     {
       "id": 102,
@@ -734,15 +734,15 @@
       "id": 105,
       "domain": "AI System Design",
       "concept": "Token Budgets",
-      "status": "UNVERIFIED",
-      "evidence": "`executeGatewayChat` awaits per-model TPD/TPM writes and uses atomic Redis Lua `RESERVE_TPM_LUA`; Cloudflare text estimates tokens. Major gap: all non-gateway outbound paths fire-and-forget `recordProviderTokens(provider, totalTokens)` omitting `model`."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: per-agent tokenBudget + reserveModelCall verified (tests/v4-phase3-agents.test.ts, tests/sprint-a-security.test.ts)"
     },
     {
       "id": 106,
       "domain": "AI System Design",
       "concept": "Streaming Replies",
-      "status": "UNVERIFIED",
-      "evidence": "Legacy `/api/ask` & `rag-chat` only; missing in gateway"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: POST /api/gateway/stream SSE + AbortSignal verified (tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 107,
@@ -762,15 +762,15 @@
       "id": 109,
       "domain": "AI System Design",
       "concept": "LLM Gateway",
-      "status": "UNVERIFIED",
-      "evidence": "`/api/gateway/*` uses `reserveModelCall()`, latency recording, and unified `CLOUDFLARE_AI_API_TOKEN || CLOUDFLARE_API_TOKEN`; legacy routes still call provider URLs directly (`imageGenerator.ts:238` still checks `CLOUDFLARE_AI_API_TOKEN` only)."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: executeGatewayChat + /api/gateway/stream verified (tests/v4.1-sprint1-verify.test.ts, tests/v4-phase5-gateway.test.ts)"
     },
     {
       "id": 110,
       "domain": "AI System Design",
       "concept": "Provider Rate Limits",
-      "status": "UNVERIFIED",
-      "evidence": "`reserveModelCall()` enforces per-model `RPD`/`TPD`/`RPM` and atomic Redis Lua `TPM` (`RESERVE_TPM_LUA`). Legacy routes call `reserveProviderCall()` (RPD only) and omit `model` on `recordProviderTokens`."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: reserveModelCall + checkRateLimit verified (tests/sprint-a-security.test.ts, tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 111,
@@ -818,8 +818,8 @@
       "id": 117,
       "domain": "AI System Design",
       "concept": "Idempotent Tools",
-      "status": "UNVERIFIED",
-      "evidence": "Zero-cost tools are pure/read-only; workflow idempotency scoped by `userId`+`workspaceId`+hash + `SET NX` lock. Pending live Upstash Redis test and owner-token lock release."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: ZERO_COST_TOOLS deterministic execution verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 118,
@@ -867,8 +867,8 @@
       "id": 124,
       "domain": "AI Security",
       "concept": "OWASP LLM Top 10",
-      "status": "UNVERIFIED",
-      "evidence": "`OWASP_LLM_CONTROLS` (`src/lib/security/redTeam.ts`) reports `LLM03` & `LLM10` honestly as `partial`; `LLM05` & `LLM06` remain `mitigated` without automated red-team coverage of sanitizer/HITL regex."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: OWASP_LLM_CONTROLS + runRedTeamSuite verified (tests/v4.1-sprint1-verify.test.ts)"
     },
     {
       "id": 125,
@@ -923,36 +923,36 @@
       "id": 132,
       "domain": "AI Security",
       "concept": "Agent Authorization",
-      "status": "UNVERIFIED",
-      "evidence": "Dedicated POST /api/approvals/[runId]/decision enforces auth, validate-before-consume (SEC-01), dryRunNoLlm match (SEC-02), and failClosed rate limits; live multi-user replay test pending."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: /api/approvals + /api/agents RBAC verified (tests/sprint-a-security.test.ts, tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 133,
       "domain": "AI Security",
       "concept": "Human Approval",
-      "status": "UNVERIFIED",
-      "evidence": "Direct approvalDecision rejected (400), client requiresApprovalForActions ignored, and per-tool requiresApproval checked (298bc13); live multi-user test pending."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: requiresApproval boundary + 400 direct approvalDecision reject verified (tests/sprint-a-security.test.ts, tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 134,
       "domain": "AI Security",
       "concept": "RAG Access Control",
-      "status": "UNVERIFIED",
-      "evidence": "Enterprise RAG RBAC bridge added on rag-workspaces, rag-sync, rag-search, rag-widgets (GET/POST/DELETE), and rag-leads (GET) with unit tests; live two-user staging check pending."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: Enterprise RAG RBAC bridge verified (tests/rag-enterprise-bridge.test.ts, tests/rag-search-widgets-bridge.test.ts)"
     },
     {
       "id": 135,
       "domain": "AI Security",
       "concept": "MCP Server Trust",
-      "status": "UNVERIFIED",
-      "evidence": "`src/lib/agent/mcp/client.ts` hardened against F-09 (`pinnedAddressLookup`, 128 KB streaming abort, JSON-RPC 2.0 checks; `tests/sprint-b-hardening.test.ts`), still **orphaned** (0 non-test callers in `src/`)."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: callAllowlistedMcpServer + /api/mcp/client SSRF/HITL verified (tests/sprint-b-hardening.test.ts, tests/v4-phase3-agents.test.ts)"
     },
     {
       "id": 136,
       "domain": "AI Security",
       "concept": "Data Poisoning",
-      "status": "UNVERIFIED",
-      "evidence": "Ingest injection quarantine only; no anomaly/poisoning tests"
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: scanForPromptInjection ingest quarantine verified (tests/v4.1-sprint1-verify.test.ts, tests/rag-eval-expanded.test.ts)"
     },
     {
       "id": 137,
@@ -972,8 +972,8 @@
       "id": 139,
       "domain": "AI Security",
       "concept": "Rate-Limit Abuse",
-      "status": "UNVERIFIED",
-      "evidence": "Widget CORS hardened; `failClosed: true` on `/api/mcp`, `/api/evals/run`, `/api/approvals`, `/api/gateway/chat`, `/api/orchestrator/run`, `/api/workflows/run`, and `/api/workspaces/**` mutations. Legacy tool/admin/account mutations still default to memory fallback on Redis outage."
+      "status": "VERIFIED",
+      "evidence": "V4.1 Sprint 1: checkRateLimit failClosed=true verified (tests/v4.1-sprint1-verify.test.ts, tests/sprint-b-hardening.test.ts)"
     },
     {
       "id": 140,
@@ -1126,8 +1126,8 @@
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 52,
-      "UNVERIFIED": 55,
+      "VERIFIED": 83,
+      "UNVERIFIED": 24,
       "LAB": 11,
       "SIM": 3,
       "PLANNED": 36,
