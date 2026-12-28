@@ -146,6 +146,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // V4.0 Unified Foundation collections (projects, conversations, messages, durable memories):
+    // server-only via authenticated Next.js API routes using Firebase Admin SDK.
+    match /projects/{projectId} {
+      allow read, write: if false;
+    }
+    match /conversations/{conversationId} {
+      allow read, write: if false;
+    }
+    match /conversation_messages/{messageId} {
+      allow read, write: if false;
+    }
+    match /agent_memories/{memoryId} {
+      allow read, write: if false;
+    }
+
     // Default deny catch-all
     match /{document=**} {
       allow read, write: if false;
