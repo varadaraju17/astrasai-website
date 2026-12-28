@@ -13,6 +13,8 @@ export interface CloudWorkspaceRecord {
   docCount: number;
   chunkCount: number;
   activeVersion?: string;
+  enterpriseWorkspaceId?: string;
+  orgId?: string;
   updatedAt?: string;
 }
 
@@ -71,19 +73,44 @@ async function deleteQueryInBatches(baseQuery: Query): Promise<number> {
   return deleted;
 }
 
+export async function getRagWorkspaceById(
+  workspaceId: string
+): Promise<CloudWorkspaceRecord | null> {
+  const db = getAdminDb();
+  if (!db) return null;
+  const snap = await db.collection('rag_workspaces').doc(workspaceId).get();
+  if (!snap.exists) return null;
+  const d = snap.data() || {};
+  return {
+    id: snap.id,
+    userId: String(d.userId || ''),
+    name: String(d.name || 'Workspace'),
+    docCount: Number(d.docCount || 0),
+    chunkCount: Number(d.chunkCount || 0),
+    activeVersion: typeof d.activeVersion === 'string' ? d.activeVersion : undefined,
+    enterpriseWorkspaceId:
+      typeof d.enterpriseWorkspaceId === 'string' ? d.enterpriseWorkspaceId : undefined,
+    orgId: typeof d.orgId === 'string' ? d.orgId : undefined,
+    updatedAt:
+      d.updatedAt && typeof d.updatedAt.toDate === 'function'
+        ? d.updatedAt.toDate().toISOString()
+        : undefined,
+  };
+}
+
 export async function listUserRagWorkspaces(
   userId: string,
-  options: { limit?: number } = {}
+  options: { limit?: number; enterpriseWorkspaceId?: string } = {}
 ): Promise<CloudWorkspaceRecord[]> {
   const db = getAdminDb();
   if (!db) return [];
   const cap = Math.min(100, Math.max(1, options.limit ?? 25));
-  const snap = await db
-    .collection('rag_workspaces')
-    .where('userId', '==', userId)
-    .orderBy('updatedAt', 'desc')
-    .limit(cap)
-    .get();
+  const baseQuery: Query = options.enterpriseWorkspaceId
+    ? db
+        .collection('rag_workspaces')
+        .where('enterpriseWorkspaceId', '==', options.enterpriseWorkspaceId)
+    : db.collection('rag_workspaces').where('userId', '==', userId);
+  const snap = await baseQuery.orderBy('updatedAt', 'desc').limit(cap).get();
 
   return snap.docs.map((doc) => {
     const d = doc.data();
@@ -94,6 +121,9 @@ export async function listUserRagWorkspaces(
       docCount: Number(d.docCount || 0),
       chunkCount: Number(d.chunkCount || 0),
       activeVersion: typeof d.activeVersion === 'string' ? d.activeVersion : undefined,
+      enterpriseWorkspaceId:
+        typeof d.enterpriseWorkspaceId === 'string' ? d.enterpriseWorkspaceId : undefined,
+      orgId: typeof d.orgId === 'string' ? d.orgId : undefined,
       updatedAt:
         d.updatedAt && typeof d.updatedAt.toDate === 'function'
           ? d.updatedAt.toDate().toISOString()
@@ -113,6 +143,9 @@ export async function upsertRagWorkspace(params: {
   userId: string;
   name: string;
   workspaceId?: string;
+  enterpriseWorkspaceId?: string;
+  orgId?: string;
+  allowLinkedWorkspaceMember?: boolean;
   isAdmin?: boolean;
   maxWorkspaces?: number;
 }): Promise<CloudWorkspaceRecord> {
@@ -123,12 +156,36 @@ export async function upsertRagWorkspace(params: {
   if (params.workspaceId) {
     const ref = db.collection('rag_workspaces').doc(params.workspaceId);
     const existing = await ref.get();
-    if (!existing.exists || (existing.data()?.userId !== params.userId && !params.isAdmin)) {
+    const d = existing.data() || {};
+    const existingEntId =
+      typeof d.enterpriseWorkspaceId === 'string' ? d.enterpriseWorkspaceId : undefined;
+    const isAuthorized =
+      existing.exists &&
+      (d.userId === params.userId ||
+        Boolean(params.isAdmin) ||
+        Boolean(params.allowLinkedWorkspaceMember && existingEntId));
+    if (!isAuthorized) {
       throw new WorkspaceNotFoundError();
     }
-    const ownerUid = String(existing.data()?.userId || params.userId);
-    await ref.update({ name: safeName, updatedAt: FieldValue.serverTimestamp() });
-    const d = existing.data() || {};
+    if (
+      params.enterpriseWorkspaceId &&
+      existingEntId &&
+      params.enterpriseWorkspaceId !== existingEntId
+    ) {
+      throw new WorkspaceLimitError('Cannot re-link a knowledge base to another workspace.');
+    }
+    const ownerUid = String(d.userId || params.userId);
+    const nextEntId = existingEntId ?? params.enterpriseWorkspaceId;
+    const nextOrgId = (typeof d.orgId === 'string' ? d.orgId : undefined) ?? params.orgId;
+    const patch: Record<string, unknown> = {
+      name: safeName,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (!existingEntId && params.enterpriseWorkspaceId) {
+      patch.enterpriseWorkspaceId = params.enterpriseWorkspaceId;
+      if (params.orgId) patch.orgId = params.orgId;
+    }
+    await ref.update(patch);
     return {
       id: ref.id,
       userId: ownerUid,
@@ -136,8 +193,14 @@ export async function upsertRagWorkspace(params: {
       docCount: Number(d.docCount || 0),
       chunkCount: Number(d.chunkCount || 0),
       activeVersion: typeof d.activeVersion === 'string' ? d.activeVersion : undefined,
+      enterpriseWorkspaceId: nextEntId,
+      orgId: nextOrgId,
     };
   }
+
+  const linkFields: Record<string, string> = {};
+  if (params.enterpriseWorkspaceId) linkFields.enterpriseWorkspaceId = params.enterpriseWorkspaceId;
+  if (params.orgId) linkFields.orgId = params.orgId;
 
   if (typeof params.maxWorkspaces === 'number' && params.maxWorkspaces > 0) {
     const cap = params.maxWorkspaces;
@@ -156,11 +219,19 @@ export async function upsertRagWorkspace(params: {
         name: safeName,
         docCount: 0,
         chunkCount: 0,
+        ...linkFields,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
     });
-    return { id: newRef.id, userId: params.userId, name: safeName, docCount: 0, chunkCount: 0 };
+    return {
+      id: newRef.id,
+      userId: params.userId,
+      name: safeName,
+      docCount: 0,
+      chunkCount: 0,
+      ...linkFields,
+    };
   }
 
   const ref = await db.collection('rag_workspaces').add({
@@ -168,22 +239,36 @@ export async function upsertRagWorkspace(params: {
     name: safeName,
     docCount: 0,
     chunkCount: 0,
+    ...linkFields,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  return { id: ref.id, userId: params.userId, name: safeName, docCount: 0, chunkCount: 0 };
+  return {
+    id: ref.id,
+    userId: params.userId,
+    name: safeName,
+    docCount: 0,
+    chunkCount: 0,
+    ...linkFields,
+  };
 }
 
 export async function deleteRagWorkspace(
   userId: string,
   workspaceId: string,
-  isAdmin = false
+  isAdmin = false,
+  allowLinkedWorkspaceMember = false
 ): Promise<boolean> {
   const db = getAdminDb();
   if (!db) return false;
   const wsRef = db.collection('rag_workspaces').doc(workspaceId);
   const wsSnap = await wsRef.get();
-  if (!wsSnap.exists || (wsSnap.data()?.userId !== userId && !isAdmin)) return false;
+  const data = wsSnap.data();
+  const hasLinkedEnt = typeof data?.enterpriseWorkspaceId === 'string';
+  const authorized =
+    wsSnap.exists &&
+    (data?.userId === userId || isAdmin || (allowLinkedWorkspaceMember && hasLinkedEnt));
+  if (!authorized) return false;
 
   // Loop-delete ALL chunks, eval cases, orphaned widgets, and orphaned leads (no 300 cap)
   await deleteQueryInBatches(db.collection('rag_chunks').where('workspaceId', '==', workspaceId));
@@ -223,6 +308,7 @@ export async function syncChunksToFirestoreVectors(params: {
   workspaceId: string;
   docCount: number;
   isAdmin?: boolean;
+  allowLinkedWorkspaceMember?: boolean;
   chunks: Array<{
     id: number;
     label: string;
@@ -237,10 +323,17 @@ export async function syncChunksToFirestoreVectors(params: {
 
   const wsRef = db.collection('rag_workspaces').doc(params.workspaceId);
   const wsSnap = await wsRef.get();
-  if (!wsSnap.exists || (wsSnap.data()?.userId !== params.userId && !params.isAdmin)) {
+  const wsData = wsSnap.data();
+  const hasLinkedEnt = typeof wsData?.enterpriseWorkspaceId === 'string';
+  const authorized =
+    wsSnap.exists &&
+    (wsData?.userId === params.userId ||
+      Boolean(params.isAdmin) ||
+      Boolean(params.allowLinkedWorkspaceMember && hasLinkedEnt));
+  if (!authorized) {
     throw new WorkspaceNotFoundError();
   }
-  const ownerUid = String(wsSnap.data()?.userId || params.userId);
+  const ownerUid = String(wsData?.userId || params.userId);
 
   const safeChunks = params.chunks
     .filter((c) => isValidEmbeddingVector(c.vector))
@@ -275,7 +368,14 @@ export async function syncChunksToFirestoreVectors(params: {
   // Phase 2: Switch activeVersion pointer transactionally only after every new chunk is persisted
   await db.runTransaction(async (tx) => {
     const latestWs = await tx.get(wsRef);
-    if (!latestWs.exists || (latestWs.data()?.userId !== params.userId && !params.isAdmin)) {
+    const latestData = latestWs.data();
+    const latestLinked = typeof latestData?.enterpriseWorkspaceId === 'string';
+    const latestOk =
+      latestWs.exists &&
+      (latestData?.userId === params.userId ||
+        Boolean(params.isAdmin) ||
+        Boolean(params.allowLinkedWorkspaceMember && latestLinked));
+    if (!latestOk) {
       throw new WorkspaceNotFoundError();
     }
     tx.update(wsRef, {

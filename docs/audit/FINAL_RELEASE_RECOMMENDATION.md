@@ -16,3 +16,14 @@ While engineering foundations and CI are genuinely strong (`CI #41` 3/3 green, `
 6. **Unverified External Gates:** Authenticated multi-role staging tests, provider billing consoles (Groq/Gemini/OpenRouter/Cloudflare), `1` open GitHub Code scanning alert, and copying `CLOUDFLARE_*` to Vercel Production.
 
 **Path to `GO`:** Execute **Sprint 1 + Sprint 2** from `docs/audit/PRIORITIZED_REMEDIATION_PLAN.md` (~3–4 focused engineering days, ₹0 spend), verify the 3 operator checks (Vercel Production keys, billing dashboards, Code scanning alert), run a quick authenticated multi-role staging smoke test, and re-run the release gate.
+
+---
+
+## Status Addendum (post-`4c40a67` + follow-up)
+
+- **Code blockers resolved on `staging`:** All P0 fabricated metrics (including final `webAndApps.ts:263` line), `SEC-01`–`SEC-07`, `SEC-09`, `openrouter/free` confidential guard, `!part.thought` helper, guest `gpt-oss-20b` routing, HTML sanitizers, `piiGuard`, studio/chat UX fixes, unused deps, and backward-compatible **`rag_workspaces` ↔ enterprise `workspaces` RBAC + audit bridge** (`tests/rag-enterprise-bridge.test.ts`).
+- **Verdict remains `CONDITIONAL NO-GO` until 4 operator-only external checks pass:**
+  1. Confirm GitHub Actions CI is 3/3 green on latest `staging`.
+  2. Copy `CLOUDFLARE_ACCOUNT_ID` & `CLOUDFLARE_AI_API_TOKEN` to Vercel **Production**.
+  3. Review the `1` open GitHub Code scanning alert & confirm zero paid billing on Groq/Gemini/OpenRouter/Cloudflare.
+  4. Complete a brief signed-in staging smoke test (plus deploy updated `firestore.indexes.json` when adding the `rag_workspaces` enterprise index).

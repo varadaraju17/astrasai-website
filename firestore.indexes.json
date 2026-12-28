@@ -60,6 +60,14 @@
         { "fieldPath": "workspaceId", "order": "ASCENDING" },
         { "fieldPath": "seq", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "rag_workspaces",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "enterpriseWorkspaceId", "order": "ASCENDING" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

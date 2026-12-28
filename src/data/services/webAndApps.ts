@@ -260,7 +260,7 @@ export const webAndAppServices: ServiceData[] = [
           'Top Speed: Fastest possible performance.',
           'Full Access: Use every sensor & chip.',
           'Best UX: Follows Apple/Google guidelines.',
-          'Bank-Grade Security: Native encryption.',
+          'Transport Security: HTTPS/TLS encryption and platform security controls.',
         ],
       },
     ],

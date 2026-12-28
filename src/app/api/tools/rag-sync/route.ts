@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import {
+  getRagWorkspaceById,
   isValidEmbeddingVector,
   type RagAclTag,
   syncChunksToFirestoreVectors,
@@ -22,12 +23,16 @@ import {
 import { checkAutoMaintenance, formatMaintenanceResponse } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+import { appendWorkspaceAuditLog } from '@/lib/workspace/auditLog';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 const syncSchema = z.object({
   workspaceId: z.string().trim().max(80).optional(),
+  enterpriseWorkspaceId: z.string().trim().min(1).max(80).optional(),
   workspaceName: z.string().trim().min(1).max(60),
   docCount: z.number().int().min(1).max(50),
   aclTag: z.enum(['public', 'sales', 'hr', 'internal']).default('public'),
@@ -150,6 +155,38 @@ export async function POST(req: Request) {
   });
 
   try {
+    let linkedEntId = parsed.data.enterpriseWorkspaceId;
+    let derivedOrgId: string | undefined;
+    let allowLinkedWorkspaceMember = false;
+
+    if (parsed.data.workspaceId) {
+      const existing = await getRagWorkspaceById(parsed.data.workspaceId);
+      if (existing?.enterpriseWorkspaceId) {
+        if (linkedEntId && linkedEntId !== existing.enterpriseWorkspaceId) {
+          return NextResponse.json(
+            { error: 'Cannot re-link a knowledge base to another workspace.' },
+            { status: 403 }
+          );
+        }
+        linkedEntId = existing.enterpriseWorkspaceId;
+      }
+    }
+
+    if (linkedEntId) {
+      const summary = await getWorkspaceForMember(linkedEntId, user.uid, isAdmin);
+      if (!summary) {
+        return NextResponse.json({ error: 'Enterprise workspace not found.' }, { status: 404 });
+      }
+      if (!isRoleAtLeast(summary.role, 'editor')) {
+        return NextResponse.json(
+          { error: 'Workspace viewers cannot sync knowledge bases.' },
+          { status: 403 }
+        );
+      }
+      derivedOrgId = summary.workspace.orgId;
+      allowLinkedWorkspaceMember = true;
+    }
+
     const maxWorkspaces = parsed.data.workspaceId
       ? undefined
       : isAdmin
@@ -162,6 +199,9 @@ export async function POST(req: Request) {
       userId: user.uid,
       name: parsed.data.workspaceName,
       workspaceId: parsed.data.workspaceId,
+      enterpriseWorkspaceId: linkedEntId,
+      orgId: derivedOrgId,
+      allowLinkedWorkspaceMember,
       isAdmin,
       maxWorkspaces,
     });
@@ -171,8 +211,21 @@ export async function POST(req: Request) {
       workspaceId: ws.id,
       docCount: parsed.data.docCount,
       isAdmin,
+      allowLinkedWorkspaceMember,
       chunks: preparedChunks,
     });
+
+    if (linkedEntId && derivedOrgId) {
+      void appendWorkspaceAuditLog({
+        orgId: derivedOrgId,
+        workspaceId: linkedEntId,
+        actorUid: user.uid,
+        actorEmail: user.email || '',
+        action: 'rag.workspace.synced',
+        target: ws.id,
+        details: `Synced ${syncedCount} chunks across ${parsed.data.docCount} docs (quarantined: ${flaggedCount}).`,
+      });
+    }
 
     return NextResponse.json(
       {

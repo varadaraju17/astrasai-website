@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import {
   deleteRagWorkspace,
+  getRagWorkspaceById,
   listUserRagWorkspaces,
   upsertRagWorkspace,
   WorkspaceLimitError,
@@ -17,12 +18,16 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
+import { appendWorkspaceAuditLog } from '@/lib/workspace/auditLog';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 export const runtime = 'nodejs';
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60),
   workspaceId: z.string().trim().max(80).optional(),
+  enterpriseWorkspaceId: z.string().trim().min(1).max(80).optional(),
 });
 
 async function assertRagEnabled(isAdmin: boolean): Promise<NextResponse | null> {
@@ -58,6 +63,19 @@ export async function GET(req: Request) {
   }
 
   try {
+    const enterpriseWorkspaceId =
+      new URL(req.url).searchParams.get('enterpriseWorkspaceId')?.trim() || undefined;
+    if (enterpriseWorkspaceId) {
+      if (enterpriseWorkspaceId.length > 80) {
+        return NextResponse.json({ error: 'Invalid enterprise workspace id.' }, { status: 400 });
+      }
+      const summary = await getWorkspaceForMember(enterpriseWorkspaceId, auth.user.uid, isAdmin);
+      if (!summary) {
+        return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+      }
+      const workspaces = await listUserRagWorkspaces(auth.user.uid, { enterpriseWorkspaceId });
+      return NextResponse.json({ workspaces }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const workspaces = await listUserRagWorkspaces(auth.user.uid);
     return NextResponse.json({ workspaces }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
@@ -96,6 +114,38 @@ export async function POST(req: Request) {
   }
 
   try {
+    let linkedEntId = parsed.data.enterpriseWorkspaceId;
+    let derivedOrgId: string | undefined;
+    let allowLinkedWorkspaceMember = false;
+
+    if (parsed.data.workspaceId) {
+      const existing = await getRagWorkspaceById(parsed.data.workspaceId);
+      if (existing?.enterpriseWorkspaceId) {
+        if (linkedEntId && linkedEntId !== existing.enterpriseWorkspaceId) {
+          return NextResponse.json(
+            { error: 'Cannot re-link a knowledge base to another workspace.' },
+            { status: 403 }
+          );
+        }
+        linkedEntId = existing.enterpriseWorkspaceId;
+      }
+    }
+
+    if (linkedEntId) {
+      const summary = await getWorkspaceForMember(linkedEntId, user.uid, isAdmin);
+      if (!summary) {
+        return NextResponse.json({ error: 'Enterprise workspace not found.' }, { status: 404 });
+      }
+      if (!isRoleAtLeast(summary.role, 'editor')) {
+        return NextResponse.json(
+          { error: 'Workspace viewers cannot modify knowledge bases.' },
+          { status: 403 }
+        );
+      }
+      derivedOrgId = summary.workspace.orgId;
+      allowLinkedWorkspaceMember = true;
+    }
+
     const maxWorkspaces = parsed.data.workspaceId
       ? undefined
       : isAdmin
@@ -108,9 +158,25 @@ export async function POST(req: Request) {
       userId: user.uid,
       name: parsed.data.name,
       workspaceId: parsed.data.workspaceId,
+      enterpriseWorkspaceId: linkedEntId,
+      orgId: derivedOrgId,
+      allowLinkedWorkspaceMember,
       isAdmin,
       maxWorkspaces,
     });
+
+    if (linkedEntId && derivedOrgId) {
+      void appendWorkspaceAuditLog({
+        orgId: derivedOrgId,
+        workspaceId: linkedEntId,
+        actorUid: user.uid,
+        actorEmail: user.email || '',
+        action: parsed.data.workspaceId ? 'rag.workspace.updated' : 'rag.workspace.created',
+        target: workspace.id,
+        details: `Knowledge base "${workspace.name}" saved.`,
+      });
+    }
+
     return NextResponse.json({ workspace }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     if (err instanceof WorkspaceLimitError) {
@@ -143,9 +209,47 @@ export async function DELETE(req: Request) {
   }
 
   try {
-    const deleted = await deleteRagWorkspace(auth.user.uid, workspaceId, isAdmin);
+    const existing = await getRagWorkspaceById(workspaceId);
+    let allowLinkedWorkspaceMember = false;
+    let linkedOrgId: string | undefined;
+    if (existing?.enterpriseWorkspaceId) {
+      const summary = await getWorkspaceForMember(
+        existing.enterpriseWorkspaceId,
+        auth.user.uid,
+        isAdmin
+      );
+      if (!summary) {
+        return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+      }
+      if (!isRoleAtLeast(summary.role, 'editor')) {
+        return NextResponse.json(
+          { error: 'Workspace viewers cannot delete knowledge bases.' },
+          { status: 403 }
+        );
+      }
+      allowLinkedWorkspaceMember = true;
+      linkedOrgId = summary.workspace.orgId;
+    }
+
+    const deleted = await deleteRagWorkspace(
+      auth.user.uid,
+      workspaceId,
+      isAdmin,
+      allowLinkedWorkspaceMember
+    );
     if (!deleted) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (existing?.enterpriseWorkspaceId && linkedOrgId) {
+      void appendWorkspaceAuditLog({
+        orgId: linkedOrgId,
+        workspaceId: existing.enterpriseWorkspaceId,
+        actorUid: auth.user.uid,
+        actorEmail: auth.user.email || '',
+        action: 'rag.workspace.deleted',
+        target: workspaceId,
+        details: `Knowledge base "${existing.name}" deleted.`,
+      });
     }
     return NextResponse.json({ deleted: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
