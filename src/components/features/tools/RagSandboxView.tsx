@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
 import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
+import { WorkspaceTabs } from '@/components/ui/WorkspaceSurface';
 import RagAnswerContent from '@/components/features/tools/RagAnswerContent';
 import RagCitationDrawer from '@/components/features/tools/rag/RagCitationDrawer';
 import RagDeployPanel from '@/components/features/tools/rag/RagDeployPanel';
@@ -888,31 +889,21 @@ export default function RagSandboxView() {
               badge={sourceBadge}
             >
               {/* Enterprise Console Tabs (desktop; mobile uses top 4-tab bar) */}
-              <div className="hidden lg:flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50">
-                {(
-                  [
+              <div className="hidden lg:flex items-center px-4 py-2.5 border-b border-[#07212B]/10 bg-[#F7FAFB] dark:border-white/10 dark:bg-[#0B222C]/60">
+                <WorkspaceTabs
+                  ariaLabel="Knowledge console views"
+                  activeId={activeTab}
+                  tabs={[
                     { id: 'chat', label: 'Chat' },
                     { id: 'eval', label: 'Eval & Trust' },
                     { id: 'deploy', label: 'Deploy & Leads' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      if (tab.id === 'chat') setMobilePanel('chat');
-                      if (tab.id === 'eval') setMobilePanel('eval');
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                      activeTab === tab.id
-                        ? 'bg-[#07212B] text-white border border-[#07212B]'
-                        : 'text-[#385763] hover:text-[#07212B] border border-transparent'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                  ]}
+                  onChange={(tabId) => {
+                    setActiveTab(tabId);
+                    if (tabId === 'chat') setMobilePanel('chat');
+                    if (tabId === 'eval') setMobilePanel('eval');
+                  }}
+                />
               </div>
 
               {activeTab === 'eval' ? (
