@@ -20,6 +20,7 @@ import {
 import { documentToMarkdown, parseTextToDocument } from '@/lib/agent/skills/docStudio';
 import type { DocDocument } from '@/lib/agent/types';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { WorkspaceTabs } from '@/components/ui/WorkspaceSurface';
 
 type ExportFormat = 'pdf' | 'xlsx' | 'docx' | 'pptx' | 'csv' | 'md';
 
@@ -275,34 +276,16 @@ export default function DocStudioView() {
         </div>
 
         {/* Input Mode Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-50 border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab('image')}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'image'
-                ? 'bg-slate-100 text-[#0F172A] border border-slate-200'
-                : 'text-[#475569] hover:text-[#1E293B]'
-            }`}
-          >
-            <ImagePlus className="w-3.5 h-3.5 text-cyan-700" />
-            <span>Image</span>
-            {hasImage && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('text')}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'text'
-                ? 'bg-slate-100 text-[#0F172A] border border-slate-200'
-                : 'text-[#475569] hover:text-[#1E293B]'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5 text-sky-700" />
-            <span>Text / CSV</span>
-            {hasText && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-        </div>
+        <WorkspaceTabs
+          ariaLabel="Document input mode"
+          activeId={activeTab}
+          className="w-full grid grid-cols-2"
+          tabs={[
+            { id: 'image', label: 'Image', badge: hasImage ? 'Ready' : undefined },
+            { id: 'text', label: 'Text / CSV', badge: hasText ? 'Ready' : undefined },
+          ]}
+          onChange={setActiveTab}
+        />
 
         <input
           ref={fileInputRef}

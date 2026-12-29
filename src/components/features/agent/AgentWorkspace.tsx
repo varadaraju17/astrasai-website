@@ -642,52 +642,37 @@ export default function AgentWorkspace() {
           </p>
           <Link
             href="/tools/image-studio"
-            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-sky-200 hover:bg-white hover:shadow-[0_4px_14px_-8px_rgba(14,165,233,0.4)] transition-all"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
           >
-            <span className="w-6 h-6 rounded-lg bg-sky-50 border border-sky-200/70 flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 flex items-center justify-center shrink-0">
               <StudioMark kind="brand" className="w-3.5 h-3.5" />
             </span>
-            <span className="text-[13px] font-medium text-slate-700 group-hover:text-sky-700 truncate flex-1">
+            <span className="text-[13px] font-medium text-[#2D4652] group-hover:text-[#0C7C92] truncate flex-1">
               AI Image Studio
             </span>
-            <ArrowUpRight className="w-3 h-3 text-sky-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            <ArrowUpRight className="w-3 h-3 text-[#0C7C92] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
           </Link>
           <Link
             href="/tools/marketing-studio"
-            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-amber-200 hover:bg-white hover:shadow-[0_4px_14px_-8px_rgba(245,158,11,0.4)] transition-all"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
           >
-            <span className="w-6 h-6 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 flex items-center justify-center shrink-0">
               <StudioMark kind="brand" className="w-3.5 h-3.5" />
             </span>
-            <span className="text-[13px] font-medium text-slate-700 group-hover:text-amber-700 truncate flex-1">
+            <span className="text-[13px] font-medium text-[#2D4652] group-hover:text-[#0C7C92] truncate flex-1">
               Marketing Studio
             </span>
-            <ArrowUpRight className="w-3 h-3 text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            <ArrowUpRight className="w-3 h-3 text-[#0C7C92] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
           </Link>
-          {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').map((skill, idx) => {
-            const hoverClass =
-              idx % 3 === 0
-                ? 'hover:border-sky-200 hover:shadow-[0_4px_14px_-8px_rgba(14,165,233,0.4)]'
-                : idx % 3 === 1
-                  ? 'hover:border-emerald-200 hover:shadow-[0_4px_14px_-8px_rgba(16,185,129,0.4)]'
-                  : 'hover:border-amber-200 hover:shadow-[0_4px_14px_-8px_rgba(245,158,11,0.4)]';
-            const iconBg =
-              idx % 3 === 0
-                ? 'bg-sky-50 border-sky-200/70'
-                : idx % 3 === 1
-                  ? 'bg-emerald-50 border-emerald-200/70'
-                  : 'bg-amber-50 border-amber-200/70';
-            const textHover =
-              idx % 3 === 0
-                ? 'group-hover:text-sky-700'
-                : idx % 3 === 1
-                  ? 'group-hover:text-emerald-700'
-                  : 'group-hover:text-amber-700';
+          {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').map((skill) => {
+            const hoverClass = 'hover:border-[#0C7C92]/25';
+            const iconBg = 'bg-[#EDF4F6] border-[#07212B]/10';
+            const textHover = 'group-hover:text-[#0C7C92]';
             return (
               <Link
                 key={skill.id}
                 href={skill.studioHref}
-                className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:bg-white transition-all ${hoverClass}`}
+                className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${hoverClass}`}
               >
                 <span
                   className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${iconBg}`}

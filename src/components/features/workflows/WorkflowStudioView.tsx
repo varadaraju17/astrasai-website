@@ -343,16 +343,16 @@ export function WorkflowStudioView() {
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#07212B]/10 bg-white/80 p-4">
+      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#07212B]/10 bg-white/85 p-4 dark:border-white/10 dark:bg-[#0B222C]/85">
         {WORKFLOW_TEMPLATES.map((tpl) => (
           <button
             key={tpl.id}
             type="button"
             onClick={() => loadTemplate(tpl.id)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${
               workflow.id === tpl.id
-                ? 'border-[#0C7C92] bg-[#0C7C92]/10 text-[#07212B]'
-                : 'border-[#07212B]/15 bg-[#F7FAFB] text-[#3A535E] hover:border-[#0C7C92]/40'
+                ? 'border-[#0C7C92] bg-[#0C7C92]/10 text-[#07212B] dark:bg-[#18C4D8]/15 dark:text-white'
+                : 'border-[#07212B]/15 bg-[#F7FAFB] text-[#3A535E] hover:border-[#0C7C92]/40 dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#C5DCE2]'
             }`}
           >
             {tpl.name}
@@ -363,7 +363,7 @@ export function WorkflowStudioView() {
             aria-label="Node type to add"
             value={newNodeType}
             onChange={(e) => setNewNodeType(e.target.value as WorkflowNodeType)}
-            className="rounded-lg border border-[#07212B]/15 bg-white px-2 py-1.5 text-xs text-[#07212B]"
+            className="rounded-lg border border-[#07212B]/15 bg-white px-2 py-1.5 text-xs text-[#07212B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#EDF6F8]"
           >
             {WORKFLOW_NODE_TYPES.map((t) => {
               const isUnsupported = t === 'http_request';
@@ -383,7 +383,7 @@ export function WorkflowStudioView() {
           <button
             type="button"
             onClick={addNode}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#07212B]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#07212B] hover:bg-[#EDF4F6]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#07212B]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#07212B] transition-colors hover:bg-[#EDF4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#EDF6F8] dark:hover:bg-[#143947]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Node
@@ -391,7 +391,7 @@ export function WorkflowStudioView() {
         </div>
       </section>
 
-      <section className="h-[360px] min-h-[360px] w-full overflow-hidden rounded-2xl border border-[#07212B]/10 bg-white">
+      <section className="h-[360px] min-h-[360px] w-full overflow-hidden rounded-2xl border border-[#07212B]/10 bg-white dark:border-white/10 dark:bg-[#0B222C]">
         {mounted ? (
           <ReactFlow
             key={workflow.id}
