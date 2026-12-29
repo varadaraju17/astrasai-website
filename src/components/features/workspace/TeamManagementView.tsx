@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { useAuth } from '@/components/features/auth/AuthContext';
 import type {
   WorkspaceAuditEntry,
   WorkspaceMemberRecord,
@@ -20,6 +21,7 @@ interface WorkspaceSummaryItem {
 }
 
 export function TeamManagementView() {
+  const { profile, loading: authLoading } = useAuth();
   const [workspaces, setWorkspaces] = useState<WorkspaceSummaryItem[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [members, setMembers] = useState<WorkspaceMemberRecord[]>([]);
@@ -39,6 +41,13 @@ export function TeamManagementView() {
   const [addingMember, setAddingMember] = useState(false);
 
   const loadWorkspaces = useCallback(async () => {
+    if (!profile) {
+      setWorkspaces([]);
+      setSelectedId('');
+      setError('Sign in to manage enterprise workspaces.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -62,7 +71,7 @@ export function TeamManagementView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [profile]);
 
   const loadDetails = useCallback(async (wsId: string) => {
     if (!wsId) {
@@ -94,6 +103,7 @@ export function TeamManagementView() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !profile) return;
     let active = true;
     fetch('/api/workspaces', { cache: 'no-store' })
       .then(async (res) => {
@@ -108,6 +118,7 @@ export function TeamManagementView() {
           return;
         }
         const list = data?.workspaces ?? [];
+        setError('');
         setWorkspaces(list);
         setSelectedId((prev) =>
           prev && list.some((w) => w.workspace.id === prev) ? prev : (list[0]?.workspace.id ?? '')
@@ -122,7 +133,7 @@ export function TeamManagementView() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authLoading, profile]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -232,7 +243,11 @@ export function TeamManagementView() {
     await loadDetails(selectedId);
   }
 
-  const active = workspaces.find((w) => w.workspace.id === selectedId) ?? null;
+  const visibleWorkspaces = profile ? workspaces : [];
+  const effectiveLoading = authLoading || (Boolean(profile) && loading);
+  const effectiveError =
+    !authLoading && !profile ? 'Sign in to manage enterprise workspaces.' : error;
+  const active = visibleWorkspaces.find((w) => w.workspace.id === selectedId) ?? null;
 
   return (
     <div className="space-y-5">
@@ -245,16 +260,17 @@ export function TeamManagementView() {
           <button
             type="button"
             onClick={() => void loadWorkspaces()}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#07212B]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#07212B] hover:bg-[#EDF4F6]"
+            disabled={effectiveLoading}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#07212B]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#07212B] hover:bg-[#EDF4F6] disabled:opacity-50"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className={`h-3.5 w-3.5 ${effectiveLoading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
         </div>
 
-        {error && (
+        {effectiveError && (
           <p className="mt-3 rounded-xl border border-[#C97A1B]/30 bg-[#C97A1B]/10 px-3 py-2 text-xs text-[#9A5B10]">
-            {error}
+            {effectiveError}
           </p>
         )}
         {statusMsg && (
@@ -282,7 +298,7 @@ export function TeamManagementView() {
           </label>
           <button
             type="submit"
-            disabled={creating || newWsName.trim().length < 2}
+            disabled={creating || !profile || newWsName.trim().length < 2}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#07212B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0A3140] disabled:opacity-50"
           >
             {creating ? (
@@ -294,18 +310,18 @@ export function TeamManagementView() {
           </button>
         </form>
 
-        {loading ? (
+        {effectiveLoading ? (
           <p className="mt-4 flex items-center gap-2 text-xs text-[#3A535E]">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading workspaces…
           </p>
-        ) : workspaces.length === 0 ? (
+        ) : !profile ? null : visibleWorkspaces.length === 0 ? (
           <p className="mt-4 text-xs text-[#3A535E]">
             No enterprise workspaces yet. Create one above to invite teammates and link shared RAG
             knowledge bases.
           </p>
         ) : (
           <div className="mt-4 flex flex-wrap gap-2">
-            {workspaces.map((item) => (
+            {visibleWorkspaces.map((item) => (
               <button
                 key={item.workspace.id}
                 type="button"
