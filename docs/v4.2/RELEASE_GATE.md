@@ -43,8 +43,22 @@
 
 ---
 
-## 4. Remaining Operator / Live Checks Before Any `main` Merge
+## 4. Live Gate Results (2026-12-29)
 
-1. **Authenticated multi-role staging acceptance** (`owner` / `admin` / `editor` / `viewer` / `non-member`) covering Google/email sign-in, chat/Brain runs, approval replay/expiry, RAG ACL & version sync, Gmail contact delivery, and PWA offline behavior.
-2. **Capped live free-tier LLM benchmark** (`≤24` calls, `≤24,000` tokens, zero paid fallback) after verifying provider billing consoles show `$0.00`.
+### A. Live Staging HTTP & Guest Auth Guards (`10/10` PASS)
+- `GET /api/health`, `/workspace/chat`, `/tools/rag-sandbox`, `/workspace/workflows` → **HTTP `200`**
+- `GET /api/projects`, `GET /api/workflows/runs`, `POST /api/workflows/runs`, `GET /api/observability/snapshot`, `GET /api/agents`, `POST /api/brain` → **HTTP `401`**
+
+### B. Capped 4-Call Live Free-Tier LLM Benchmark (`401` total tokens, `₹0` spend)
+| Provider / Model | Status | Latency | Tokens | Observation |
+|---|---:|---:|---:|---|
+| Cloudflare `@cf/meta/llama-3.1-8b-instruct` | `200` | `424 ms` | `76` | Complete, accurate one-sentence answer |
+| Gemini `gemini-3.1-flash-lite` | `200` | `1,740 ms` | `44` | Complete, accurate, lowest token count |
+| Groq `openai/gpt-oss-20b` | `200` | `564 ms` | `175` | Truncated at `max_tokens: 80` (reasoning overhead) |
+| OpenRouter `openrouter/free` (`recursive/flint-v1.1:free`) | `200` | `2,505 ms` | `106` | Empty visible text at `max_tokens: 80` (reasoning overhead) |
+
+### C. Remaining Operator / Live Checks Before Any `main` Merge
+
+1. **Authenticated multi-role staging acceptance** (`owner` / `admin` / `editor` / `viewer` / `non-member`) — **BLOCKED** (local `.env.local` points to `astras-ai-main` and no `STAGING_TEST_EMAIL` / `STAGING_ADMIN_EMAIL` accounts are configured). Run using isolated `astras-ai-staging` test accounts covering Google/email sign-in, chat/Brain runs, approval replay/expiry, RAG ACL & version sync, Gmail contact delivery, and PWA offline behavior.
+2. **Low-token reasoning note:** Ensure reasoning models (`openai/gpt-oss-20b`, `openrouter/free`) receive sufficient `max_tokens` headroom, or prefer Cloudflare `llama-3.1-8b` / Gemini `3.1-flash-lite` for short responses.
 3. **Production release order** (`main` untouched): review `deploy-firestore.yml` & `deploy-backend.yml` (add `--no-traffic` canary option if desired), confirm Pillow `13.0.0` `CVE-2026-137940` exception, and verify CI passes on the final pushed `staging` SHA.
