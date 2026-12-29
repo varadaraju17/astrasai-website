@@ -14,6 +14,8 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled, isSkillEnabled } from '@/lib/system/settings';
+import { findCapabilitiesForIntent } from '@/lib/ai/capabilityRegistry';
+import { startSpan } from '@/lib/observability/tracing';
 import { decomposeMultiIntentGoal } from '@/lib/v4/brain';
 import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
@@ -31,9 +33,27 @@ const brainRequestSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
+  const requestId = getRequestId(req);
+  const span = startSpan('api.brain.post', {
+    parent: req.headers.get('traceparent'),
+    kind: 'SERVER',
+    attributes: { requestId, route: '/api/brain' },
+  });
+  const traceHeaders = {
+    'Cache-Control': 'no-store',
+    'X-Request-Id': requestId,
+    traceparent: span.traceparent,
+  };
+
+  if (!isAllowedOrigin(req)) {
+    span.end('ERROR', 'forbidden_origin');
+    return forbiddenOriginResponse();
+  }
   const auth = await requireActiveUser(req);
-  if ('response' in auth) return auth.response;
+  if ('response' in auth) {
+    span.end('ERROR', 'unauthorized');
+    return auth.response;
+  }
 
   const isAdmin = auth.user.role === 'admin';
   let seoEnabled = false;
@@ -41,17 +61,20 @@ export async function POST(req: Request) {
     const settings = await getSystemSettings();
     seoEnabled = isAdmin || isSkillEnabled(settings, 'seo_snapshot');
     if (!isFeatureEnabled(settings, 'agent_studio') && !isAdmin) {
+      span.end('ERROR', 'feature_disabled');
       return NextResponse.json(
         { error: 'Astras Brain is currently disabled behind a feature flag.' },
         { status: 503 }
       );
     }
   } catch {
+    span.end('ERROR', 'settings_unavailable');
     return NextResponse.json({ error: 'Platform settings unavailable.' }, { status: 503 });
   }
 
   const body = await readJsonWithLimit(req, 160_000);
   if (!body.ok) {
+    span.end('ERROR', body.reason === 'too_large' ? 'payload_too_large' : 'invalid_json');
     return body.reason === 'too_large'
       ? payloadTooLargeResponse()
       : NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
@@ -59,6 +82,7 @@ export async function POST(req: Request) {
 
   const parsed = brainRequestSchema.safeParse(body.data);
   if (!parsed.success) {
+    span.end('ERROR', 'invalid_request');
     return NextResponse.json({ error: 'Invalid Brain request.' }, { status: 400 });
   }
 
@@ -66,9 +90,11 @@ export async function POST(req: Request) {
   if (parsed.data.workspaceId) {
     const summary = await getWorkspaceForMember(parsed.data.workspaceId, auth.user.uid, isAdmin);
     if (!summary) {
+      span.end('ERROR', 'workspace_not_found');
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }
     if (!isRoleAtLeast(summary.role, parsed.data.execute ? 'editor' : 'viewer')) {
+      span.end('ERROR', 'forbidden_role');
       return NextResponse.json(
         { error: 'Insufficient workspace role for this Brain operation.' },
         { status: 403 }
@@ -102,14 +128,29 @@ export async function POST(req: Request) {
   }
   const needsClarification = clarificationQuestions.length > 0 || plan.needsClarification;
 
+  span.setAttribute('brain.intent', plan.intent);
+  span.setAttribute('brain.mode', !input.execute || needsClarification ? 'plan' : 'executed');
+
   if (!input.execute || needsClarification) {
+    const capabilities = findCapabilitiesForIntent(plan.intent.replace(/_/g, ' '), 5).map(
+      ({ id, kind, name, href, costTier, requiresApproval }) => ({
+        id,
+        kind,
+        name,
+        href,
+        costTier,
+        requiresApproval,
+      })
+    );
+    span.end('OK');
     return NextResponse.json(
       {
         mode: 'plan',
         plan: { ...plan, needsClarification, clarificationQuestions },
         subIntents,
+        capabilities,
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: traceHeaders }
     );
   }
 
@@ -123,6 +164,7 @@ export async function POST(req: Request) {
     { failClosed: true }
   );
   if (!quota.ok) {
+    span.end('ERROR', 'rate_limited');
     return rateLimitedResponse('Daily Brain execution limit reached.', quota.retryAfter);
   }
 
@@ -130,6 +172,7 @@ export async function POST(req: Request) {
   let finalUrl = suppliedUrl;
   if (plan.intent === 'seo_audit') {
     if (!seoEnabled) {
+      span.end('ERROR', 'seo_paused');
       return NextResponse.json(
         { error: 'Technical SEO Checker is currently paused.' },
         { status: 503 }
@@ -137,6 +180,7 @@ export async function POST(req: Request) {
     }
     const normalized = normalizeReferenceUrl(suppliedUrl ?? '');
     if (normalized.invalid || !normalized.url) {
+      span.end('ERROR', 'invalid_url');
       return NextResponse.json(
         { error: 'Provide a public HTTP or HTTPS website URL.' },
         { status: 400 }
@@ -144,6 +188,7 @@ export async function POST(req: Request) {
     }
     const fetched = await fetchPublicHtml(normalized.url, req.signal);
     if (!fetched.html || !fetched.html.trim()) {
+      span.end('ERROR', 'fetch_failed');
       return NextResponse.json(
         { error: fetched.note || 'Could not inspect the website.' },
         { status: 422 }
@@ -154,7 +199,7 @@ export async function POST(req: Request) {
   }
 
   const result = await runOrchestratedTask({
-    requestId: getRequestId(req),
+    requestId,
     userId: auth.user.uid,
     workspaceId: parsed.data.workspaceId,
     task: parsed.data.goal,
@@ -175,12 +220,13 @@ export async function POST(req: Request) {
     signal: req.signal,
   });
 
+  span.end('OK');
   return NextResponse.json(
     {
       mode: 'executed',
       plan,
       result,
     },
-    { headers: { 'Cache-Control': 'no-store' } }
+    { headers: traceHeaders }
   );
 }
