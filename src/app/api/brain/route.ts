@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
+import { fetchPublicHtml } from '@/lib/demo/referenceExtractor';
+import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import { runOrchestratedTask } from '@/lib/agent/orchestrator/engine';
 import {
   forbiddenOriginResponse,
@@ -11,8 +13,8 @@ import {
   readJsonWithLimit,
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
-import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
-import { classifyBrainIntent } from '@/lib/v4/brain';
+import { getSystemSettings, isFeatureEnabled, isSkillEnabled } from '@/lib/system/settings';
+import { decomposeMultiIntentGoal } from '@/lib/v4/brain';
 import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
@@ -34,8 +36,10 @@ export async function POST(req: Request) {
   if ('response' in auth) return auth.response;
 
   const isAdmin = auth.user.role === 'admin';
+  let seoEnabled = false;
   try {
     const settings = await getSystemSettings();
+    seoEnabled = isAdmin || isSkillEnabled(settings, 'seo_snapshot');
     if (!isFeatureEnabled(settings, 'agent_studio') && !isAdmin) {
       return NextResponse.json(
         { error: 'Astras Brain is currently disabled behind a feature flag.' },
@@ -73,17 +77,37 @@ export async function POST(req: Request) {
     forceConfidential = summary.workspace.quota.confidentialOnly;
   }
 
-  const plan = classifyBrainIntent(parsed.data.goal, {
-    hasUrl: Boolean(parsed.data.suppliedUrl),
-    hasCsv: Boolean(parsed.data.suppliedCsv),
-    hasText: Boolean(parsed.data.suppliedText),
+  const input = parsed.data;
+  const inlineUrls = [...new Set(input.goal.match(/https?:\/\/[^\s<>"“”]+/gi) ?? [])];
+  const suppliedUrl = input.suppliedUrl ?? (inlineUrls.length === 1 ? inlineUrls[0] : undefined);
+  const { primary: plan, subIntents } = decomposeMultiIntentGoal(input.goal, {
+    hasUrl: Boolean(suppliedUrl),
+    hasCsv: Boolean(input.suppliedCsv),
+    hasText: Boolean(input.suppliedText),
   });
+  const clarificationQuestions = [...plan.clarificationQuestions];
+  const csvText = input.suppliedCsv || input.suppliedText;
+  if (subIntents.length > 1) {
+    clarificationQuestions.push(
+      'Which task should Astras Brain run first? Send that task on its own.'
+    );
+  }
+  if (plan.intent === 'seo_audit' && !suppliedUrl && inlineUrls.length > 1) {
+    clarificationQuestions.push('Which one of the supplied website URLs should I inspect?');
+  }
+  if (plan.intent === 'rag_qa' && !input.suppliedText) {
+    clarificationQuestions.push(
+      'Paste the relevant source text or open the Knowledge Hub to search your saved sources.'
+    );
+  }
+  const needsClarification = clarificationQuestions.length > 0 || plan.needsClarification;
 
-  if (!parsed.data.execute || plan.needsClarification) {
+  if (!input.execute || needsClarification) {
     return NextResponse.json(
       {
         mode: 'plan',
-        plan,
+        plan: { ...plan, needsClarification, clarificationQuestions },
+        subIntents,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -102,6 +126,33 @@ export async function POST(req: Request) {
     return rateLimitedResponse('Daily Brain execution limit reached.', quota.retryAfter);
   }
 
+  let suppliedHtml: string | undefined;
+  let finalUrl = suppliedUrl;
+  if (plan.intent === 'seo_audit') {
+    if (!seoEnabled) {
+      return NextResponse.json(
+        { error: 'Technical SEO Checker is currently paused.' },
+        { status: 503 }
+      );
+    }
+    const normalized = normalizeReferenceUrl(suppliedUrl ?? '');
+    if (normalized.invalid || !normalized.url) {
+      return NextResponse.json(
+        { error: 'Provide a public HTTP or HTTPS website URL.' },
+        { status: 400 }
+      );
+    }
+    const fetched = await fetchPublicHtml(normalized.url, req.signal);
+    if (!fetched.html || !fetched.html.trim()) {
+      return NextResponse.json(
+        { error: fetched.note || 'Could not inspect the website.' },
+        { status: 422 }
+      );
+    }
+    suppliedHtml = fetched.html.slice(0, 200_000);
+    finalUrl = fetched.finalUrl;
+  }
+
   const result = await runOrchestratedTask({
     requestId: getRequestId(req),
     userId: auth.user.uid,
@@ -117,9 +168,10 @@ export async function POST(req: Request) {
       requiresApprovalForActions: plan.selectedTemplate.requiresApprovalForActions,
       confidentialOnly: plan.selectedTemplate.confidentialOnly || forceConfidential,
     },
-    suppliedText: parsed.data.suppliedText,
-    suppliedUrl: parsed.data.suppliedUrl,
-    suppliedCsv: parsed.data.suppliedCsv,
+    suppliedText: input.suppliedText,
+    suppliedHtml,
+    suppliedUrl: finalUrl,
+    suppliedCsv: plan.intent === 'invoice_audit' ? csvText : input.suppliedCsv,
     signal: req.signal,
   });
 

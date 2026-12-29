@@ -12,6 +12,7 @@ import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 import { createConversationSchema } from '@/lib/v4/foundation';
 import {
+  canUseProjectLink,
   createConversation,
   deleteConversation,
   getConversationById,
@@ -44,6 +45,9 @@ export async function GET(req: Request) {
   if (!limit.ok) return rateLimitedResponse('Too many conversation requests.', limit.retryAfter);
 
   try {
+    if (!(await canUseProjectLink({ workspaceId, projectId, userId: auth.user.uid }))) {
+      return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    }
     const conversations = await listConversations({
       userId: auth.user.uid,
       workspaceId,
@@ -94,6 +98,15 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (
+      !(await canUseProjectLink({
+        workspaceId: parsed.data.workspaceId,
+        projectId: parsed.data.projectId,
+        userId: auth.user.uid,
+      }))
+    ) {
+      return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    }
     const conversation = await createConversation({
       userId: auth.user.uid,
       title: parsed.data.title,
@@ -129,7 +142,16 @@ export async function DELETE(req: Request) {
       auth.user.uid,
       auth.user.role === 'admin'
     );
-    if (!summary) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 });
+    if (
+      !summary ||
+      !(await canUseProjectLink({
+        workspaceId: existing.workspaceId,
+        projectId: existing.projectId,
+        userId: auth.user.uid,
+      }))
+    ) {
+      return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 });
+    }
     const canDelete =
       isRoleAtLeast(summary.role, 'admin') ||
       (isRoleAtLeast(summary.role, 'editor') && existing.userId === auth.user.uid);

@@ -128,28 +128,37 @@ export function evaluateAgentTrajectory(params: {
   actualTools: readonly string[];
   requireOrder?: boolean;
 }): TrajectoryEvalResult {
-  const expectedSet = new Set(params.expectedTools);
-  const actualSet = new Set(params.actualTools);
-
-  const truePositives = Array.from(actualSet).filter((t) => expectedSet.has(t)).length;
-  const toolCallPrecision =
-    actualSet.size > 0 ? Number((truePositives / actualSet.size).toFixed(4)) : 1;
-  const toolCallRecall =
-    expectedSet.size > 0 ? Number((truePositives / expectedSet.size).toFixed(4)) : 1;
-
-  let orderMatched = true;
-  if (params.requireOrder) {
-    let idx = 0;
-    for (const tool of params.actualTools) {
-      if (tool === params.expectedTools[idx]) idx += 1;
-    }
-    orderMatched = idx === params.expectedTools.length;
+  const remainingByTool = new Map<string, number>();
+  for (const tool of params.expectedTools) {
+    remainingByTool.set(tool, (remainingByTool.get(tool) ?? 0) + 1);
   }
+
+  let truePositives = 0;
+  for (const tool of params.actualTools) {
+    const remaining = remainingByTool.get(tool) ?? 0;
+    if (remaining === 0) continue;
+    truePositives += 1;
+    remainingByTool.set(tool, remaining - 1);
+  }
+
+  const toolCallPrecision = params.actualTools.length
+    ? Number((truePositives / params.actualTools.length).toFixed(4))
+    : 1;
+  const toolCallRecall = params.expectedTools.length
+    ? Number((truePositives / params.expectedTools.length).toFixed(4))
+    : 1;
+  const orderMatched =
+    !params.requireOrder ||
+    (params.expectedTools.length === params.actualTools.length &&
+      params.expectedTools.every((tool, index) => tool === params.actualTools[index]));
 
   return {
     toolCallPrecision,
     toolCallRecall,
     orderMatched,
-    passed: toolCallPrecision >= 1 && toolCallRecall >= 1 && orderMatched,
+    passed:
+      truePositives === params.expectedTools.length &&
+      truePositives === params.actualTools.length &&
+      orderMatched,
   };
 }

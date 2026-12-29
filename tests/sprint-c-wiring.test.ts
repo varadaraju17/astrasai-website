@@ -68,6 +68,59 @@ describe('Sprint C regression suite (F-14, F-17, F-24)', () => {
     expect(normalRes.nodeLogs.find((n) => n.nodeId === 'f')?.status).toBe('ok');
   });
 
+  it('preserves the chosen branch across an approval checkpoint', async () => {
+    const workflow: WorkflowDefinition = {
+      id: 'branch-approval',
+      name: 'Branch approval',
+      version: 1,
+      description: 'Retains conditional state across a pause',
+      nodes: [
+        { id: 'start', type: 'start', position: { x: 0, y: 0 }, data: { label: 'Start' } },
+        {
+          id: 'condition',
+          type: 'conditional',
+          position: { x: 100, y: 0 },
+          data: { label: 'Condition', conditionContains: 'urgent' },
+        },
+        {
+          id: 'approval',
+          type: 'human_approval',
+          position: { x: 200, y: 0 },
+          data: { label: 'Approval' },
+        },
+        {
+          id: 'fallback',
+          type: 'transform',
+          position: { x: 200, y: 80 },
+          data: { label: 'Fallback', template: 'fallback output' },
+        },
+        { id: 'output', type: 'output', position: { x: 300, y: 0 }, data: { label: 'Output' } },
+      ],
+      edges: [
+        { id: 'e1', source: 'start', target: 'condition' },
+        { id: 'e2', source: 'condition', target: 'approval', label: 'true' },
+        { id: 'e3', source: 'condition', target: 'fallback', label: 'false' },
+        { id: 'e4', source: 'approval', target: 'output' },
+        { id: 'e5', source: 'fallback', target: 'output' },
+      ],
+    };
+    const request = { workflow, requestId: 'branch-approval', userId: 'user-1', dryRunNoLlm: true };
+    const paused = await executeWorkflow({ ...request, inputText: 'urgent' });
+    expect(paused.status).toBe('awaiting_approval');
+    expect(paused.nodeLogs.some(({ nodeId }) => nodeId === 'fallback')).toBe(false);
+
+    const resumed = await executeWorkflow({
+      ...request,
+      inputText: '',
+      resumeRunId: paused.runId,
+      approvalDecision: 'approved',
+    });
+    expect(resumed.status).toBe('completed');
+    expect(resumed.nodeLogs.find(({ nodeId }) => nodeId === 'fallback')?.status).toBe('skipped');
+    expect(resumed.nodeLogs.find(({ nodeId }) => nodeId === 'output')?.status).toBe('ok');
+    expect(resumed.finalOutput).not.toContain('fallback output');
+  });
+
   it('F-14: runs bounded loop templates and schema-validates mcp_tool inputs', async () => {
     const loopWf: WorkflowDefinition = {
       id: 'loop-test',

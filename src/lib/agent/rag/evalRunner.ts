@@ -38,11 +38,18 @@ function round4(n: number): number {
   return Math.round(n * 10_000) / 10_000;
 }
 
-function chunkMatchesExpected(text: string, expected: readonly string[]): number {
-  if (expected.length === 0) return 0;
-  const lower = text.toLowerCase();
-  const matched = expected.filter((term) => lower.includes(term)).length;
-  return matched / expected.length;
+function normalizeEvalText(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function expectedTermPattern(term: string): RegExp {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const word = String.raw`[\p{L}\p{N}_]`;
+  const start = /^[\p{L}\p{N}_]/u.test(term) ? `(?<!${word})` : '';
+  const end = /[\p{L}\p{N}_]$/u.test(term) ? `(?!${word})` : '';
+  const numberStart = /^\d/.test(term) ? String.raw`(?<!\d[.,])` : '';
+  const numberEnd = /\d$/.test(term) ? String.raw`(?![.,]\d)` : '';
+  return new RegExp(`${start}${numberStart}${escaped}${numberEnd}${end}`, 'u');
 }
 
 function computeDcg(gains: readonly number[]): number {
@@ -78,14 +85,10 @@ export function runGoldenEvaluation(
     };
   }
 
-  const safeTopK = Math.max(1, Math.floor(topK));
+  const safeTopK = Number.isFinite(topK) ? Math.max(1, Math.floor(topK)) : 5;
   const outcomes: EvalCaseOutcome[] = cases.map((tc) => {
     const retrieval = retrieveChunksForQuery(chunks, tc.question, safeTopK);
-    const contextText = retrieval.chunks
-      .map((c) => c.text)
-      .join('\n')
-      .toLowerCase();
-    const expected = tc.expectedTerms.map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const expected = [...new Set(tc.expectedTerms.map(normalizeEvalText).filter(Boolean))];
     if (expected.length === 0) {
       return {
         id: tc.id,
@@ -103,19 +106,27 @@ export function runGoldenEvaluation(
       };
     }
 
-    const matched = expected.filter((term) => contextText.includes(term));
-    const missing = expected.filter((term) => !contextText.includes(term));
-    const recallScore = Math.round((matched.length / expected.length) * 100);
-    const hit = recallScore >= 50;
+    const patterns = expected.map(expectedTermPattern);
+    const matchingTerms = (text: string) => {
+      const normalized = normalizeEvalText(text);
+      return expected.filter((_, index) => patterns[index].test(normalized));
+    };
+    const retrievedMatches = retrieval.chunks.map((chunk) => matchingTerms(chunk.text));
+    const coveredTerms = new Set(retrievedMatches.flat());
+    const matched = expected.filter((term) => coveredTerms.has(term));
+    const missing = expected.filter((term) => !coveredTerms.has(term));
+    const recall = matched.length / expected.length;
+    const recallScore = Math.round(recall * 100);
+    const hit = recall >= 0.5;
 
     // Per-chunk graded relevance (0..1) for MRR, corpus-level nDCG@k, and Context Precision
-    const gains = retrieval.chunks.map((c) => chunkMatchesExpected(c.text, expected));
+    const gains = retrievedMatches.map((terms) => terms.length / expected.length);
     const firstRelevantIdx = gains.findIndex((g) => g >= 0.5);
     const reciprocalRank = firstRelevantIdx >= 0 ? round4(1 / (firstRelevantIdx + 1)) : 0;
 
     const dcg = computeDcg(gains);
     const corpusIdealGains = chunks
-      .map((c) => chunkMatchesExpected(c.text, expected))
+      .map((c) => matchingTerms(c.text).length / expected.length)
       .sort((a, b) => b - a)
       .slice(0, safeTopK);
     const idcg = computeDcg(corpusIdealGains);

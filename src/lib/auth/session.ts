@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { TierKey, UserPlan, UserRole } from '@/types';
 import { resolveTier } from '@/data/quotas';
-import { accountDeletionRef } from '@/lib/account/deletion';
+import { accountDeletionRef } from '@/lib/account/deletionMarker';
 import { isBootstrapAdmin, resolveAccountRole } from '@/lib/auth/adminRole';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 

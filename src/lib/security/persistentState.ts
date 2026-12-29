@@ -77,7 +77,10 @@ export async function writePersistentJson(
         signal: AbortSignal.timeout(1500),
       });
       if (res.ok) {
-        return { ok: true, backend: 'redis' };
+        const rows = (await res.json()) as Array<{ result?: string; error?: unknown }> | null;
+        if (Array.isArray(rows) && rows[0]?.result === 'OK' && !rows[0]?.error) {
+          return { ok: true, backend: 'redis' };
+        }
       }
       if (failClosed && isProductionLike()) return { ok: false };
     } catch {

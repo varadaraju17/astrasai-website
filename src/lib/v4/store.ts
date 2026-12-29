@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase/admin';
+import { canAccessProjectResource } from '@/lib/v4/projectExport';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import {
   normalizeMemoryFactKey,
@@ -97,6 +98,35 @@ export async function getProjectById(projectId: string): Promise<ProjectRecord |
   return snap.exists ? (snap.data() as ProjectRecord) : null;
 }
 
+function canUseProject(
+  project: ProjectRecord | null,
+  workspaceId: string,
+  userId: string
+): boolean {
+  return Boolean(
+    project &&
+    canAccessProjectResource({
+      projectWorkspaceId: project.workspaceId,
+      userWorkspaceIds: [workspaceId],
+      actorUid: userId,
+      ownerUid: project.createdBy,
+      visibility: project.visibility,
+    })
+  );
+}
+
+/** Call after authorizing the workspace, when one is present. */
+export async function canUseProjectLink(params: {
+  projectId?: string;
+  workspaceId?: string;
+  userId: string;
+}): Promise<boolean> {
+  if (!params.projectId) return true;
+  if (!params.workspaceId || params.projectId.includes('/')) return false;
+  const project = await getProjectById(params.projectId);
+  return canUseProject(project, params.workspaceId, params.userId);
+}
+
 export async function deleteProject(projectId: string): Promise<boolean> {
   const db = getAdminDb();
   if (!db) return false;
@@ -144,6 +174,31 @@ export async function getConversationById(
   return snap.exists ? (snap.data() as ConversationRecord) : null;
 }
 
+async function filterProjectLinkedRecords<T extends { projectId?: string }>(
+  records: T[],
+  workspaceId: string | undefined,
+  userId: string
+): Promise<T[]> {
+  const projectIds = [
+    ...new Set(
+      records.flatMap(({ projectId }) => (projectId && !projectId.includes('/') ? [projectId] : []))
+    ),
+  ];
+  const db = getAdminDb();
+  const projects = new Map<string, ProjectRecord>();
+  if (workspaceId && db && projectIds.length) {
+    const linked = await db.getAll(...projectIds.map((id) => db.collection('projects').doc(id)));
+    for (const doc of linked) {
+      if (doc.exists) projects.set(doc.id, doc.data() as ProjectRecord);
+    }
+  }
+  return records.filter(
+    ({ projectId }) =>
+      !projectId ||
+      Boolean(workspaceId && canUseProject(projects.get(projectId) ?? null, workspaceId, userId))
+  );
+}
+
 export async function listConversations(params: {
   userId: string;
   workspaceId?: string;
@@ -157,10 +212,15 @@ export async function listConversations(params: {
     ? db.collection('conversations').where('workspaceId', '==', params.workspaceId)
     : db.collection('conversations').where('userId', '==', params.userId);
   const snap = await baseQuery.limit(cap).get();
-  return snap.docs
-    .map((d) => d.data() as ConversationRecord)
-    .filter((c) => (!params.projectId ? true : c.projectId === params.projectId))
-    .sort((a, b) => toIso(b.updatedAt).localeCompare(toIso(a.updatedAt)));
+  const scoped = snap.docs
+    .map((doc) => doc.data() as ConversationRecord)
+    .filter((conversation) => {
+      if ((conversation.workspaceId || undefined) !== params.workspaceId) return false;
+      return !params.projectId || conversation.projectId === params.projectId;
+    });
+
+  const visible = await filterProjectLinkedRecords(scoped, params.workspaceId, params.userId);
+  return visible.sort((a, b) => toIso(b.updatedAt).localeCompare(toIso(a.updatedAt)));
 }
 
 export async function appendConversationMessage(params: {
@@ -363,12 +423,21 @@ export async function listAgentMemories(params: {
     : db.collection('agent_memories').where('ownerUid', '==', params.ownerUid);
   const snap = await baseQuery.limit(cap).get();
   const nowIso = new Date().toISOString();
-  return snap.docs
-    .map((d) => d.data() as AgentMemoryRecord)
-    .filter((m) => (!m.expiresAt ? true : m.expiresAt > nowIso))
-    .filter((m) => (!params.projectId ? true : m.projectId === params.projectId))
-    .filter((m) => (!params.agentId ? true : m.agentId === params.agentId))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const scoped = snap.docs
+    .map((doc) => doc.data() as AgentMemoryRecord)
+    .filter((memory) => {
+      if ((memory.workspaceId || undefined) !== params.workspaceId) return false;
+      if (memory.expiresAt && memory.expiresAt <= nowIso) return false;
+      if ((memory.projectId || undefined) !== params.projectId) return false;
+      if ((memory.agentId || undefined) !== params.agentId) return false;
+      return (
+        memory.scope === 'workspace' ||
+        memory.scope === 'project' ||
+        memory.ownerUid === params.ownerUid
+      );
+    });
+  const visible = await filterProjectLinkedRecords(scoped, params.workspaceId, params.ownerUid);
+  return visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function deleteAgentMemory(memoryId: string): Promise<boolean> {

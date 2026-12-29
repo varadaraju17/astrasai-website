@@ -38,12 +38,12 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
           'Unified conversational workspace with projects, Brain routing & consented memory.',
       },
       {
-        id: 'playground',
-        label: 'AI Playground',
-        href: '/workspace/playground',
-        status: 'beta',
+        id: 'knowledge-hub',
+        label: 'Knowledge Hub',
+        href: '/tools/rag-sandbox',
+        status: 'live',
         phase: 'Phase 2',
-        description: 'Multi-model comparison, sampling controls, JSON mode & confidential gate.',
+        description: 'Hybrid BM25 + vector RAG, citations, ACL tags, and embeddable widgets.',
       },
       {
         id: 'agent-studio',
@@ -62,14 +62,6 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
         description: 'React Flow DAG builder with 16 nodes, retries, checkpoints & trace overlay.',
       },
       {
-        id: 'knowledge-hub',
-        label: 'Knowledge Hub',
-        href: '/tools/rag-sandbox',
-        status: 'live',
-        phase: 'Phase 2',
-        description: 'Hybrid BM25 + vector RAG, citations, ACL tags, and embeddable widgets.',
-      },
-      {
         id: 'document-intelligence',
         label: 'Doc Studio',
         href: '/tools/doc-studio',
@@ -81,8 +73,16 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
   },
   {
     id: 'developer',
-    title: 'Developer Tools',
+    title: 'Advanced tools',
     items: [
+      {
+        id: 'playground',
+        label: 'AI Playground',
+        href: '/workspace/playground',
+        status: 'beta',
+        phase: 'Phase 2',
+        description: 'Multi-model comparison, sampling controls, JSON mode & confidential gate.',
+      },
       {
         id: 'evaluation-studio',
         label: 'Evals',
@@ -123,7 +123,7 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
     items: [
       {
         id: 'team-management',
-        label: 'Team & RBAC',
+        label: 'Team & access',
         href: '/workspace/team',
         status: 'beta',
         phase: 'Phase 1',

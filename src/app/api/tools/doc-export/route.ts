@@ -156,7 +156,7 @@ export async function POST(req: Request) {
       method: 'POST',
       headers,
       body: JSON.stringify({ format, document }),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
     });
     logEvent({
       event: 'doc_export',
@@ -166,6 +166,14 @@ export async function POST(req: Request) {
       meta: { format, httpStatus: upstream.status },
     });
     if (!upstream.ok || !upstream.body) {
+      await upstream.body?.cancel().catch(() => {});
+      const retryAfter = upstream.headers.get('retry-after');
+      if (upstream.status === 503 && retryAfter && /^\d{1,3}$/.test(retryAfter)) {
+        return NextResponse.json(
+          { error: 'Document exports are busy. Try again shortly.' },
+          { status: 503, headers: { 'Retry-After': retryAfter, 'X-Request-Id': requestId } }
+        );
+      }
       return NextResponse.json(
         { error: 'Could not generate that file format right now. Try CSV or Markdown.' },
         { status: 502, headers: { 'X-Request-Id': requestId } }

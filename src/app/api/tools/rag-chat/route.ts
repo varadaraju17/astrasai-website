@@ -1,3 +1,4 @@
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
   recordProviderTokens,
-  reserveProviderCall,
+  reserveModelCall,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
@@ -296,11 +297,14 @@ export async function POST(req: Request) {
 
   const userPrompt = `<sources>\n${contextBlock}\n</sources>\n\n<question>\n${sanitizedQuestion}\n</question>`;
   const wantStream = parsed.data.stream;
+  const maxOutputTokens = 550;
+  const estimatedTokens = estimateTokenCount(systemPrompt + userPrompt) + maxOutputTokens;
 
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
   if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    const budget = await reserveProviderCall('groq', req.signal, 1, {
-      model: 'openai/gpt-oss-20b',
+    const budget = await reserveModelCall('groq', 'openai/gpt-oss-20b', {
+      signal: req.signal,
+      estimatedTokens,
     });
     if (budget.ok) {
       try {
@@ -313,12 +317,12 @@ export async function POST(req: Request) {
               { role: 'system', content: systemPrompt },
               { role: 'user', content: userPrompt },
             ],
-            max_tokens: 550,
+            max_tokens: maxOutputTokens,
             temperature: 0.1,
             stream: wantStream,
             ...(wantStream ? { stream_options: { include_usage: true } } : {}),
           }),
-          signal: AbortSignal.timeout(18_000),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(18_000)]),
         });
 
         if (!res.ok) {
@@ -334,14 +338,22 @@ export async function POST(req: Request) {
                   completion_tokens?: number;
                   total_tokens?: number;
                 };
+                x_groq?: {
+                  usage?: {
+                    prompt_tokens?: number;
+                    completion_tokens?: number;
+                    total_tokens?: number;
+                  };
+                };
               };
+              const usage = json.usage ?? json.x_groq?.usage;
               return {
                 delta: json.choices?.[0]?.delta?.content ?? '',
-                usage: json.usage
+                usage: usage
                   ? {
-                      prompt: Number(json.usage.prompt_tokens || 0),
-                      completion: Number(json.usage.completion_tokens || 0),
-                      total: Number(json.usage.total_tokens || 0),
+                      prompt: Number(usage.prompt_tokens || 0),
+                      completion: Number(usage.completion_tokens || 0),
+                      total: Number(usage.total_tokens || 0),
                     }
                   : undefined,
               };
@@ -385,8 +397,9 @@ export async function POST(req: Request) {
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    const budget = await reserveProviderCall('gemini', req.signal, 1, {
-      model: 'gemini-3.5-flash-lite',
+    const budget = await reserveModelCall('gemini', 'gemini-3.5-flash-lite', {
+      signal: req.signal,
+      estimatedTokens,
     });
     if (budget.ok) {
       try {
@@ -399,9 +412,9 @@ export async function POST(req: Request) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: { maxOutputTokens: 550, temperature: 0.1 },
+            generationConfig: { maxOutputTokens, temperature: 0.1 },
           }),
-          signal: AbortSignal.timeout(18_000),
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(18_000)]),
         });
 
         if (!res.ok) {

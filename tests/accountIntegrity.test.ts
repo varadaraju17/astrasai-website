@@ -92,6 +92,7 @@ describe('account deletion', () => {
       runTransaction: (work: (transaction: unknown) => Promise<void>) =>
         work({
           getAll: async () => [{ exists: true }, { exists: marked }],
+          get: async () => ({ empty: true, docs: [] }),
           update: () => order.push('blocked'),
           create: mark,
         }),

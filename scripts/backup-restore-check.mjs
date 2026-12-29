@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /**
  * Zero-cost local backup & restore integrity verifier for Astras AI V4.0 JSON exports.
@@ -43,8 +43,8 @@ export function verifyAndRestoreSnapshotBundle(bundle) {
   return { ok: true, totalRecords };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const conceptsPath = path.resolve(process.cwd(), 'docs/concepts-160.json');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const conceptsPath = new URL('../docs/concepts-160.json', import.meta.url);
   const raw = JSON.parse(fs.readFileSync(conceptsPath, 'utf8'));
   const bundle = createSnapshotBundle({ concepts: raw.concepts ?? [] });
   const verified = verifyAndRestoreSnapshotBundle(bundle);

@@ -44,7 +44,7 @@ const INTENT_RULES: IntentRule[] = [
     intent: 'seo_audit',
     pattern:
       /\b(?:seo|meta\s+tags?|canonical|sitemap|robots\.txt|lighthouse|website\s+audit|page\s+speed|url)\b/i,
-    templateId: 'seo-researcher',
+    templateId: 'seo-research-assistant',
     tools: ['audit_seo_html'],
     reason: 'Matched SEO/website audit objective; routing to zero-token SEO & URL analyzers first.',
   },
@@ -52,7 +52,7 @@ const INTENT_RULES: IntentRule[] = [
     intent: 'invoice_audit',
     pattern:
       /\b(?:invoice|gst|reconcil|spreadsheet|csv|ledger|billing\s+audit|line\s+items?|tax\s+audit)\b/i,
-    templateId: 'doc-analyst',
+    templateId: 'document-analysis',
     tools: ['audit_invoice_csv', 'search_supplied_text'],
     reason:
       'Matched invoice/tabular reconciliation objective; routing to deterministic invoice CSV auditor.',
@@ -61,7 +61,7 @@ const INTENT_RULES: IntentRule[] = [
     intent: 'claim_verification',
     pattern:
       /\b(?:verify\s+claims?|fact[\s-]?check|citation|hallucinat|evidence\s+check|compare\s+documents?)\b/i,
-    templateId: 'business-researcher',
+    templateId: 'business-research',
     tools: ['extract_claim_evidence', 'search_supplied_text'],
     reason: 'Matched evidence/claim verification objective; routing to Claim Evidence Kit + BM25.',
   },
@@ -69,7 +69,7 @@ const INTENT_RULES: IntentRule[] = [
     intent: 'rag_qa',
     pattern:
       /\b(?:knowledge\s+base|rag|policy|from\s+my\s+docs?|uploaded\s+files?|handbook|sop)\b/i,
-    templateId: 'knowledge-assistant',
+    templateId: 'knowledge-base-assistant',
     tools: ['search_supplied_text', 'extract_claim_evidence'],
     reason: 'Matched knowledge-base Q&A objective; routing to grounded hybrid retrieval.',
   },
@@ -78,7 +78,7 @@ const INTENT_RULES: IntentRule[] = [
     pattern:
       /\b(?:marketing|campaign|ad\s+copy|social\s+post|brand\s+voice|launch\s+plan|email\s+sequence)\b/i,
     templateId: 'marketing-strategist',
-    tools: ['search_supplied_text'],
+    tools: ['extract_claim_evidence'],
     reason: 'Matched marketing/campaign objective; routing to Marketing Strategist.',
   },
   {
@@ -332,11 +332,11 @@ export function classifyBrainIntent(
   const matched = INTENT_RULES.find((r) => r.pattern.test(trimmed));
 
   const intent: BrainIntentId = matched?.intent ?? 'general_agent';
-  const templateId = matched?.templateId ?? 'business-researcher';
+  const templateId = matched?.templateId ?? 'business-research';
   const selectedTemplate = AGENT_TEMPLATES.find((t) => t.id === templateId) ?? AGENT_TEMPLATES[0];
 
   const candidateTools = (matched?.tools ?? selectedTemplate.allowedTools).filter(
-    (id) => getRegisteredTool(id) !== null
+    (id) => selectedTemplate.allowedTools.includes(id) && getRegisteredTool(id) !== null
   );
 
   const clarificationQuestions: string[] = [];

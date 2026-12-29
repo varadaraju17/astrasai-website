@@ -100,7 +100,7 @@ export async function runOrchestratedTask(
   let totalTokensUsed = 0;
 
   const maxSteps = Math.min(4, Math.max(1, input.agent.maxSteps));
-  const tokenBudget = Math.min(6_000, Math.max(256, input.agent.tokenBudget));
+  let tokenBudget = Math.min(6_000, Math.max(256, input.agent.tokenBudget));
 
   let compacted = '';
   let truncated = false;
@@ -250,6 +250,7 @@ export async function runOrchestratedTask(
     truncated = ckpt.truncated;
     verificationSources = ckpt.verificationSources;
     totalTokensUsed = ckpt.totalTokensUsed;
+    tokenBudget = ckpt.tokenBudget;
     // Restore original immutable checkpoint values (never trust modified POST body on resume).
     effectiveTask = ckpt.task;
     effectiveAgentName = ckpt.agentName;
@@ -505,7 +506,8 @@ export async function runOrchestratedTask(
 
   const estimatedPromptTokens =
     estimateTokenCount(promptBody) + estimateTokenCount(safeInstructions);
-  if (estimatedPromptTokens + 128 > tokenBudget) {
+  const remainingTokens = tokenBudget - totalTokensUsed - estimatedPromptTokens;
+  if (remainingTokens < 128) {
     const checkpoint: OrchestratorCheckpoint = {
       runId,
       agentName: effectiveAgentName,
@@ -531,7 +533,7 @@ export async function runOrchestratedTask(
     };
   }
 
-  const maxOutputTokens = Math.min(1_024, Math.max(128, tokenBudget - estimatedPromptTokens));
+  const maxOutputTokens = Math.min(1_024, remainingTokens);
   const llmRes = await executeGatewayChat({
     prompt: promptBody,
     systemPrompt: safeInstructions,

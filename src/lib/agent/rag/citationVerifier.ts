@@ -16,27 +16,60 @@ const DATE_RE = new RegExp(
   'gi'
 );
 
-const CURRENCY_AND_PCT_RE =
-  /(?:[₹$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\b(?:INR|Rs\.?|USD|EUR|GBP)\s?\d[\d,]*(?:\.\d{1,2})?|\b\d+(?:\.\d{1,2})?%)/gi;
+const NUMBER_PATTERN = String.raw`\d+(?:,\d+)*(?:\.\d+)?`;
+const CURRENCY_AND_PCT_RE = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_.+-])(?:(?<sign>[+-]?)(?<currency>[₹$€£]|INR|Rs\.?|USD|EUR|GBP)\s*(?<amount>[+-]?${NUMBER_PATTERN})(?![\p{L}\p{N}_]|[.,]\d)|(?<percent>[+-]?${NUMBER_PATTERN})\s*%)`,
+  'giu'
+);
+const UNIT_QUANTITY_RE = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_.,+-])([+-]?${NUMBER_PATTERN})\s+(days?|weeks?|months?|seats?|users?)\b`,
+  'giu'
+);
 
-const UNIT_QUANTITY_RE = /\b(\d[\d,]*(?:\.\d+)?)\s+(days?|weeks?|months?|seats?|users?)\b/gi;
+const CURRENCY_ALIASES: Record<string, string> = {
+  '₹': 'inr',
+  rs: 'inr',
+  'rs.': 'inr',
+  $: 'usd',
+  '€': 'eur',
+  '£': 'gbp',
+};
+const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function normalizeTextForDigits(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/(\d),(\d)/g, '$1$2')
-    .replace(/\s+/g, ' ');
+function normalizeNumber(token: string): string {
+  const negative = token.startsWith('-');
+  const [whole, fraction = ''] = token.replace(/^[+-]|,/g, '').split('.');
+  const digits = whole.replace(/^0+(?=\d)/, '');
+  const decimals = fraction.replace(/0+$/, '');
+  const sign = negative && (digits !== '0' || decimals) ? '-' : '';
+  return `${sign}${digits}${decimals ? `.${decimals}` : ''}`;
 }
 
-function containsExactNumber(haystack: string, rawNum: string): boolean {
-  const num = rawNum.replace(/,/g, '').trim();
-  if (!num) return true;
-  const re = new RegExp(`(?<!\\d)${escapeRegExp(num)}(?!\\d)`);
-  return re.test(haystack);
+function extractAmounts(text: string): Map<string, string> {
+  const amounts = new Map<string, string>();
+  for (const match of text.matchAll(CURRENCY_AND_PCT_RE)) {
+    const { sign, currency, amount, percent } = match.groups!;
+    if (percent) {
+      amounts.set(`%:${normalizeNumber(percent)}`, match[0]);
+    } else {
+      const marker = currency.toLowerCase();
+      const unit = CURRENCY_ALIASES[marker] ?? marker;
+      amounts.set(`${unit}:${normalizeNumber(sign + amount)}`, match[0]);
+    }
+  }
+  return amounts;
+}
+
+function extractQuantities(text: string): Map<string, string> {
+  const quantities = new Map<string, string>();
+  for (const [raw, amount, unit] of text.matchAll(UNIT_QUANTITY_RE)) {
+    quantities.set(`${normalizeNumber(amount)} ${unit.toLowerCase().replace(/s$/, '')}`, raw);
+  }
+  return quantities;
 }
 
 /**
@@ -53,7 +86,6 @@ export function verifyAnswerCitations(
     .map((s) => s.text)
     .join('\n')
     .toLowerCase();
-  const combinedDigits = normalizeTextForDigits(combinedText);
 
   // 1) Validate inline [Source #N], [Source #1, #2], and CJK-bracketed 【Source #N】 references
   const citeRe = /[\[【]Source\s*#?(\d+(?:\s*,\s*#?\d+)*)[\]】]/gi;
@@ -64,9 +96,9 @@ export function verifyAnswerCitations(
     const ids = match[1]
       .split(',')
       .map((part) => Number(part.replace(/[^0-9]/g, '')))
-      .filter((n) => Number.isInteger(n) && n > 0);
+      .filter(Number.isInteger);
     for (const id of ids) {
-      if (sourceMap.has(id)) verifiedCitations.add(id);
+      if (Number.isSafeInteger(id) && id > 0 && sourceMap.has(id)) verifiedCitations.add(id);
       else invalidCitations.add(id);
     }
   }
@@ -79,34 +111,24 @@ export function verifyAnswerCitations(
           .join('\n')
           .toLowerCase()
       : combinedText;
-  const citedDigits =
-    verifiedCitations.size > 0 ? normalizeTextForDigits(citedTexts) : combinedDigits;
-
   const unsupportedClaims: string[] = [];
 
   // 2) Verify email addresses exist in cited sources
-  const emails = Array.from(
-    new Set(answer.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) ?? [])
-  );
+  const emails = new Set(answer.toLowerCase().match(EMAIL_RE) ?? []);
+  const citedEmails = new Set(citedTexts.match(EMAIL_RE) ?? []);
   for (const email of emails) {
-    if (!citedTexts.includes(email.toLowerCase())) {
+    if (!citedEmails.has(email)) {
       unsupportedClaims.push(`Email not found in cited sources: ${email}`);
     }
   }
 
   // 3) Verify currency figures (₹, $, €, £, INR, Rs., USD, EUR, GBP) and percentages with word boundaries
-  const moneyAndPct = Array.from(new Set(answer.match(CURRENCY_AND_PCT_RE) ?? []));
-  for (const rawToken of moneyAndPct) {
-    const numMatch = rawToken.match(/\d[\d,]*(?:\.\d{1,2})?/);
-    if (!numMatch) continue;
-    const isPct = rawToken.endsWith('%');
-    const numericPart = numMatch[0].replace(/,/g, '');
-    const found = isPct
-      ? new RegExp(`(?<!\\d)${escapeRegExp(numericPart)}\\s*%`).test(citedDigits)
-      : containsExactNumber(citedDigits, numericPart);
-    if (!found) {
+  const moneyAndPct = extractAmounts(answer);
+  const citedMoneyAndPct = extractAmounts(citedTexts);
+  for (const [key, rawToken] of moneyAndPct) {
+    if (!citedMoneyAndPct.has(key)) {
       unsupportedClaims.push(
-        `${isPct ? 'Percentage' : 'Amount'} not found in cited sources: ${rawToken}`
+        `${key.startsWith('%:') ? 'Percentage' : 'Amount'} not found in cited sources: ${rawToken}`
       );
     }
   }
@@ -130,26 +152,19 @@ export function verifyAnswerCitations(
   }
 
   // 6) Verify bare prose quantities associated with key units (days, weeks, months, seats, users)
-  const unitQuantities = new Set<string>();
-  UNIT_QUANTITY_RE.lastIndex = 0;
-  let unitMatch: RegExpExecArray | null;
-  while ((unitMatch = UNIT_QUANTITY_RE.exec(answer)) !== null) {
-    const numPart = unitMatch[1].replace(/,/g, '');
-    const unitRaw = unitMatch[2].toLowerCase().replace(/s$/, '');
-    const key = `${numPart} ${unitRaw}`;
-    if (unitQuantities.has(key)) continue;
-    unitQuantities.add(key);
-    const unitPattern = new RegExp(`(?<!\\d)${escapeRegExp(numPart)}\\s+${unitRaw}s?\\b`, 'i');
-    if (!unitPattern.test(citedDigits)) {
-      unsupportedClaims.push(`Quantity not found in cited sources: ${unitMatch[0]}`);
+  const unitQuantities = extractQuantities(answer);
+  const citedQuantities = extractQuantities(citedTexts);
+  for (const [key, rawToken] of unitQuantities) {
+    if (!citedQuantities.has(key)) {
+      unsupportedClaims.push(`Quantity not found in cited sources: ${rawToken}`);
     }
   }
 
   const totalChecks =
     verifiedCitations.size +
     invalidCitations.size +
-    emails.length +
-    moneyAndPct.length +
+    emails.size +
+    moneyAndPct.size +
     invCodes.length +
     dates.length +
     unitQuantities.size;

@@ -24,7 +24,6 @@ import {
   readProviderUsage,
 } from '@/lib/ai/telemetry';
 import { requireActiveUser } from '@/lib/auth/authorize';
-import { getAdminDb } from '@/lib/firebase/admin';
 import { computeTtftMs, recordGatewayLatencySample } from '@/lib/observability/metrics';
 import {
   forbiddenOriginResponse,
@@ -42,6 +41,7 @@ import {
   tripModelCooldown,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 import type { TokenUsage } from '@/types';
 
@@ -63,7 +63,12 @@ const gatewayStreamSchema = z.object({
   jsonMode: z.boolean().optional().default(false),
   confidentialOnly: z.boolean().optional().default(false),
   isConfidential: z.boolean().optional().default(false),
-  workspaceId: z.string().trim().min(1).max(80).optional(),
+  workspaceId: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[\w-]+$/)
+    .optional(),
   aclTag: z.string().trim().min(1).max(80).optional(),
   cacheTtlSeconds: z.number().int().min(0).max(86_400).optional(),
 });
@@ -105,7 +110,7 @@ function sseResponse(
     status: 200,
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'no-store, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
       'X-Cache': cacheStatus,
@@ -211,7 +216,7 @@ async function openUpstreamStream(params: {
 function extractStreamDelta(
   provider: GatewayModelSpec['provider'],
   payload: string
-): { delta: string; usage?: TokenUsage; done: boolean } {
+): { delta: string; usage?: TokenUsage; done: boolean; finished?: boolean } {
   if (payload === '[DONE]') return { delta: '', done: true };
   const frame = JSON.parse(payload) as UpstreamFrame & { response?: string };
   if (frame.error) throw new Error('Upstream provider stream error');
@@ -231,7 +236,8 @@ function extractStreamDelta(
   const usage = readProviderUsage(frame.usage ?? frame.x_groq?.usage, COMPLETION_USAGE_FIELDS);
   const delta = frame.choices?.[0]?.delta?.content ?? '';
   const finishReason = frame.choices?.[0]?.finish_reason;
-  return { delta, usage, done: finishReason === 'stop' || finishReason === 'length' };
+  // Compatible providers can deliver usage in a separate frame after finish_reason.
+  return { delta, usage, done: false, finished: Boolean(finishReason) };
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -266,10 +272,13 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   let effectiveConfidential = Boolean(parsed.data.confidentialOnly || parsed.data.isConfidential);
-  if (parsed.data.workspaceId && getAdminDb()) {
+  if (parsed.data.workspaceId) {
     const summary = await getWorkspaceForMember(parsed.data.workspaceId, auth.user.uid, isAdmin);
     if (!summary) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (!isRoleAtLeast(summary.role, 'editor')) {
+      return NextResponse.json({ error: 'Workspace editor role required.' }, { status: 403 });
     }
     effectiveConfidential =
       effectiveConfidential || Boolean(summary.workspace.quota?.confidentialOnly);
@@ -339,25 +348,32 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const requestId = getRequestId(req);
-  const aclTag =
-    parsed.data.aclTag ?? (parsed.data.workspaceId ? 'public' : `user:${auth.user.uid}`);
+  const { temperature = 0.4, topP = 0.95, maxTokens = 1_024 } = parsed.data;
+  const cacheTtlSeconds = parsed.data.cacheTtlSeconds ?? 600;
   const cacheParams = {
     workspaceId: parsed.data.workspaceId ?? null,
-    aclTag,
+    aclTag: `user:${encodeURIComponent(auth.user.uid)}`,
     modelId: selection.selected.id,
     query: safePrompt,
     systemPrompt: safeSystem,
     jsonMode,
+    promptVersion: `stream-v2/${promptSpec?.version ?? 'default'}/${temperature}/${topP}/${maxTokens}`,
   };
 
   if (req.signal.aborted) {
     return NextResponse.json({ error: 'Request aborted.' }, { status: 499 });
   }
 
-  const cached = await getSemanticCache<CachedStreamPayload>(cacheParams, {
-    confidentialOnly: effectiveConfidential,
-    signal: req.signal,
-  });
+  const cached =
+    cacheTtlSeconds > 0
+      ? await getSemanticCache<CachedStreamPayload>(cacheParams, {
+          confidentialOnly: effectiveConfidential,
+          signal: req.signal,
+        })
+      : null;
+  if (req.signal.aborted) {
+    return NextResponse.json({ error: 'Request aborted.' }, { status: 499 });
+  }
   if (cached) {
     const cachedStream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -396,10 +412,6 @@ export async function POST(req: Request): Promise<Response> {
     return sseResponse(cachedStream, requestId, 'HIT');
   }
 
-  const temperature = Math.min(1.5, Math.max(0, parsed.data.temperature ?? 0.4));
-  const topP = Math.min(1, Math.max(0.05, parsed.data.topP ?? 0.95));
-  const maxTokens = Math.min(2_048, Math.max(64, Math.floor(parsed.data.maxTokens ?? 1_024)));
-  const cacheTtlSeconds = parsed.data.cacheTtlSeconds ?? 600;
   const candidates = selection.ranked.map((r) => r.spec);
   const streamAbort = new AbortController();
 
@@ -441,7 +453,7 @@ export async function POST(req: Request): Promise<Response> {
           let fullText = '';
           let deltaIndex = 0;
           let usage: TokenUsage | undefined;
-          let metaSent = false;
+          let finished = false;
 
           const attemptSignal = AbortSignal.any([
             streamAbort.signal,
@@ -491,24 +503,25 @@ export async function POST(req: Request): Promise<Response> {
               continue;
             }
 
-            safeEnqueue({
-              type: 'meta',
-              requestId,
-              modelId: spec.id,
-              provider: spec.provider,
-              cached: false,
-              jsonMode,
-              costStatus: selection.costStatus,
-              actualCostUsd: selection.actualCostUsd,
-            });
-            metaSent = true;
-
             for await (const payload of readSseData(upstream.body)) {
               if (req.signal.aborted || streamAbort.signal.aborted) break;
               const chunk = extractStreamDelta(spec.provider, payload);
               if (chunk.usage) usage = { ...usage, ...chunk.usage };
+              finished ||= Boolean(chunk.finished || chunk.done);
               if (chunk.delta) {
-                if (firstTokenAtMs === null) firstTokenAtMs = Date.now();
+                if (firstTokenAtMs === null) {
+                  firstTokenAtMs = Date.now();
+                  safeEnqueue({
+                    type: 'meta',
+                    requestId,
+                    modelId: spec.id,
+                    provider: spec.provider,
+                    cached: false,
+                    jsonMode,
+                    costStatus: selection.costStatus,
+                    actualCostUsd: selection.actualCostUsd,
+                  });
+                }
                 fullText += chunk.delta;
                 safeEnqueue({ type: 'delta', text: chunk.delta, index: deltaIndex++ });
               }
@@ -525,13 +538,14 @@ export async function POST(req: Request): Promise<Response> {
             const promptTokens = usage?.promptTokens ?? 0;
             const completionTokens = usage?.completionTokens ?? 0;
             const totalTokens = usage?.totalTokens ?? promptTokens + completionTokens;
+            const completed = finished && Boolean(fullText);
 
             recordGatewayLatencySample(latencyMs);
             recordModelHealthSample({
               modelId: spec.id,
               latencyMs,
               ttftMs,
-              ok: Boolean(fullText),
+              ok: completed,
             });
             if (totalTokens > 0) {
               await recordProviderTokens(spec.provider, totalTokens, spec.model).catch(() => {});
@@ -542,11 +556,12 @@ export async function POST(req: Request): Promise<Response> {
               provider: spec.provider,
               model: spec.model,
               latencyMs,
-              ok: Boolean(fullText),
+              ok: completed,
+              ...(finished ? {} : { fallbackReason: 'incomplete_stream' }),
               usage,
             });
 
-            if (fullText) {
+            if (completed) {
               if (!effectiveConfidential && cacheTtlSeconds > 0) {
                 await setSemanticCache<CachedStreamPayload>(
                   { ...cacheParams, modelId: spec.id },
@@ -579,6 +594,7 @@ export async function POST(req: Request): Promise<Response> {
               safeClose();
               return;
             }
+            if (firstTokenAtMs !== null) break;
           } catch (err) {
             if (req.signal.aborted || streamAbort.signal.aborted) {
               safeClose();
@@ -595,7 +611,7 @@ export async function POST(req: Request): Promise<Response> {
               ok: false,
               fallbackReason: 'stream_error',
             });
-            if (metaSent || !isRetryableProviderError(err, undefined, req.signal)) {
+            if (firstTokenAtMs !== null || !isRetryableProviderError(err, undefined, req.signal)) {
               break;
             }
           }
@@ -604,7 +620,7 @@ export async function POST(req: Request): Promise<Response> {
         if (!req.signal.aborted && !streamAbort.signal.aborted) {
           safeEnqueue({
             type: 'error',
-            error: 'All eligible free-tier providers are temporarily unavailable.',
+            error: 'The AI response could not be completed. Please try again.',
             costStatus: selection.costStatus,
             actualCostUsd: selection.actualCostUsd,
           });

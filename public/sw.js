@@ -1,4 +1,5 @@
-const CACHE_NAME = 'astras-pwa-v1';
+const CACHE_PREFIX = 'astras-pwa-';
+const CACHE_NAME = `${CACHE_PREFIX}v1`;
 const OFFLINE_URL = '/offline';
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
@@ -22,7 +23,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
       .then(() => self.clients.claim())
   );

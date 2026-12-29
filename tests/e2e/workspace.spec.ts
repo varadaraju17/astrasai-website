@@ -44,6 +44,34 @@ test.describe('Enterprise Workspace E2E smoke suite', () => {
     await expect(page.locator('.workspace-surface')).toHaveAttribute('data-theme', 'dark');
   });
 
+  test('workspace overview keeps its main tasks reachable on mobile', async ({ page }) => {
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/workspace');
+      await expect(page.getByRole('link', { name: 'Open AI Chat' })).toHaveAttribute(
+        'href',
+        '/workspace/chat'
+      );
+      const shortcuts = page.getByRole('list', { name: 'Workspace shortcuts' });
+      await expect(shortcuts.getByRole('link', { name: /Search your knowledge/ })).toHaveAttribute(
+        'href',
+        '/tools/rag-sandbox'
+      );
+      await expect(shortcuts.getByRole('link', { name: /Build a workflow/ })).toHaveAttribute(
+        'href',
+        '/workspace/workflows'
+      );
+      const readiness = page.getByText('Current module readiness', { exact: true });
+      await readiness.press('Enter');
+      await expect(
+        page.locator('#module-status').getByRole('link', { name: 'Team & access' })
+      ).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true
+      );
+    }
+  });
+
   test('workspace & Sprint A/B/B2 protected APIs fail closed for unauthenticated guests', async ({
     request,
     baseURL,

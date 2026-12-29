@@ -184,7 +184,7 @@ describe('Phase 3 Bounded Orchestrator-Worker Engine', () => {
       },
     });
     expect(paused.status).toBe('awaiting_approval');
-    expect(paused.actualCostUsd).toBe(0);
+    expect(paused.actualCostUsd).toBeNull();
     expect(paused.steps.some((s) => s.role === 'deterministic_worker')).toBe(true);
     expect(paused.steps.some((s) => s.role === 'hitl_gate')).toBe(true);
 
@@ -199,12 +199,13 @@ describe('Phase 3 Bounded Orchestrator-Worker Engine', () => {
         tier: 'low',
         allowedTools: ['extract_claim_evidence'],
         maxSteps: 3,
-        tokenBudget: 2000,
+        tokenBudget: 6000,
         requiresApprovalForActions: true,
         confidentialOnly: false,
       },
     });
     expect(rejected.status).toBe('rejected');
+    expect(rejected.checkpoint.tokenBudget).toBe(paused.checkpoint.tokenBudget);
   });
 
   it('executes 0-token tools -> synthesis -> 0-token verifier with checkpoint snapshot', async () => {
@@ -240,7 +241,7 @@ describe('Phase 3 Bounded Orchestrator-Worker Engine', () => {
       },
     });
     expect(done.status).toBe('completed');
-    expect(done.actualCostUsd).toBe(0);
+    expect(done.actualCostUsd).toBeNull();
     expect(done.totalTokensUsed).toBe(140);
     expect(done.verification).toBeDefined();
     expect(done.checkpoint.status).toBe('completed');

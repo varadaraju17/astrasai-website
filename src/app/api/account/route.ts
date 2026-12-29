@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
-import { LastAdminDeletionError, deleteAccount } from '@/lib/account/deletion';
-import { SESSION_COOKIE_NAME, getOptionalAuthUser } from '@/lib/auth/session';
+import {
+  AccountOwnsWorkspaceError,
+  LastAdminDeletionError,
+  deleteAccount,
+} from '@/lib/account/deletion';
+import { SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { forbiddenOriginResponse, isAllowedOrigin, rateLimitedResponse } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
@@ -26,10 +30,40 @@ function readSessionCookie(cookieHeader: string | null): string | null {
 
 export async function DELETE(req: Request) {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
-  const user = await getOptionalAuthUser(req);
-  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  const db = getAdminDb();
+  const adminAuth = getAdminAuth();
+  if (!db || !adminAuth) {
+    return NextResponse.json({ error: 'Account deletion unavailable.' }, { status: 503 });
+  }
 
-  const limit = await checkRateLimit('account-delete', user.uid, 3, 3600);
+  // Verify the same fresh Firebase identity on initial requests and deletion retries.
+  const reauthError = () =>
+    NextResponse.json(
+      { error: 'For your security, please sign in again before deleting your account.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  let uid: string;
+  try {
+    const authorization = req.headers.get('authorization') ?? '';
+    const cookie = readSessionCookie(req.headers.get('cookie'));
+    const decoded = authorization.startsWith('Bearer ')
+      ? await adminAuth.verifyIdToken(authorization.slice(7).trim(), true)
+      : cookie
+        ? await adminAuth.verifySessionCookie(cookie, true)
+        : null;
+    if (
+      !decoded?.uid ||
+      typeof decoded.auth_time !== 'number' ||
+      Date.now() / 1000 - decoded.auth_time > MAX_REAUTH_AGE_SECONDS
+    ) {
+      return reauthError();
+    }
+    uid = decoded.uid;
+  } catch {
+    return reauthError();
+  }
+
+  const limit = await checkRateLimit('account-delete', uid, 3, 3600);
   if (!limit.ok) {
     return rateLimitedResponse(
       'Too many deletion attempts. Please try again later.',
@@ -37,44 +71,18 @@ export async function DELETE(req: Request) {
     );
   }
 
-  const db = getAdminDb();
-  const adminAuth = getAdminAuth();
-  if (!db || !adminAuth) {
-    return NextResponse.json({ error: 'Account deletion unavailable.' }, { status: 503 });
-  }
-
-  // Require recent authentication (<= 5 minutes) before irreversible account deletion.
-  let authTimeSeconds = 0;
   try {
-    const authHeader = req.headers.get('authorization') || '';
-    if (authHeader.startsWith('Bearer ')) {
-      const idToken = authHeader.slice(7).trim();
-      const decoded = await adminAuth.verifyIdToken(idToken, true);
-      authTimeSeconds = typeof decoded.auth_time === 'number' ? decoded.auth_time : 0;
-    } else {
-      const cookie = readSessionCookie(req.headers.get('cookie'));
-      if (cookie) {
-        const decoded = await adminAuth.verifySessionCookie(cookie, true);
-        authTimeSeconds = typeof decoded.auth_time === 'number' ? decoded.auth_time : 0;
-      }
-    }
-  } catch {
-    return NextResponse.json(
-      { error: 'For your security, please sign in again before deleting your account.' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
-
-  if (!authTimeSeconds || Date.now() / 1000 - authTimeSeconds > MAX_REAUTH_AGE_SECONDS) {
-    return NextResponse.json(
-      { error: 'For your security, please sign in again before deleting your account.' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
-
-  try {
-    await deleteAccount(db, adminAuth, user.uid);
+    await deleteAccount(db, adminAuth, uid);
   } catch (error) {
+    if (error instanceof AccountOwnsWorkspaceError) {
+      return NextResponse.json(
+        {
+          error:
+            'Resolve ownership of your workspaces and organizations before deleting your account.',
+        },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     if (error instanceof LastAdminDeletionError) {
       return NextResponse.json(
         { error: 'Cannot delete the last administrator account. Assign another admin first.' },

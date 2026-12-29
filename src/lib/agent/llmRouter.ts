@@ -1,3 +1,4 @@
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { z } from 'zod';
 import type { AgentSkillId } from '@/types';
 import {
@@ -10,7 +11,7 @@ import {
 import {
   isModelOnCooldown,
   recordProviderTokens,
-  reserveProviderCall,
+  reserveModelCall,
   tripModelCooldown,
 } from '@/lib/security/providerBudget';
 
@@ -88,11 +89,16 @@ export async function classifyIntentWithLlm(
       ? AbortSignal.any([callerSignal, AbortSignal.timeout(timeoutMs)])
       : AbortSignal.timeout(timeoutMs);
 
+  const maxOutputTokens = 256;
+  const estimatedTokens = estimateTokenCount(ROUTING_SYSTEM_PROMPT + snippet) + maxOutputTokens;
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey && groqKey !== 'your_groq_api_key_here') {
     const cooling = await isModelOnCooldown('groq', 'openai/gpt-oss-20b').catch(() => false);
     const budget = !cooling
-      ? await reserveProviderCall('groq', callerSignal, 1, { model: 'openai/gpt-oss-20b' })
+      ? await reserveModelCall('groq', 'openai/gpt-oss-20b', {
+          signal: callerSignal,
+          estimatedTokens,
+        })
       : null;
     if (budget?.ok) {
       const started = Date.now();
@@ -106,7 +112,7 @@ export async function classifyIntentWithLlm(
               { role: 'system', content: ROUTING_SYSTEM_PROMPT },
               { role: 'user', content: snippet },
             ],
-            max_tokens: 256,
+            max_tokens: maxOutputTokens,
             temperature: 0,
             response_format: { type: 'json_object' },
           }),
@@ -180,7 +186,10 @@ export async function classifyIntentWithLlm(
   if (geminiKey && geminiKey !== 'your_gemini_api_key_here' && !callerSignal?.aborted) {
     const cooling = await isModelOnCooldown('gemini', 'gemini-3.5-flash-lite').catch(() => false);
     const budget = !cooling
-      ? await reserveProviderCall('gemini', callerSignal, 1, { model: 'gemini-3.5-flash-lite' })
+      ? await reserveModelCall('gemini', 'gemini-3.5-flash-lite', {
+          signal: callerSignal,
+          estimatedTokens,
+        })
       : null;
     if (budget?.ok) {
       const started = Date.now();
@@ -198,7 +207,7 @@ export async function classifyIntentWithLlm(
                 },
               ],
               generationConfig: {
-                maxOutputTokens: 256,
+                maxOutputTokens,
                 temperature: 0,
                 responseMimeType: 'application/json',
               },

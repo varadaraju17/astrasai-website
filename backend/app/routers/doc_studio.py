@@ -3,13 +3,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from threading import BoundedSemaphore
 from typing import Awaitable, Callable, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from starlette.types import Message
 
+from app.core.blocking_work import WorkerBusyError, run_bounded_work
 from app.core.security import verify_internal_secret
 from app.services.doc_builders import (
     DocDocument,
@@ -22,6 +24,7 @@ from app.services.doc_builders import (
 
 MAX_DOC_REQUEST_BYTES = 2 * 1024 * 1024
 DOC_BUILD_TIMEOUT_SECONDS = 20.0
+_EXPORT_SLOTS = BoundedSemaphore(2)
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -30,6 +33,7 @@ class BoundedDocRoute(APIRoute):
         handle = super().get_route_handler()
 
         async def bounded(request: Request) -> Response:
+            verify_internal_secret(request.headers.get("X-Internal-Secret"))
             declared = request.headers.get("content-length", "").lstrip("0")
             if (
                 declared.isascii()
@@ -86,19 +90,26 @@ _BUILDERS = {
 }
 
 
-@router.post("/export-doc", dependencies=[Depends(verify_internal_secret)])
+@router.post("/export-doc")
 async def export_doc(payload: ExportDocRequest) -> Response:
     fmt = payload.format
     builder = _BUILDERS[fmt]
     try:
-        content = await asyncio.wait_for(
-            asyncio.to_thread(builder, payload.document),
+        content = await run_bounded_work(
+            lambda: builder(payload.document),
+            slots=_EXPORT_SLOTS,
             timeout=DOC_BUILD_TIMEOUT_SECONDS,
         )
+    except WorkerBusyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Document exports are busy. Try again shortly.",
+            headers={"Retry-After": "2"},
+        ) from exc
     except asyncio.TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Document generation timed out.") from exc
     except Exception as exc:  # pragma: no cover - defensive runtime guard
-        logger.exception("Document export failed for format=%s", fmt)
+        logger.warning("Document export failed for format=%s", fmt)
         raise HTTPException(status_code=500, detail="Failed to build document export.") from exc
 
     filename = f"{_safe_slug(payload.document.title)}.{fmt}"

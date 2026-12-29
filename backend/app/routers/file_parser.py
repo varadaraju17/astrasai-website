@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+from threading import BoundedSemaphore
 from typing import Awaitable, Callable
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.routing import APIRoute
 from starlette.responses import Response
 from starlette.types import Message
 
+from app.core.blocking_work import WorkerBusyError, run_bounded_work
 from app.core.security import verify_internal_secret
 from app.services.file_parser import (
     MAX_FILE_BYTES,
@@ -18,6 +20,7 @@ from app.services.file_parser import (
 
 MAX_MULTIPART_BYTES = MAX_FILE_BYTES + 256 * 1024
 PARSE_TIMEOUT_SECONDS = 20.0
+_PARSE_SLOTS = BoundedSemaphore(2)
 _UPLOAD_FILE = File(...)
 
 
@@ -26,6 +29,8 @@ class BoundedUploadRoute(APIRoute):
         handle = super().get_route_handler()
 
         async def bounded(request: Request) -> Response:
+            # FastAPI parses multipart fields before running endpoint dependencies.
+            verify_internal_secret(request.headers.get("X-Internal-Secret"))
             declared = request.headers.get("content-length", "").lstrip("0")
             if (
                 declared.isascii()
@@ -55,7 +60,7 @@ class BoundedUploadRoute(APIRoute):
 router = APIRouter(tags=["files"], route_class=BoundedUploadRoute)
 
 
-@router.post("/parse-file", dependencies=[Depends(verify_internal_secret)])
+@router.post("/parse-file")
 async def parse_uploaded_file(file: UploadFile = _UPLOAD_FILE) -> dict:
     filename = (file.filename or "").strip()
     lower = filename.lower()
@@ -78,10 +83,15 @@ async def parse_uploaded_file(file: UploadFile = _UPLOAD_FILE) -> dict:
         )
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(parser, raw),
-            timeout=PARSE_TIMEOUT_SECONDS,
+        result = await run_bounded_work(
+            lambda: parser(raw), slots=_PARSE_SLOTS, timeout=PARSE_TIMEOUT_SECONDS
         )
+    except WorkerBusyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="File parsing is busy. Try again shortly.",
+            headers={"Retry-After": "2"},
+        ) from exc
     except asyncio.TimeoutError as exc:
         raise HTTPException(status_code=504, detail="File parsing timed out.") from exc
     except HTTPException:

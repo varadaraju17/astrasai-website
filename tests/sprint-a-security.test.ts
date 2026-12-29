@@ -260,13 +260,13 @@ describe('Sprint A regression suite (F-01 through F-08)', () => {
     expect(ok?.status).toBe(200);
     const body = (await ok?.json()) as { currency: string; actualCostUsd: number | null };
     expect(body.currency).toBe('USD');
-    expect(body.actualCostUsd).toBe(0);
+    expect(body.actualCostUsd).toBeNull();
   });
 
-  // F-05: actualCostUsd is null (not hardcoded 0) when paid inference is enabled
-  it('F-05: returns null actualCostUsd when ALLOW_PAID_INFERENCE=true', () => {
+  // F-05: The provider policy cannot establish the amount actually billed.
+  it('F-05: leaves actual cost unknown in both inference policy modes', () => {
     vi.stubEnv('ALLOW_PAID_INFERENCE', 'false');
-    expect(resolveActualCostUsd()).toBe(0);
+    expect(resolveActualCostUsd()).toBeNull();
     vi.stubEnv('ALLOW_PAID_INFERENCE', 'true');
     expect(resolveActualCostUsd()).toBeNull();
   });

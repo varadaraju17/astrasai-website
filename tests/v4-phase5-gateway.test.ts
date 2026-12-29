@@ -20,6 +20,9 @@ const routeMocks = vi.hoisted(() => ({
   requireActiveUser: vi.fn(),
   checkRateLimit: vi.fn(),
   isAllowedOrigin: vi.fn(),
+  getWorkspaceForMember: vi.fn(),
+  isFeatureEnabled: vi.fn(),
+  executeGatewayChat: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/authorize', () => ({
@@ -42,6 +45,18 @@ vi.mock('@/lib/security/http', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/workspace/store', () => ({
+  getWorkspaceForMember: routeMocks.getWorkspaceForMember,
+}));
+vi.mock('@/lib/system/settings', () => ({
+  getSystemSettings: async () => ({}),
+  isFeatureEnabled: routeMocks.isFeatureEnabled,
+}));
+vi.mock('@/lib/ai/gateway/execute', () => ({
+  executeGatewayChat: routeMocks.executeGatewayChat,
+}));
+
+import { POST as chatPost } from '@/app/api/gateway/chat/route';
 import { POST as streamPost } from '@/app/api/gateway/stream/route';
 
 async function readAllSseEvents(res: Response): Promise<Array<Record<string, unknown>>> {
@@ -69,6 +84,8 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
       user: { uid: 'user-1', email: 'u1@example.com', role: 'user', plan: 'free' },
     });
     routeMocks.checkRateLimit.mockResolvedValue({ ok: true, retryAfter: 0 });
+    routeMocks.isFeatureEnabled.mockReturnValue(true);
+    routeMocks.getWorkspaceForMember.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -274,7 +291,7 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
     });
 
     expect(selection.costStatus).toBe('policy_free');
-    expect(selection.actualCostUsd).toBe(0);
+    expect(selection.actualCostUsd).toBeNull();
     expect(selection.selected?.id).toBe('groq/gpt-oss-20b');
     expect(
       selection.rejected.some((r) => r.id === 'gpt-4o' && r.reason === 'paid_or_unknown_blocked')
@@ -354,6 +371,7 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
         modelId: 'groq/gpt-oss-20b',
         query: 'Give me JSON status',
         jsonMode: true,
+        promptVersion: 'stream-v2/default/0.4/0.95/1024',
       },
       {
         text: '{"ok":true}',
@@ -379,6 +397,7 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
     expect(cacheHitRes.status).toBe(200);
     expect(cacheHitRes.headers.get('content-type')).toContain('text/event-stream');
     expect(cacheHitRes.headers.get('x-cache')).toBe('HIT');
+    expect(cacheHitRes.headers.get('cache-control')).toContain('no-store');
     expect(fetchSpy).not.toHaveBeenCalled();
 
     const events = await readAllSseEvents(cacheHitRes);
@@ -386,7 +405,7 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
     expect(events[0]?.cached).toBe(true);
     expect(events[0]?.jsonMode).toBe(true);
     expect(events[1]?.text).toBe('{"ok":true}');
-    expect(events[2]?.actualCostUsd).toBe(0);
+    expect(events[2]?.actualCostUsd).toBeNull();
 
     // 5. Live upstream SSE streaming emits meta -> delta -> done and skips cache when confidentialOnly=true
     fetchSpy.mockResolvedValueOnce(
@@ -401,7 +420,12 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
             );
             controller.enqueue(
               enc.encode(
-                'data: {"choices":[{"delta":{"content":"world"},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}\n\n'
+                'data: {"choices":[{"delta":{"content":"world"},"finish_reason":"stop"}]}\n\n'
+              )
+            );
+            controller.enqueue(
+              enc.encode(
+                'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}\n\n'
               )
             );
             controller.enqueue(enc.encode('data: [DONE]\n\n'));
@@ -430,13 +454,14 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
     expect(liveEvents[1]?.text).toBe('Hello ');
     expect(liveEvents[2]?.text).toBe('world');
     expect(liveEvents[3]?.totalTokens).toBe(16);
-    expect(liveEvents[3]?.actualCostUsd).toBe(0);
+    expect(liveEvents[3]?.actualCostUsd).toBeNull();
     // Must not have cached confidential response
     const confidentialCached = await getSemanticCache({
       workspaceId: null,
       aclTag: 'user:user-1',
       modelId: 'groq/gpt-oss-20b',
       query: 'Confidential live stream test',
+      promptVersion: 'stream-v2/default/0.4/0.95/1024',
     });
     expect(confidentialCached).toBeNull();
 
@@ -457,5 +482,131 @@ describe('V4.0 Phase 5 — Intelligence Optimization', () => {
     );
     expect(abortedRes.status).toBe(499);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not mark a disconnected upstream response complete or replay it from cache', async () => {
+    const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response('data: {"choices":[{"delta":{"content":"Partial response"}}]}\n\n', {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+    );
+
+    const send = () =>
+      streamPost(
+        new Request('http://localhost/api/gateway/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: 'Check incomplete response handling',
+            preferredModelId: 'groq/gpt-oss-20b',
+          }),
+        })
+      );
+
+    const first = await send();
+    expect((await readAllSseEvents(first)).map((event) => event.type)).toEqual([
+      'meta',
+      'delta',
+      'error',
+    ]);
+    const second = await send();
+    expect(second.headers.get('x-cache')).toBe('MISS');
+    await readAllSseEvents(second);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it('identifies the provider that produces text after an empty attempt', async () => {
+    const upstream = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('data: [DONE]\n\n'))
+      .mockResolvedValueOnce(
+        new Response(
+          'data: {"choices":[{"delta":{"content":"Fallback response"}}]}\n\ndata: [DONE]\n\n'
+        )
+      );
+
+    const response = await streamPost(
+      new Request('http://localhost/api/gateway/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: 'Check empty provider fallback',
+          preferredModelId: 'groq/gpt-oss-20b',
+          confidentialOnly: true,
+        }),
+      })
+    );
+    const events = await readAllSseEvents(response);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(events.map((event) => event.type)).toEqual(['meta', 'delta', 'done']);
+    expect(events[0]?.modelId).not.toBe('groq/gpt-oss-20b');
+    expect(events[2]?.modelId).toBe(events[0]?.modelId);
+  });
+
+  it('reuses cached responses only for matching users and generation settings', async () => {
+    const upstream = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        async () =>
+          new Response(
+            'data: {"choices":[{"delta":{"content":"Completed response"},"finish_reason":"stop"}]}\n\n' +
+              'data: [DONE]\n\n',
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+      );
+
+    const send = async (settings: { maxTokens?: number; cacheTtlSeconds?: number } = {}) => {
+      const response = await streamPost(
+        new Request('http://localhost/api/gateway/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: 'Check response cache settings',
+            preferredModelId: 'groq/gpt-oss-20b',
+            ...settings,
+          }),
+        })
+      );
+      await readAllSseEvents(response);
+      return response.headers.get('x-cache');
+    };
+
+    expect(await send()).toBe('MISS');
+    expect(await send()).toBe('HIT');
+    expect(await send({ maxTokens: 64 })).toBe('MISS');
+    expect(await send({ cacheTtlSeconds: 0 })).toBe('MISS');
+    routeMocks.requireActiveUser.mockResolvedValue({
+      user: { uid: 'user-2', email: 'u2@example.com', role: 'user', plan: 'free' },
+    });
+    expect(await send()).toBe('MISS');
+    expect(upstream).toHaveBeenCalledTimes(4);
+  });
+
+  it('enforces the Playground gate, workspace editor access, and workspace confidentiality', async () => {
+    const request = () =>
+      new Request('http://localhost/api/gateway/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'Hello', workspaceId: 'ws-alpha', isConfidential: false }),
+      });
+
+    routeMocks.isFeatureEnabled.mockReturnValueOnce(false);
+    expect((await chatPost(request())).status).toBe(503);
+    expect(routeMocks.getWorkspaceForMember).not.toHaveBeenCalled();
+    expect((await chatPost(request())).status).toBe(404);
+    expect(routeMocks.getWorkspaceForMember).toHaveBeenCalledWith('ws-alpha', 'user-1', false);
+
+    const workspace = { quota: { confidentialOnly: true } };
+    routeMocks.getWorkspaceForMember.mockResolvedValueOnce({ role: 'viewer', workspace });
+    expect((await chatPost(request())).status).toBe(403);
+    expect(routeMocks.executeGatewayChat).not.toHaveBeenCalled();
+
+    routeMocks.getWorkspaceForMember.mockResolvedValueOnce({ role: 'editor', workspace });
+    routeMocks.executeGatewayChat.mockResolvedValueOnce({ ok: true });
+    expect((await chatPost(request())).status).toBe(200);
+    expect(routeMocks.executeGatewayChat).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: 'Hello', isConfidential: true })
+    );
   });
 });

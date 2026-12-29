@@ -755,12 +755,9 @@ export function isFreeOnlyMode(): boolean {
   return process.env.ALLOW_PAID_INFERENCE?.trim().toLowerCase() !== 'true';
 }
 
-/**
- * Returns `0` when strict free-only mode is active; returns `null` when paid inference
- * is enabled so callers never misrepresent potentially billed spend as `$0`.
- */
+/** Actual charges are unknown without a provider billing record. */
 export function resolveActualCostUsd(): number | null {
-  return isFreeOnlyMode() ? 0 : null;
+  return null;
 }
 
 export function getModelFreeQuota(provider: AiProviderId, model: string): ModelFreeQuota | null {

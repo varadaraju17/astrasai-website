@@ -13,6 +13,7 @@ import { getWorkspaceForMember } from '@/lib/workspace/store';
 import { appendMessageSchema } from '@/lib/v4/foundation';
 import {
   appendConversationMessage,
+  canUseProjectLink,
   getConversationById,
   listConversationMessages,
   ResourceNotFoundError,
@@ -26,13 +27,20 @@ async function authorizeConversation(
   isAdmin: boolean,
   requireWrite: boolean
 ): Promise<{ ok: true } | { response: NextResponse }> {
-  const conv = await getConversationById(conversationId);
+  const conv = conversationId.length <= 80 ? await getConversationById(conversationId) : null;
   if (!conv) {
     return { response: NextResponse.json({ error: 'Conversation not found.' }, { status: 404 }) };
   }
   if (conv.workspaceId) {
     const summary = await getWorkspaceForMember(conv.workspaceId, userId, isAdmin);
-    if (!summary) {
+    if (
+      !summary ||
+      !(await canUseProjectLink({
+        workspaceId: conv.workspaceId,
+        projectId: conv.projectId,
+        userId,
+      }))
+    ) {
       return { response: NextResponse.json({ error: 'Conversation not found.' }, { status: 404 }) };
     }
     if (requireWrite && !isRoleAtLeast(summary.role, 'editor')) {
@@ -45,7 +53,7 @@ async function authorizeConversation(
     }
     return { ok: true };
   }
-  if (conv.userId !== userId && !isAdmin) {
+  if (conv.projectId || (conv.userId !== userId && !isAdmin)) {
     return { response: NextResponse.json({ error: 'Conversation not found.' }, { status: 404 }) };
   }
   return { ok: true };

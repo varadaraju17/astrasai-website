@@ -6,9 +6,7 @@ import {
   acquirePersistentLock,
   clearLocalPersistentState,
   deletePersistentJson,
-  deletePersistentJsonIfEquals,
   readPersistentJson,
-  readPersistentJsonRaw,
   releasePersistentLock,
   writePersistentJson,
 } from '@/lib/security/persistentState';
@@ -23,7 +21,7 @@ import type {
 
 const IDEMPOTENCY_TTL_SECONDS = 86_400;
 const CHECKPOINT_TTL_SECONDS = 3_600;
-const LOCK_TTL_SECONDS = 60;
+const LOCK_TTL_SECONDS = 300;
 const MAX_NODE_OUTPUT_CHARS = 32_000;
 
 interface StoredIdempotencyReceipt {
@@ -48,9 +46,17 @@ interface PersistedWorkflowCheckpoint {
   nodeLogs: WorkflowNodeLog[];
   totalTokensUsed: number;
   recoverableErrors: Record<string, string>;
+  skippedEdgeIds?: string[];
+  skippedNodeIds?: string[];
   idempotencyKey?: string;
   status: 'awaiting_approval';
   createdAt: string;
+  requiresCheckpointNodeId?: boolean;
+  pendingResult?: WorkflowRunResult;
+  resolution?: {
+    decision: 'approved' | 'rejected';
+    result: WorkflowRunResult;
+  };
 }
 
 function hashKeySegment(raw: string): string {
@@ -409,6 +415,7 @@ export async function executeWorkflow(params: {
   idempotencyKey?: string;
   resumeRunId?: string;
   approvalDecision?: 'approved' | 'rejected';
+  expectedCheckpointNodeId?: string;
   dryRunNoLlm?: boolean;
   signal?: AbortSignal;
 }): Promise<WorkflowRunResult> {
@@ -418,62 +425,58 @@ export async function executeWorkflow(params: {
   const actorId = params.userId?.trim() || 'anonymous';
   const workspaceScope = params.workspaceId?.trim() || 'personal';
   const workflowHash = computeWorkflowGraphHash(params.workflow);
-  const payloadHash = computeCanonicalPayloadHash(
+  let payloadHash = computeCanonicalPayloadHash(
     params.workflow,
     params.inputText,
     dryRun,
     forceConfidential
   );
-  const scopedIdemKey = params.idempotencyKey
+  let scopedIdemKey = params.idempotencyKey
     ? buildIdempotencyKey(actorId, workspaceScope, params.idempotencyKey)
     : null;
-  const scopedLockKey = params.idempotencyKey
-    ? buildLockKey(actorId, workspaceScope, params.idempotencyKey)
-    : null;
+  const resumeKey =
+    params.approvalDecision && params.resumeRunId
+      ? buildCheckpointKey(actorId, workspaceScope, params.resumeRunId)
+      : null;
+  const scopedLockKey = resumeKey
+    ? `${resumeKey}:lock`
+    : params.idempotencyKey && !params.resumeRunId
+      ? buildLockKey(actorId, workspaceScope, params.idempotencyKey)
+      : null;
+  let originalActorId = actorId;
+  let idempotencyKey = params.idempotencyKey;
   let lockOwnerToken: string | null = null;
-  let holdsLock = false;
+  let checkpoint: PersistedWorkflowCheckpoint | null = null;
 
-  if (scopedIdemKey && !params.approvalDecision && !params.resumeRunId) {
-    const cachedRes = await readPersistentJson<StoredIdempotencyReceipt>(scopedIdemKey, {
-      failClosedInProd: true,
-    });
-    if (!cachedRes.ok) {
-      return {
-        runId: crypto.randomUUID(),
-        workflowId: params.workflow.id,
-        workflowVersion: params.workflow.version,
-        idempotencyKey: params.idempotencyKey,
-        status: 'failed',
-        actualCostUsd: resolveActualCostUsd(),
-        currency: 'USD',
-        costStatus: resolveCostStatus(),
-        totalTokensUsed: 0,
-        finalOutput:
-          'Idempotency receipt store is temporarily unavailable. Retry once distributed Redis is reachable.',
-        nodeLogs: [],
-        createdAt,
-      };
-    }
-    if (cachedRes.value) {
-      if (cachedRes.value.payloadHash !== payloadHash) {
+  async function settle(result: WorkflowRunResult): Promise<WorkflowRunResult> {
+    if (resumeKey && checkpoint && params.approvalDecision && !checkpoint.resolution) {
+      const saved = await writePersistentJson(
+        resumeKey,
+        { ...checkpoint, resolution: { decision: params.approvalDecision, result } },
+        CHECKPOINT_TTL_SECONDS,
+        { failClosedInProd: true }
+      );
+      if (!saved.ok) {
         return {
-          runId: crypto.randomUUID(),
-          workflowId: params.workflow.id,
-          workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey,
+          ...result,
           status: 'failed',
-          conflict: true,
-          actualCostUsd: resolveActualCostUsd(),
-          currency: 'USD',
-          costStatus: resolveCostStatus(),
-          totalTokensUsed: 0,
-          finalOutput: 'Idempotency key was already used with a different request payload.',
-          nodeLogs: [],
-          createdAt,
+          failureReason: 'unavailable',
+          finalOutput: 'Unable to persist approval outcome. Retry the decision.',
         };
       }
-      return { ...cachedRes.value.result, deduplicated: true };
     }
+    if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, result))) {
+      return {
+        ...result,
+        status: 'failed',
+        failureReason: 'unavailable',
+        finalOutput: 'Unable to persist idempotency receipt.',
+      };
+    }
+    return result;
+  }
+
+  try {
     if (scopedLockKey) {
       const token = crypto.randomUUID();
       const lock = await acquirePersistentLock(scopedLockKey, token, LOCK_TTL_SECONDS, {
@@ -481,11 +484,12 @@ export async function executeWorkflow(params: {
       });
       if (!lock.ok) {
         return {
-          runId: crypto.randomUUID(),
+          runId: params.resumeRunId ?? crypto.randomUUID(),
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
           idempotencyKey: params.idempotencyKey,
           status: 'failed',
+          failureReason: 'unavailable',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
           costStatus: resolveCostStatus(),
@@ -497,12 +501,13 @@ export async function executeWorkflow(params: {
       }
       if (!lock.acquired) {
         return {
-          runId: crypto.randomUUID(),
+          runId: params.resumeRunId ?? crypto.randomUUID(),
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
           idempotencyKey: params.idempotencyKey,
           status: 'failed',
           conflict: true,
+          failureReason: 'conflict',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
           costStatus: resolveCostStatus(),
@@ -512,12 +517,62 @@ export async function executeWorkflow(params: {
           createdAt,
         };
       }
-      holdsLock = true;
       lockOwnerToken = token;
     }
-  }
+    if (scopedIdemKey && !params.approvalDecision && !params.resumeRunId) {
+      const cachedRes = await readPersistentJson<StoredIdempotencyReceipt>(scopedIdemKey, {
+        failClosedInProd: true,
+      });
+      if (!cachedRes.ok) {
+        return {
+          runId: crypto.randomUUID(),
+          workflowId: params.workflow.id,
+          workflowVersion: params.workflow.version,
+          idempotencyKey: params.idempotencyKey,
+          status: 'failed',
+          actualCostUsd: resolveActualCostUsd(),
+          currency: 'USD',
+          costStatus: resolveCostStatus(),
+          totalTokensUsed: 0,
+          finalOutput:
+            'Idempotency receipt store is temporarily unavailable. Retry once distributed Redis is reachable.',
+          nodeLogs: [],
+          createdAt,
+        };
+      }
+      if (cachedRes.value) {
+        if (cachedRes.value.payloadHash !== payloadHash) {
+          return {
+            runId: crypto.randomUUID(),
+            workflowId: params.workflow.id,
+            workflowVersion: params.workflow.version,
+            idempotencyKey: params.idempotencyKey,
+            status: 'failed',
+            conflict: true,
+            actualCostUsd: resolveActualCostUsd(),
+            currency: 'USD',
+            costStatus: resolveCostStatus(),
+            totalTokensUsed: 0,
+            finalOutput: 'Idempotency key was already used with a different request payload.',
+            nodeLogs: [],
+            createdAt,
+          };
+        }
+        const cached = cachedRes.value.result;
+        if (cached.status === 'awaiting_approval') {
+          const checkpointKey = buildCheckpointKey(actorId, workspaceScope, cached.runId);
+          const latest = await readPersistentJson<PersistedWorkflowCheckpoint>(checkpointKey, {
+            failClosedInProd: true,
+          });
+          if (latest.ok && latest.value?.payloadHash === payloadHash) {
+            const result = latest.value.resolution?.result ?? latest.value.pendingResult;
+            if (result) return { ...result, deduplicated: true };
+          }
+        }
+        return { ...cached, deduplicated: true };
+      }
+    }
 
-  try {
     const validation = validateWorkflowGraph(params.workflow);
     if (!validation.valid) {
       return {
@@ -564,10 +619,10 @@ export async function executeWorkflow(params: {
 
     // F-03: Never accept a client-supplied approvalDecision without a valid persisted checkpoint.
     let effectiveConfidential = forceConfidential;
-    if (params.approvalDecision && params.resumeRunId) {
-      const ckptKey = buildCheckpointKey(actorId, workspaceScope, params.resumeRunId);
+    if (resumeKey && params.approvalDecision && params.resumeRunId) {
+      const ckptKey = resumeKey;
       const consumedKey = `${ckptKey}:consumed`;
-      const ckptRes = await readPersistentJsonRaw<PersistedWorkflowCheckpoint>(ckptKey, {
+      const ckptRes = await readPersistentJson<PersistedWorkflowCheckpoint>(ckptKey, {
         failClosedInProd: true,
       });
       if (!ckptRes.ok) {
@@ -587,7 +642,7 @@ export async function executeWorkflow(params: {
         };
       }
       const ckpt = ckptRes.value;
-      if (!ckpt || !ckptRes.raw) {
+      if (!ckpt) {
         const marker = await readPersistentJson<{ consumedAt: string }>(consumedKey, {
           failClosedInProd: true,
         });
@@ -615,6 +670,10 @@ export async function executeWorkflow(params: {
       const actorAllowed = isWorkspace ? true : ckpt.userId === actorId;
       const selfApprovalBlocked = isWorkspace && ckpt.userId === actorId;
       const graphMatches = ckpt.workflowHash === workflowHash;
+      const missingBranchState =
+        params.approvalDecision === 'approved' &&
+        (!ckpt.skippedEdgeIds || !ckpt.skippedNodeIds) &&
+        ckpt.nodeLogs.some((log) => log.type === 'conditional' && log.status === 'ok');
       const dryRunMatches = typeof ckpt.dryRunNoLlm === 'boolean' && ckpt.dryRunNoLlm === dryRun;
       if (
         ckpt.workspaceId !== workspaceScope ||
@@ -641,7 +700,13 @@ export async function executeWorkflow(params: {
         ckpt.status !== 'awaiting_approval' ||
         selfApprovalBlocked ||
         !graphMatches ||
-        !dryRunMatches
+        !dryRunMatches ||
+        missingBranchState ||
+        ((ckpt.requiresCheckpointNodeId || params.expectedCheckpointNodeId !== undefined) &&
+          params.expectedCheckpointNodeId !== ckpt.checkpointNodeId) ||
+        (ckpt.resolution !== undefined &&
+          (params.expectedCheckpointNodeId === undefined ||
+            ckpt.resolution.decision !== params.approvalDecision))
       ) {
         return {
           runId: params.resumeRunId,
@@ -660,59 +725,34 @@ export async function executeWorkflow(params: {
               ? 'Separation of duties: workspace run creator cannot self-approve.'
               : !graphMatches
                 ? 'Workflow definition changed since approval checkpoint was issued.'
-                : !dryRunMatches
-                  ? 'Execution mode (dryRunNoLlm) changed since approval checkpoint was issued.'
-                  : 'Approval checkpoint is no longer awaiting approval.',
+                : (ckpt.requiresCheckpointNodeId ||
+                      params.expectedCheckpointNodeId !== undefined) &&
+                    params.expectedCheckpointNodeId !== ckpt.checkpointNodeId
+                  ? 'The pending approval gate changed. Refresh the run before deciding.'
+                  : !dryRunMatches
+                    ? 'Execution mode (dryRunNoLlm) changed since approval checkpoint was issued.'
+                    : missingBranchState
+                      ? 'Approval checkpoint is missing branch state. Restart the workflow.'
+                      : 'Approval checkpoint is no longer awaiting approval.',
           nodeLogs: [],
           createdAt,
         };
       }
 
-      const deleted = await deletePersistentJsonIfEquals(ckptKey, ckptRes.raw, {
-        failClosedInProd: true,
-      });
-      if (!deleted.ok) {
-        return {
-          runId: params.resumeRunId,
-          workflowId: params.workflow.id,
-          workflowVersion: params.workflow.version,
-          status: 'failed',
-          failureReason: 'unavailable',
-          actualCostUsd: resolveActualCostUsd(),
-          currency: 'USD',
-          costStatus: resolveCostStatus(),
-          totalTokensUsed: 0,
-          finalOutput: 'Approval checkpoint store is temporarily unavailable.',
-          nodeLogs: [],
-          createdAt,
-        };
-      }
-      if (!deleted.deleted) {
-        return {
-          runId: params.resumeRunId,
-          workflowId: params.workflow.id,
-          workflowVersion: params.workflow.version,
-          status: 'failed',
-          conflict: true,
-          failureReason: 'conflict',
-          actualCostUsd: resolveActualCostUsd(),
-          currency: 'USD',
-          costStatus: resolveCostStatus(),
-          totalTokensUsed: 0,
-          finalOutput: 'Approval checkpoint was already consumed by a concurrent request.',
-          nodeLogs: [],
-          createdAt,
-        };
-      }
-      await writePersistentJson(
-        consumedKey,
-        { consumedAt: new Date().toISOString() },
-        CHECKPOINT_TTL_SECONDS,
-        { failClosedInProd: false }
-      );
-
+      checkpoint = ckpt;
       effectiveConfidential = Boolean(forceConfidential || ckpt.forceConfidential);
       runId = ckpt.runId;
+      originalActorId = ckpt.userId;
+      idempotencyKey = ckpt.idempotencyKey;
+      payloadHash = ckpt.payloadHash;
+      scopedIdemKey = idempotencyKey
+        ? buildIdempotencyKey(originalActorId, workspaceScope, idempotencyKey)
+        : null;
+      if (ckpt.resolution) {
+        return await settle({ ...ckpt.resolution.result, deduplicated: true });
+      }
+      for (const edgeId of ckpt.skippedEdgeIds ?? []) skippedEdges.add(edgeId);
+      for (const nodeId of ckpt.skippedNodeIds ?? []) skippedNodes.add(nodeId);
       nodeLogs = [...ckpt.nodeLogs];
       currentText = ckpt.currentText;
       totalTokensUsed = ckpt.totalTokensUsed;
@@ -736,11 +776,11 @@ export async function executeWorkflow(params: {
             outputPreview: 'Rejected by human reviewer.',
           });
         }
-        return {
+        const rejected: WorkflowRunResult = {
           runId,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey ?? ckpt.idempotencyKey,
+          idempotencyKey,
           status: 'rejected',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
@@ -751,6 +791,7 @@ export async function executeWorkflow(params: {
           checkpointNodeId: ckpt.checkpointNodeId,
           createdAt,
         };
+        return await settle(rejected);
       }
 
       if (gateNode) {
@@ -789,7 +830,7 @@ export async function executeWorkflow(params: {
           runId,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey,
+          idempotencyKey,
           status: 'cancelled',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
@@ -803,10 +844,10 @@ export async function executeWorkflow(params: {
 
       if (node.type === 'human_approval') {
         const msg = node.data.approvalMessage || 'Human approval required to continue workflow.';
-        const pendingCkptKey = buildCheckpointKey(actorId, workspaceScope, runId);
+        const pendingCkptKey = buildCheckpointKey(originalActorId, workspaceScope, runId);
         const pendingCkpt: PersistedWorkflowCheckpoint = {
           runId,
-          userId: actorId,
+          userId: originalActorId,
           workspaceId: workspaceScope,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
@@ -816,40 +857,19 @@ export async function executeWorkflow(params: {
           forceConfidential: effectiveConfidential,
           expiresAt: new Date(Date.now() + CHECKPOINT_TTL_SECONDS * 1000).toISOString(),
           checkpointNodeId: node.id,
+          requiresCheckpointNodeId: Boolean(resumeKey),
           nextIndex: idx + 1,
           currentText,
           nodeLogs,
           totalTokensUsed,
           recoverableErrors: Object.fromEntries(recoverableErrorsByNode.entries()),
-          idempotencyKey: params.idempotencyKey,
+          skippedEdgeIds: [...skippedEdges],
+          skippedNodeIds: [...skippedNodes],
+          idempotencyKey,
           status: 'awaiting_approval',
           createdAt,
         };
-        const saved = await writePersistentJson(
-          pendingCkptKey,
-          pendingCkpt,
-          CHECKPOINT_TTL_SECONDS,
-          { failClosedInProd: true }
-        );
-        if (!saved.ok) {
-          return {
-            runId,
-            workflowId: params.workflow.id,
-            workflowVersion: params.workflow.version,
-            idempotencyKey: params.idempotencyKey,
-            status: 'failed',
-            failureReason: 'unavailable',
-            actualCostUsd: resolveActualCostUsd(),
-            currency: 'USD',
-            costStatus: resolveCostStatus(),
-            totalTokensUsed,
-            finalOutput:
-              'Unable to persist approval checkpoint. Configure distributed Redis before using human-approval gates.',
-            nodeLogs,
-            checkpointNodeId: node.id,
-            createdAt,
-          };
-        }
+        const pausedNodeLogs = [...nodeLogs];
         nodeLogs.push({
           nodeId: node.id,
           type: node.type,
@@ -864,7 +884,7 @@ export async function executeWorkflow(params: {
           runId,
           workflowId: params.workflow.id,
           workflowVersion: params.workflow.version,
-          idempotencyKey: params.idempotencyKey,
+          idempotencyKey,
           status: 'awaiting_approval',
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
@@ -875,13 +895,38 @@ export async function executeWorkflow(params: {
           checkpointNodeId: node.id,
           createdAt,
         };
-        if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, pendingRes))) {
-          await deletePersistentJson(pendingCkptKey);
+        const saved = await writePersistentJson(
+          pendingCkptKey,
+          { ...pendingCkpt, nodeLogs: pausedNodeLogs, pendingResult: pendingRes },
+          CHECKPOINT_TTL_SECONDS,
+          { failClosedInProd: true }
+        );
+        if (!saved.ok) {
           return {
             runId,
             workflowId: params.workflow.id,
             workflowVersion: params.workflow.version,
-            idempotencyKey: params.idempotencyKey,
+            idempotencyKey,
+            status: 'failed',
+            failureReason: 'unavailable',
+            actualCostUsd: resolveActualCostUsd(),
+            currency: 'USD',
+            costStatus: resolveCostStatus(),
+            totalTokensUsed,
+            finalOutput:
+              'Unable to persist approval checkpoint. Configure distributed Redis before using human-approval gates.',
+            nodeLogs,
+            checkpointNodeId: node.id,
+            createdAt,
+          };
+        }
+        if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, pendingRes))) {
+          if (!resumeKey) await deletePersistentJson(pendingCkptKey);
+          return {
+            runId,
+            workflowId: params.workflow.id,
+            workflowVersion: params.workflow.version,
+            idempotencyKey,
             status: 'failed',
             failureReason: 'unavailable',
             actualCostUsd: resolveActualCostUsd(),
@@ -973,7 +1018,7 @@ export async function executeWorkflow(params: {
             runId,
             workflowId: params.workflow.id,
             workflowVersion: params.workflow.version,
-            idempotencyKey: params.idempotencyKey,
+            idempotencyKey,
             status: 'failed',
             actualCostUsd: resolveActualCostUsd(),
             currency: 'USD',
@@ -983,14 +1028,7 @@ export async function executeWorkflow(params: {
             nodeLogs,
             createdAt,
           };
-          if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, failedRes))) {
-            return {
-              ...failedRes,
-              failureReason: 'unavailable',
-              finalOutput: 'Unable to persist idempotency receipt.',
-            };
-          }
-          return failedRes;
+          return await settle(failedRes);
         }
         continue;
       }
@@ -1051,7 +1089,7 @@ export async function executeWorkflow(params: {
       runId,
       workflowId: params.workflow.id,
       workflowVersion: params.workflow.version,
-      idempotencyKey: params.idempotencyKey,
+      idempotencyKey,
       status: 'completed',
       actualCostUsd: resolveActualCostUsd(),
       currency: 'USD',
@@ -1061,17 +1099,9 @@ export async function executeWorkflow(params: {
       nodeLogs,
       createdAt,
     };
-    if (scopedIdemKey && !(await saveReceipt(scopedIdemKey, payloadHash, finalRes))) {
-      return {
-        ...finalRes,
-        status: 'failed',
-        failureReason: 'unavailable',
-        finalOutput: 'Unable to persist idempotency receipt.',
-      };
-    }
-    return finalRes;
+    return await settle(finalRes);
   } finally {
-    if (holdsLock && scopedLockKey && lockOwnerToken) {
+    if (scopedLockKey && lockOwnerToken) {
       await releasePersistentLock(scopedLockKey, lockOwnerToken);
     }
   }

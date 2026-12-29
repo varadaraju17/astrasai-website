@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getSystemSettings: vi.fn(),
   isSkillEnabled: vi.fn(),
   checkRateLimit: vi.fn(),
+  reserveProviderCall: vi.fn(),
   getWorkspaceForMember: vi.fn(),
   deleteRagWidgetCascade: vi.fn(),
   getAdminDb: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('@/lib/security/rateLimit', () => ({
 vi.mock('@/lib/security/providerBudget', () => ({
   checkAutoMaintenance: async () => ({ underMaintenance: false }),
   formatMaintenanceResponse: () => ({ error: 'maintenance' }),
-  reserveProviderCall: async () => ({ ok: true, retryAfter: 0 }),
+  reserveProviderCall: mocks.reserveProviderCall,
 }));
 vi.mock('@/lib/security/http', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/security/http')>();
@@ -35,12 +36,15 @@ vi.mock('@/lib/agent/rag/firestoreVectorStore', async (importOriginal) => {
   return { ...actual, deleteRagWidgetCascade: mocks.deleteRagWidgetCascade };
 });
 
+import { canUsePublicRagWorkspace } from '@/lib/agent/rag/firestoreVectorStore';
+import { POST as embedPost } from '@/app/api/tools/rag-embed/route';
 import { POST as searchPost } from '@/app/api/tools/rag-search/route';
 import { DELETE as widgetDelete, POST as widgetPost } from '@/app/api/tools/rag-widgets/route';
 
 function makeDb(
   wsData: Record<string, unknown> | null,
-  widgetData: Record<string, unknown> | null = null
+  widgetData: Record<string, unknown> | null = null,
+  enterpriseData: Record<string, unknown> | null = null
 ) {
   return {
     collection: (name: string) => ({
@@ -48,6 +52,9 @@ function makeDb(
         get: async () => {
           if (name === 'rag_workspaces') {
             return { exists: wsData !== null, data: () => wsData };
+          }
+          if (name === 'workspaces') {
+            return { exists: enterpriseData !== null, data: () => enterpriseData };
           }
           if (name === 'rag_widgets') {
             return { exists: widgetData !== null, data: () => widgetData };
@@ -69,6 +76,7 @@ describe('Two-user cross-workspace enterprise RAG isolation (search & widgets)',
     mocks.getSystemSettings.mockResolvedValue({});
     mocks.isSkillEnabled.mockReturnValue(true);
     mocks.checkRateLimit.mockResolvedValue({ ok: true, retryAfter: 0 });
+    mocks.reserveProviderCall.mockResolvedValue({ ok: true });
   });
 
   it('denies non-member (user-b) from searching user-a enterprise-linked KB (404)', async () => {
@@ -85,6 +93,106 @@ describe('Two-user cross-workspace enterprise RAG isolation (search & widgets)',
       })
     );
     expect(res.status).toBe(404);
+  });
+
+  function searchRequest() {
+    return new Request('http://localhost/api/tools/rag-search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: 'rag-a', query: 'pricing' }),
+    });
+  }
+
+  it('requires current enterprise membership for the original KB owner', async () => {
+    mocks.getAdminDb.mockReturnValue(
+      makeDb({ userId: 'user-b', enterpriseWorkspaceId: 'ws-ent-a' })
+    );
+    mocks.getWorkspaceForMember.mockResolvedValue(null);
+
+    expect((await searchPost(searchRequest())).status).toBe(404);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.reserveProviderCall).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if the user quota store is unavailable', async () => {
+    mocks.getAdminDb.mockReturnValue(makeDb({ userId: 'user-b' }));
+    mocks.checkRateLimit.mockResolvedValue({ ok: false, unavailable: true });
+
+    expect((await searchPost(searchRequest())).status).toBe(503);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+      expect.any(String),
+      'user-b',
+      25,
+      86_400,
+      expect.any(AbortSignal),
+      { failClosed: true }
+    );
+    expect(mocks.reserveProviderCall).not.toHaveBeenCalled();
+  });
+
+  it('passes the linked workspace confidentiality requirement to the provider policy', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'fixture-only');
+    mocks.getAdminDb.mockReturnValue(
+      makeDb({ userId: 'user-b', enterpriseWorkspaceId: 'ws-ent-a' })
+    );
+    mocks.getWorkspaceForMember.mockResolvedValue({
+      workspace: { quota: { confidentialOnly: true } },
+      role: 'viewer',
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected call'));
+    mocks.reserveProviderCall.mockResolvedValue({ ok: false, reason: 'confidential_blocked' });
+    try {
+      expect((await searchPost(searchRequest())).status).toBe(503);
+      expect(mocks.reserveProviderCall).toHaveBeenCalledWith('gemini', expect.any(AbortSignal), 1, {
+        model: 'gemini-embedding-001',
+        isConfidential: true,
+      });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('fails closed for a consented embedding batch when its quota store is unavailable', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'fixture-only');
+    mocks.checkRateLimit.mockResolvedValue({ ok: false, unavailable: true });
+    try {
+      const res = await embedPost(
+        new Request('http://localhost/api/tools/rag-embed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texts: ['first', 'second'], consent: true }),
+        })
+      );
+      expect(res.status).toBe(503);
+      expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+        expect.any(String),
+        'user-b',
+        240,
+        86_400,
+        expect.any(AbortSignal),
+        { units: 2, failClosed: true }
+      );
+      expect(mocks.reserveProviderCall).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('allows public channel retrieval only for an existing, non-confidential knowledge base', async () => {
+    const personal = { userId: 'user-a' };
+    const linked = { ...personal, enterpriseWorkspaceId: 'ws-ent-a' };
+    mocks.getAdminDb.mockReturnValue(makeDb(personal));
+    await expect(canUsePublicRagWorkspace('rag-a')).resolves.toBe(true);
+    mocks.getAdminDb.mockReturnValue(makeDb(linked, null, { quota: { confidentialOnly: false } }));
+    await expect(canUsePublicRagWorkspace('rag-a')).resolves.toBe(true);
+    mocks.getAdminDb.mockReturnValue(makeDb(linked, null, { quota: { confidentialOnly: true } }));
+    await expect(canUsePublicRagWorkspace('rag-a')).resolves.toBe(false);
+    mocks.getAdminDb.mockReturnValue(makeDb(linked));
+    await expect(canUsePublicRagWorkspace('rag-a')).resolves.toBe(false);
+    mocks.getAdminDb.mockReturnValue(makeDb(null));
+    await expect(canUsePublicRagWorkspace('rag-a')).resolves.toBe(false);
   });
 
   it('denies viewer (user-b) from creating or deleting widgets on enterprise-linked KB (403)', async () => {

@@ -66,7 +66,7 @@ export async function GET(req: Request) {
     const enterpriseWorkspaceId =
       new URL(req.url).searchParams.get('enterpriseWorkspaceId')?.trim() || undefined;
     if (enterpriseWorkspaceId) {
-      if (enterpriseWorkspaceId.length > 80) {
+      if (enterpriseWorkspaceId.length > 80 || enterpriseWorkspaceId.includes('/')) {
         return NextResponse.json({ error: 'Invalid enterprise workspace id.' }, { status: 400 });
       }
       const summary = await getWorkspaceForMember(enterpriseWorkspaceId, auth.user.uid, isAdmin);
@@ -77,7 +77,26 @@ export async function GET(req: Request) {
       return NextResponse.json({ workspaces }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const workspaces = await listUserRagWorkspaces(auth.user.uid);
-    return NextResponse.json({ workspaces }, { headers: { 'Cache-Control': 'no-store' } });
+    const linkedIds = [
+      ...new Set(
+        workspaces.flatMap(({ enterpriseWorkspaceId }) =>
+          enterpriseWorkspaceId && !enterpriseWorkspaceId.includes('/')
+            ? [enterpriseWorkspaceId]
+            : []
+        )
+      ),
+    ];
+    const memberships = await Promise.all(
+      linkedIds.map(async (id) => ({
+        id,
+        member: await getWorkspaceForMember(id, auth.user.uid, isAdmin),
+      }))
+    );
+    const allowed = new Set(memberships.filter(({ member }) => member).map(({ id }) => id));
+    const visible = workspaces.filter(
+      ({ enterpriseWorkspaceId }) => !enterpriseWorkspaceId || allowed.has(enterpriseWorkspaceId)
+    );
+    return NextResponse.json({ workspaces: visible }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Could not load cloud workspaces.' }, { status: 503 });
   }

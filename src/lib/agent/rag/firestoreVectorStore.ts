@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
 import { FieldValue, type Query } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase/admin';
+import {
+  resolveDocumentVersion,
+  type VersionedDocumentRecord,
+} from '@/lib/agent/rag/docVersioning';
 import { l2Normalize, fuseRankingsRrf } from '@/lib/agent/rag/rrf';
 import { retrieveChunksForQuery } from '@/lib/agent/skills/ragEngine';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { memberDocId } from '@/lib/workspace/store';
+import type { WorkspaceMemberRecord } from '@/lib/workspace/types';
 
 export type RagAclTag = 'public' | 'sales' | 'hr' | 'internal' | 'quarantined';
 
@@ -56,9 +63,10 @@ export function isValidEmbeddingVector(vec: unknown): vec is number[] {
   return Number.isFinite(sumSq) && sumSq > 1e-12;
 }
 
-async function deleteQueryInBatches(baseQuery: Query): Promise<number> {
-  const db = getAdminDb();
-  if (!db) return 0;
+async function deleteQueryInBatches(
+  db: NonNullable<ReturnType<typeof getAdminDb>>,
+  baseQuery: Query
+): Promise<number> {
   let deleted = 0;
   while (true) {
     const snap = await baseQuery.limit(FIRESTORE_BATCH_SIZE).get();
@@ -162,6 +170,7 @@ export async function upsertRagWorkspace(params: {
       typeof d.enterpriseWorkspaceId === 'string' ? d.enterpriseWorkspaceId : undefined;
     const isAuthorized =
       existing.exists &&
+      d.deletionPending !== true &&
       (d.userId === params.userId ||
         Boolean(params.isAdmin) ||
         Boolean(params.allowLinkedWorkspaceMember && existingEntId));
@@ -258,26 +267,43 @@ export async function deleteRagWorkspace(
   userId: string,
   workspaceId: string,
   isAdmin = false,
-  allowLinkedWorkspaceMember = false
+  allowLinkedWorkspaceMember = false,
+  database = getAdminDb(),
+  personalOnly = false
 ): Promise<boolean> {
-  const db = getAdminDb();
-  if (!db) return false;
+  if (!database) return false;
+  const db = database;
   const wsRef = db.collection('rag_workspaces').doc(workspaceId);
-  const wsSnap = await wsRef.get();
-  const data = wsSnap.data();
-  const hasLinkedEnt = typeof data?.enterpriseWorkspaceId === 'string';
-  const authorized =
-    wsSnap.exists &&
-    (data?.userId === userId || isAdmin || (allowLinkedWorkspaceMember && hasLinkedEnt));
+  const authorized = await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(wsRef);
+    const data = snapshot.data();
+    if (!snapshot.exists || (personalOnly && data?.enterpriseWorkspaceId)) return false;
+    const linked = typeof data?.enterpriseWorkspaceId === 'string';
+    if (!(data?.userId === userId || isAdmin || (allowLinkedWorkspaceMember && linked))) {
+      return false;
+    }
+    tx.update(wsRef, { deletionPending: true });
+    return true;
+  });
   if (!authorized) return false;
 
-  // Loop-delete ALL chunks, eval cases, orphaned widgets, and orphaned leads (no 300 cap)
-  await deleteQueryInBatches(db.collection('rag_chunks').where('workspaceId', '==', workspaceId));
   await deleteQueryInBatches(
+    db,
+    db.collection('rag_chunks').where('workspaceId', '==', workspaceId)
+  );
+  await deleteQueryInBatches(
+    db,
     db.collection('rag_eval_cases').where('workspaceId', '==', workspaceId)
   );
-  await deleteQueryInBatches(db.collection('rag_widgets').where('workspaceId', '==', workspaceId));
-  await deleteQueryInBatches(db.collection('rag_leads').where('workspaceId', '==', workspaceId));
+  await deleteQueryInBatches(
+    db,
+    db.collection('rag_widgets').where('workspaceId', '==', workspaceId)
+  );
+  await deleteQueryInBatches(
+    db,
+    db.collection('rag_leads').where('workspaceId', '==', workspaceId)
+  );
+  await deleteQueryInBatches(db, wsRef.collection('document_versions'));
   await wsRef.delete();
   return true;
 }
@@ -296,21 +322,21 @@ export async function deleteRagWidgetCascade(
   const data = widgetSnap.data();
   if (data?.userId !== userId && !isAdmin && !allowLinkedWorkspaceMember) return false;
 
-  await deleteQueryInBatches(db.collection('rag_leads').where('widgetId', '==', widgetId));
+  await deleteQueryInBatches(db, db.collection('rag_leads').where('widgetId', '==', widgetId));
   await widgetRef.delete();
   return true;
 }
 
 /**
- * Non-destructive versioned vector sync:
- * 1) Writes all new chunks tagged with a fresh `syncVersion` in batches <= 400.
- * 2) Atomically flips `rag_workspaces/{id}.activeVersion = syncVersion`.
- * 3) Deletes all old/legacy chunks (`syncVersion !== activeVersion`) in batches of 400.
+ * Publish chunks and the active-version pointer in the same transaction.
+ * Cleanup targets the exact version replaced by that transaction.
  */
 export async function syncChunksToFirestoreVectors(params: {
   userId: string;
   workspaceId: string;
   docCount: number;
+  docKey: string;
+  versionContent: string;
   isAdmin?: boolean;
   allowLinkedWorkspaceMember?: boolean;
   chunks: Array<{
@@ -321,37 +347,62 @@ export async function syncChunksToFirestoreVectors(params: {
     aclTag: RagAclTag;
     vector: number[];
   }>;
-}): Promise<{ syncedCount: number; syncVersion: string; deletedOldCount: number }> {
+}): Promise<{
+  syncedCount: number;
+  syncVersion: string;
+  deletedOldCount: number;
+  versionInfo: { record: VersionedDocumentRecord; duplicate: boolean };
+}> {
   const db = getAdminDb();
   if (!db) throw new Error('Database not configured');
 
   const wsRef = db.collection('rag_workspaces').doc(params.workspaceId);
-  const wsSnap = await wsRef.get();
-  const wsData = wsSnap.data();
-  const hasLinkedEnt = typeof wsData?.enterpriseWorkspaceId === 'string';
-  const authorized =
-    wsSnap.exists &&
-    (wsData?.userId === params.userId ||
-      Boolean(params.isAdmin) ||
-      Boolean(params.allowLinkedWorkspaceMember && hasLinkedEnt));
-  if (!authorized) {
-    throw new WorkspaceNotFoundError();
-  }
-  const ownerUid = String(wsData?.userId || params.userId);
-
+  const docId = crypto.createHash('sha256').update(params.docKey).digest('hex');
+  const versionRef = wsRef.collection('document_versions').doc(docId);
   const safeChunks = params.chunks
     .filter((c) => isValidEmbeddingVector(c.vector))
     .slice(0, MAX_CHUNKS_PER_SYNC);
+  if (!safeChunks.length) throw new Error('No valid chunks to publish.');
 
   const syncVersion = crypto.randomUUID();
+  const chunkRefs = safeChunks.map(() => db.collection('rag_chunks').doc());
 
-  // Phase 1: Write all new chunks under the new syncVersion in batches <= 400
-  for (let i = 0; i < safeChunks.length; i += FIRESTORE_BATCH_SIZE) {
-    const slice = safeChunks.slice(i, i + FIRESTORE_BATCH_SIZE);
-    const writeBatch = db.batch();
-    for (const ch of slice) {
-      const ref = db.collection('rag_chunks').doc();
-      writeBatch.set(ref, {
+  const { replacedVersion, versionInfo } = await db.runTransaction(async (tx) => {
+    const currentWs = await tx.get(wsRef);
+    const data = currentWs.data();
+    if (!currentWs.exists || data?.deletionPending === true) throw new WorkspaceNotFoundError();
+    const linkedId: unknown = data?.enterpriseWorkspaceId;
+    if (linkedId) {
+      if (
+        typeof linkedId !== 'string' ||
+        linkedId.includes('/') ||
+        !params.allowLinkedWorkspaceMember
+      ) {
+        throw new WorkspaceNotFoundError();
+      }
+      const [workspace, membership] = await tx.getAll(
+        db.collection('workspaces').doc(linkedId),
+        db.collection('workspace_members').doc(memberDocId(linkedId, params.userId))
+      );
+      const member = membership.data() as WorkspaceMemberRecord | undefined;
+      const role = member?.role ?? (params.isAdmin && !membership.exists ? 'admin' : 'viewer');
+      if (!workspace.exists || !isRoleAtLeast(role, 'editor')) {
+        throw new WorkspaceNotFoundError();
+      }
+    } else if (data?.userId !== params.userId && !params.isAdmin) {
+      throw new WorkspaceNotFoundError();
+    }
+    const ownerUid = String(data?.userId || params.userId);
+    const prior = (await tx.get(versionRef)).data() as VersionedDocumentRecord | undefined;
+    const versionInfo = resolveDocumentVersion(
+      prior ? [prior] : [],
+      params.docKey,
+      params.versionContent
+    );
+    if (!versionInfo.duplicate) tx.set(versionRef, versionInfo.record);
+
+    safeChunks.forEach((ch, index) => {
+      tx.set(chunkRefs[index], {
         userId: ownerUid,
         workspaceId: params.workspaceId,
         syncVersion,
@@ -365,74 +416,53 @@ export async function syncChunksToFirestoreVectors(params: {
         embedding: FieldValue.vector(l2Normalize(ch.vector)),
         createdAt: FieldValue.serverTimestamp(),
       });
-    }
-    await writeBatch.commit();
-  }
-
-  // Phase 2: Switch activeVersion pointer transactionally only after every new chunk is persisted
-  await db.runTransaction(async (tx) => {
-    const latestWs = await tx.get(wsRef);
-    const latestData = latestWs.data();
-    const latestLinked = typeof latestData?.enterpriseWorkspaceId === 'string';
-    const latestOk =
-      latestWs.exists &&
-      (latestData?.userId === params.userId ||
-        Boolean(params.isAdmin) ||
-        Boolean(params.allowLinkedWorkspaceMember && latestLinked));
-    if (!latestOk) {
-      throw new WorkspaceNotFoundError();
-    }
+    });
     tx.update(wsRef, {
       activeVersion: syncVersion,
       docCount: params.docCount,
       chunkCount: safeChunks.length,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    return {
+      replacedVersion: typeof data?.activeVersion === 'string' ? data.activeVersion : null,
+      versionInfo: { record: versionInfo.record, duplicate: versionInfo.duplicate },
+    };
   });
 
-  // Phase 3: Delete stale chunks only while this syncVersion remains active (prevents concurrent sync races)
   let deletedOldCount = 0;
-  let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | undefined;
-  const staleRefs: FirebaseFirestore.DocumentReference[] = [];
-  while (true) {
-    let q: Query = db
-      .collection('rag_chunks')
-      .where('workspaceId', '==', params.workspaceId)
-      .select('syncVersion')
-      .limit(FIRESTORE_BATCH_SIZE);
-    if (lastDoc) q = q.startAfter(lastDoc);
-    const snap = await q.get();
-    if (snap.empty) break;
-    for (const doc of snap.docs) {
-      if (doc.data()?.syncVersion !== syncVersion) {
-        staleRefs.push(doc.ref);
+  try {
+    let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+    while (true) {
+      let query: Query = db
+        .collection('rag_chunks')
+        .where('workspaceId', '==', params.workspaceId)
+        .select('syncVersion')
+        .limit(FIRESTORE_BATCH_SIZE);
+      if (lastDoc) query = query.startAfter(lastDoc);
+      const page = await query.get();
+      const replaced = page.docs.filter(
+        (doc) => (doc.data().syncVersion ?? null) === replacedVersion
+      );
+      if (replaced.length) {
+        const batch = db.batch();
+        for (const doc of replaced) batch.delete(doc.ref);
+        await batch.commit();
+        deletedOldCount += replaced.length;
       }
+      if (page.size < FIRESTORE_BATCH_SIZE) break;
+      lastDoc = page.docs[page.docs.length - 1];
     }
-    lastDoc = snap.docs[snap.docs.length - 1];
-    if (snap.size < FIRESTORE_BATCH_SIZE) break;
+  } catch {
+    // The new version is already committed. A cleanup failure must not report a failed publish.
   }
 
-  for (let i = 0; i < staleRefs.length; i += FIRESTORE_BATCH_SIZE) {
-    const slice = staleRefs.slice(i, i + FIRESTORE_BATCH_SIZE);
-    const stillActive = await db.runTransaction(async (tx) => {
-      const latestWs = await tx.get(wsRef);
-      if (!latestWs.exists || latestWs.data()?.activeVersion !== syncVersion) {
-        return false;
-      }
-      for (const ref of slice) tx.delete(ref);
-      return true;
-    });
-    if (!stillActive) break;
-    deletedOldCount += slice.length;
-  }
-
-  return { syncedCount: safeChunks.length, syncVersion, deletedOldCount };
+  return { syncedCount: safeChunks.length, syncVersion, deletedOldCount, versionInfo };
 }
 
 /**
  * Runs native Firestore kNN vector search (`findNearest`, COSINE) scoped to a single
  * workspace and optional ACL tag (`public` for embedded website widgets / WhatsApp bots).
- * Filters to the workspace's `activeVersion` (also accepting legacy chunks without `syncVersion`).
+ * Uses the workspace's active version when present and supports legacy workspaces without one.
  */
 /**
  * Pure RRF fusion of cosine vector candidates + BM25 lexical ranking (0 LLM tokens).
@@ -487,6 +517,26 @@ export function hybridMergeVectorAndLexicalHits(
     .filter((x): x is VectorSearchHit => x !== null);
 }
 
+/** Public channels can only ground answers in an active, non-confidential KB. */
+export async function canUsePublicRagWorkspace(workspaceId: string): Promise<boolean> {
+  if (!workspaceId || workspaceId.includes('/')) return false;
+  const db = getAdminDb();
+  if (!db) return false;
+
+  try {
+    const kb = (await db.collection('rag_workspaces').doc(workspaceId).get()).data();
+    if (!kb || kb.deletionPending === true) return false;
+    const linkedId: unknown = kb.enterpriseWorkspaceId;
+    if (linkedId === undefined || linkedId === null || linkedId === '') return true;
+    if (typeof linkedId !== 'string' || linkedId.includes('/')) return false;
+
+    const linked = (await db.collection('workspaces').doc(linkedId).get()).data();
+    return linked?.quota?.confidentialOnly === false;
+  } catch {
+    return false;
+  }
+}
+
 export async function searchFirestoreVectors(params: {
   workspaceId: string;
   queryVector: number[];
@@ -502,7 +552,9 @@ export async function searchFirestoreVectors(params: {
   let activeVersion = params.activeVersion;
   if (activeVersion === undefined) {
     const wsSnap = await db.collection('rag_workspaces').doc(params.workspaceId).get();
-    const rawVersion = wsSnap.data()?.activeVersion;
+    const workspace = wsSnap.data();
+    if (!workspace || workspace.deletionPending === true) return { hits: [] };
+    const rawVersion = workspace.activeVersion;
     activeVersion = typeof rawVersion === 'string' && rawVersion ? rawVersion : undefined;
   }
 
@@ -532,8 +584,7 @@ export async function searchFirestoreVectors(params: {
       const d = doc.data();
       const docAcl = (d.aclTag as RagAclTag) || 'public';
       if (docAcl === 'quarantined' && params.aclTag !== 'quarantined') continue;
-      // Accept current activeVersion OR legacy chunks missing syncVersion
-      if (activeVersion && typeof d.syncVersion === 'string' && d.syncVersion !== activeVersion) {
+      if (activeVersion && d.syncVersion !== activeVersion) {
         continue;
       }
       const distance = typeof d._distance === 'number' ? d._distance : 0.5;

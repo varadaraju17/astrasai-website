@@ -10,10 +10,6 @@ import {
   WorkspaceLimitError,
   WorkspaceNotFoundError,
 } from '@/lib/agent/rag/firestoreVectorStore';
-import {
-  resolveDocumentVersion,
-  type VersionedDocumentRecord,
-} from '@/lib/agent/rag/docVersioning';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM } from '@/lib/agent/rag/vectorStore';
@@ -102,8 +98,15 @@ export async function POST(req: Request) {
     user.uid,
     dailyLimit,
     86_400,
-    req.signal
+    req.signal,
+    { failClosed: true }
   );
+  if (quota.unavailable) {
+    return NextResponse.json(
+      { error: 'Cloud vector sync quotas are temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector sync limit reached.', quota.retryAfter);
   }
@@ -212,20 +215,19 @@ export async function POST(req: Request) {
       maxWorkspaces,
     });
 
-    const { syncedCount } = await syncChunksToFirestoreVectors({
+    const docKey = parsed.data.docKey ?? parsed.data.workspaceName;
+    const versionContent =
+      parsed.data.rawContent ?? preparedChunks.map((c) => `${c.heading}\n${c.text}`).join('\n');
+    const { syncedCount, versionInfo: versionOutcome } = await syncChunksToFirestoreVectors({
       userId: user.uid,
       workspaceId: ws.id,
       docCount: parsed.data.docCount,
+      docKey,
+      versionContent,
       isAdmin,
       allowLinkedWorkspaceMember,
       chunks: preparedChunks,
     });
-
-    const existingVersionRecords: VersionedDocumentRecord[] = [];
-    const docKey = parsed.data.docKey ?? parsed.data.workspaceName;
-    const versionContent =
-      parsed.data.rawContent ?? preparedChunks.map((c) => `${c.heading}\n${c.text}`).join('\n');
-    const versionOutcome = resolveDocumentVersion(existingVersionRecords, docKey, versionContent);
 
     if (linkedEntId && derivedOrgId) {
       void appendWorkspaceAuditLog({

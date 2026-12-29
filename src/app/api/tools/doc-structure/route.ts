@@ -1,8 +1,10 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { extractGeminiText } from '@/lib/ai/geminiText';
+import { GEMINI_USAGE_FIELDS, readProviderUsage } from '@/lib/ai/telemetry';
 import { docDocumentSchema } from '@/lib/agent/schemas';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
@@ -17,7 +19,7 @@ import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
   recordProviderTokens,
-  reserveProviderCall,
+  reserveModelCall,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
@@ -150,27 +152,11 @@ export async function POST(req: Request) {
     return rateLimitedResponse('Daily AI Document Studio limit reached.', quota.retryAfter);
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal, 1, {
-    model: 'gemini-3.5-flash-lite',
-  });
-  if (!budget.ok) {
-    if (budget.underMaintenance) {
-      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
-        status: 503,
-        headers: { 'Retry-After': String(budget.retryAfter) },
-      });
-    }
-    return rateLimitedResponse(
-      'AI extraction is temporarily at capacity. Please use Quick Format or try again later.',
-      budget.retryAfter
-    );
-  }
-
   const safeTitle = redactPiiText(
     parsed.data.title.replace(/[<>]/g, '').slice(0, 120)
   ).redactedText;
   const safeText = redactPiiText(parsed.data.text).redactedText;
-  const parts: Array<Record<string, unknown>> = [
+  const parts: Array<{ text: string } | NonNullable<typeof imagePart>> = [
     {
       text: `You are an executive document designer and data analyst. Transform the user input into a thorough, polished, boardroom-ready STRICT JSON document (no markdown fences, no commentary) matching this exact schema:
 {"title":"Clear executive title","subtitle":"Concise 1-line summary or document type","sections":[{"heading":"Section title","paragraphs":["Clear, crisp executive prose preserving all key facts"],"bullets":["Concrete highlight, metric, or takeaway"],"table":{"headers":["Column"],"rows":[["Value"]]}}]}
@@ -189,6 +175,26 @@ ${safeText ? `<user_content>\n${safeText}\n</user_content>` : 'Analyze the attac
   ];
   if (imagePart) parts.push(imagePart);
 
+  const maxOutputTokens = 8192;
+  const budget = await reserveModelCall('gemini', 'gemini-3.5-flash-lite', {
+    signal: req.signal,
+    estimatedTokens:
+      estimateTokenCount(parts.map((part) => ('text' in part ? part.text : '')).join('')) +
+      maxOutputTokens,
+  });
+  if (!budget.ok) {
+    if (budget.underMaintenance) {
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
+    }
+    return rateLimitedResponse(
+      'AI extraction is temporarily at capacity. Please use Quick Format or try again later.',
+      budget.retryAfter
+    );
+  }
+
   try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -198,12 +204,12 @@ ${safeText ? `<user_content>\n${safeText}\n</user_content>` : 'Analyze the attac
         body: JSON.stringify({
           contents: [{ role: 'user', parts }],
           generationConfig: {
-            maxOutputTokens: 8192,
+            maxOutputTokens,
             temperature: 0.1,
             responseMimeType: 'application/json',
           },
         }),
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
       }
     );
 
@@ -223,7 +229,8 @@ ${safeText ? `<user_content>\n${safeText}\n</user_content>` : 'Analyze the attac
         } | null)
       : null;
 
-    const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
+    const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
+    const totalTokens = usage?.totalTokens ?? 0;
     if (totalTokens > 0) {
       await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
     }
@@ -252,8 +259,8 @@ ${safeText ? `<user_content>\n${safeText}\n</user_content>` : 'Analyze the attac
           tool: 'doc_studio',
           provider: 'gemini-3.5-flash-lite',
           ok,
-          promptTokens: Number(data?.usageMetadata?.promptTokenCount || 0),
-          completionTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0),
+          promptTokens: usage?.promptTokens ?? 0,
+          completionTokens: usage?.completionTokens ?? 0,
           totalTokens,
           createdAt: FieldValue.serverTimestamp(),
         })

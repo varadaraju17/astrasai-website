@@ -112,7 +112,7 @@ export interface RoutingProfileSelection {
   temperature: number;
   maxOutputTokens: number;
   freeOnly: true;
-  actualCostUsd: 0;
+  actualCostUsd: null;
 }
 
 const TIER_SEARCH_ORDER: Readonly<Record<RoutingTier, readonly ModelTier[]>> = {
@@ -239,7 +239,7 @@ export function selectRoutingProfile(
       ? Math.min(profile.maxOutputTokens, selectedModel.maxOutputTokens)
       : profile.maxOutputTokens,
     freeOnly: true,
-    actualCostUsd: 0,
+    actualCostUsd: null,
   };
 }
 
@@ -258,10 +258,11 @@ export interface TokenSavingsReport {
   savingsPct: number;
   qualityScore: number | null;
   minQualityThreshold: number;
-  qualityPreserved: boolean;
+  qualityPreserved: boolean | null;
   effectiveOptimization: boolean;
-  status: 'effective' | 'quality_degraded' | 'no_savings';
-  actualCostUsd: 0;
+  status:
+    'effective' | 'quality_degraded' | 'quality_unverified' | 'usage_unverified' | 'no_savings';
+  actualCostUsd: null;
 }
 
 function clampUnitInterval(value: number): number {
@@ -284,7 +285,12 @@ export function measureTokenSavings({
   const safeOptimized = Number.isFinite(optimizedTokens)
     ? Math.max(0, Math.round(optimizedTokens))
     : 0;
-  const tokensSaved = safeBaseline - safeOptimized;
+  const countsValid =
+    Number.isFinite(baselineTokens) &&
+    baselineTokens >= 0 &&
+    Number.isFinite(optimizedTokens) &&
+    optimizedTokens >= 0;
+  const tokensSaved = countsValid ? safeBaseline - safeOptimized : 0;
   const rawRatio = safeBaseline > 0 ? tokensSaved / safeBaseline : 0;
   const savingsRatio = Math.round(rawRatio * 10_000) / 10_000;
   const savingsPct = Math.round(rawRatio * 10_000) / 100;
@@ -298,13 +304,13 @@ export function measureTokenSavings({
       : null;
 
   const qualityPreserved =
-    normalizedQuality === null ? true : normalizedQuality >= normalizedThreshold;
-  const effectiveOptimization = tokensSaved > 0 && qualityPreserved;
-  const status: TokenSavingsReport['status'] = effectiveOptimization
-    ? 'effective'
-    : !qualityPreserved
-      ? 'quality_degraded'
-      : 'no_savings';
+    normalizedQuality === null ? null : normalizedQuality >= normalizedThreshold;
+  const effectiveOptimization = countsValid && tokensSaved > 0 && qualityPreserved === true;
+  let status: TokenSavingsReport['status'] = 'no_savings';
+  if (!countsValid) status = 'usage_unverified';
+  else if (qualityPreserved === false) status = 'quality_degraded';
+  else if (effectiveOptimization) status = 'effective';
+  else if (tokensSaved > 0) status = 'quality_unverified';
 
   return {
     baselineTokens: safeBaseline,
@@ -317,6 +323,6 @@ export function measureTokenSavings({
     qualityPreserved,
     effectiveOptimization,
     status,
-    actualCostUsd: 0,
+    actualCostUsd: null,
   };
 }

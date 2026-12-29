@@ -13,6 +13,8 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
+import { isRoleAtLeast } from '@/lib/workspace/rbac';
+import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 const gatewayChatSchema = z.object({
   prompt: z.string().trim().min(1).max(6_000),
@@ -24,12 +26,18 @@ const gatewayChatSchema = z.object({
   maxTokens: z.number().int().min(64).max(2_048).optional(),
   jsonMode: z.boolean().optional().default(false),
   isConfidential: z.boolean().optional().default(false),
+  workspaceId: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[\w-]+$/)
+    .optional(),
 });
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<Response> {
   if (!isAllowedOrigin(req)) return forbiddenOriginResponse();
   const auth = await requireActiveUser(req);
-  if ('response' in auth) return auth.response;
+  if ('response' in auth && auth.response) return auth.response;
 
   const isAdmin = auth.user.role === 'admin';
   try {
@@ -69,15 +77,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid playground request.' }, { status: 400 });
   }
 
+  const { workspaceId, ...chat } = parsed.data;
+  let isConfidential = chat.isConfidential;
+  if (workspaceId) {
+    const summary = await getWorkspaceForMember(workspaceId, auth.user.uid, isAdmin);
+    if (!summary) {
+      return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+    }
+    if (!isRoleAtLeast(summary.role, 'editor')) {
+      return NextResponse.json({ error: 'Workspace editor role required.' }, { status: 403 });
+    }
+    isConfidential ||= Boolean(summary.workspace.quota?.confidentialOnly);
+  }
+
   const safePrompt = redactPiiText(parsed.data.prompt).redactedText;
   const safeSystem = parsed.data.systemPrompt
     ? redactPiiText(parsed.data.systemPrompt).redactedText
     : undefined;
 
   const result = await executeGatewayChat({
-    ...parsed.data,
+    ...chat,
     prompt: safePrompt,
     systemPrompt: safeSystem,
+    isConfidential,
     requestId: getRequestId(req),
     signal: req.signal,
   });

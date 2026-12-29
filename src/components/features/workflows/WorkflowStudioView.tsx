@@ -299,6 +299,7 @@ export function WorkflowStudioView() {
         ? {
             kind: 'workflow',
             decision: approvalDecision,
+            checkpointNodeId: result?.checkpointNodeId,
             workflow,
             dryRunNoLlm,
           }

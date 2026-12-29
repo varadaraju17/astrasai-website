@@ -54,6 +54,22 @@ def test_parse_file_requires_internal_secret(monkeypatch) -> None:  # type: igno
     assert res.status_code == 401
 
 
+def test_unauthenticated_upload_is_rejected_before_body_is_read(monkeypatch) -> None:
+    monkeypatch.setenv("FASTAPI_SHARED_SECRET", "test-secret-xyz")
+
+    def unread_body():
+        raise AssertionError("The unauthenticated upload body must not be read.")
+        yield b""
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/parse-file",
+            content=unread_body(),
+            headers={"Content-Type": "multipart/form-data; boundary=fixture"},
+        )
+    assert response.status_code == 401
+
+
 def test_parse_xlsx_docx_and_pdf(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("FASTAPI_SHARED_SECRET", "test-secret-xyz")
     client = TestClient(app)
@@ -127,3 +143,38 @@ def test_parse_file_rejects_unsupported_and_empty(monkeypatch) -> None:  # type:
         files={"file": ("empty.pdf", b"", "application/pdf")},
     )
     assert empty_res.status_code == 400
+
+
+def test_timed_out_parser_holds_its_slot_until_worker_exits(monkeypatch) -> None:
+    from threading import BoundedSemaphore, Event
+
+    from app.routers import file_parser
+
+    release_worker = Event()
+    started = Event()
+
+    def slow_parser(_raw: bytes) -> dict:
+        started.set()
+        release_worker.wait(timeout=5)
+        return {"text": "parsed"}
+
+    monkeypatch.setenv("FASTAPI_SHARED_SECRET", "test-secret-xyz")
+    monkeypatch.setattr(file_parser, "_PARSE_SLOTS", BoundedSemaphore(1))
+    monkeypatch.setattr(file_parser, "PARSE_TIMEOUT_SECONDS", 0.1)
+    monkeypatch.setattr(file_parser, "parse_pdf_bytes", slow_parser)
+    headers = {"X-Internal-Secret": "test-secret-xyz"}
+    files = {"file": ("fixture.pdf", b"fixture", "application/pdf")}
+
+    with TestClient(app) as client:
+        try:
+            first = client.post("/parse-file", headers=headers, files=files)
+            assert started.is_set()
+            assert first.status_code == 504
+            second = client.post("/parse-file", headers=headers, files=files)
+            assert second.status_code == 503
+            assert second.headers["retry-after"] == "2"
+        finally:
+            release_worker.set()
+
+    with TestClient(app) as client:
+        assert client.post("/parse-file", headers=headers, files=files).status_code == 200

@@ -1,8 +1,14 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { extractGeminiText } from '@/lib/ai/geminiText';
+import {
+  COMPLETION_USAGE_FIELDS,
+  GEMINI_USAGE_FIELDS,
+  readProviderUsage,
+} from '@/lib/ai/telemetry';
 import type { BrandMentionSample } from '@/lib/agent/types';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { getAdminDb } from '@/lib/firebase/admin';
@@ -17,13 +23,14 @@ import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
   recordProviderTokens,
-  reserveProviderCall,
+  reserveModelCall,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 
 export const runtime = 'nodejs';
 export const maxDuration = 35;
+const SAMPLE_MAX_TOKENS = 700;
 
 const brandSnapshotSchema = z.object({
   brandName: z.string().trim().min(2).max(80),
@@ -71,12 +78,15 @@ function classifyMentionSentiment(
 
 async function queryGeminiSample(
   prompt: string,
-  apiKey: string
+  apiKey: string,
+  signal: AbortSignal
 ): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('gemini', undefined, 1, {
-    model: 'gemini-3.5-flash-lite',
+  if (signal.aborted) return null;
+  const budget = await reserveModelCall('gemini', 'gemini-3.5-flash-lite', {
+    signal,
+    estimatedTokens: estimateTokenCount(prompt) + SAMPLE_MAX_TOKENS,
   });
-  if (!budget.ok) return null;
+  if (!budget.ok || signal.aborted) return null;
   try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -85,9 +95,9 @@ async function queryGeminiSample(
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 700, temperature: 0.35 },
+          generationConfig: { maxOutputTokens: SAMPLE_MAX_TOKENS, temperature: 0.35 },
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal,
       }
     );
     if (!res.ok) {
@@ -96,9 +106,10 @@ async function queryGeminiSample(
     }
     const data = (await res.json().catch(() => null)) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-      usageMetadata?: { totalTokenCount?: number };
+      usageMetadata?: unknown;
     } | null;
-    const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
+    const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
+    const totalTokens = usage?.totalTokens ?? 0;
     if (totalTokens > 0) {
       await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
     }
@@ -117,11 +128,17 @@ async function queryGeminiSample(
   }
 }
 
-async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('groq', undefined, 1, {
-    model: 'openai/gpt-oss-20b',
+async function queryGroqSample(
+  prompt: string,
+  apiKey: string,
+  signal: AbortSignal
+): Promise<BrandMentionSample | null> {
+  if (signal.aborted) return null;
+  const budget = await reserveModelCall('groq', 'openai/gpt-oss-20b', {
+    signal,
+    estimatedTokens: estimateTokenCount(prompt) + SAMPLE_MAX_TOKENS,
   });
-  if (!budget.ok) return null;
+  if (!budget.ok || signal.aborted) return null;
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -129,10 +146,10 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 700,
+        max_tokens: SAMPLE_MAX_TOKENS,
         temperature: 0.35,
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal,
     });
     if (!res.ok) {
       void res.body?.cancel().catch(() => {});
@@ -140,9 +157,9 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
     }
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
-      usage?: { total_tokens?: number };
+      usage?: unknown;
     } | null;
-    const totalTokens = Number(data?.usage?.total_tokens || 0);
+    const totalTokens = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS)?.totalTokens ?? 0;
     if (totalTokens > 0) {
       await recordProviderTokens('groq', totalTokens, 'openai/gpt-oss-20b').catch(() => {});
     }
@@ -163,12 +180,15 @@ async function queryGroqSample(prompt: string, apiKey: string): Promise<BrandMen
 
 async function queryOpenRouterSample(
   prompt: string,
-  apiKey: string
+  apiKey: string,
+  signal: AbortSignal
 ): Promise<BrandMentionSample | null> {
-  const budget = await reserveProviderCall('openrouter', undefined, 1, {
-    model: 'openrouter/free',
+  if (signal.aborted) return null;
+  const budget = await reserveModelCall('openrouter', 'openrouter/free', {
+    signal,
+    estimatedTokens: estimateTokenCount(prompt) + SAMPLE_MAX_TOKENS,
   });
-  if (!budget.ok) return null;
+  if (!budget.ok || signal.aborted) return null;
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -181,11 +201,11 @@ async function queryOpenRouterSample(
       body: JSON.stringify({
         model: 'openrouter/free',
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 700,
+        max_tokens: SAMPLE_MAX_TOKENS,
         temperature: 0.35,
         provider: { data_collection: 'deny' },
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal,
     });
     if (!res.ok) {
       void res.body?.cancel().catch(() => {});
@@ -194,9 +214,9 @@ async function queryOpenRouterSample(
     const data = (await res.json().catch(() => null)) as {
       model?: string;
       choices?: Array<{ message?: { content?: string } }>;
-      usage?: { total_tokens?: number };
+      usage?: unknown;
     } | null;
-    const totalTokens = Number(data?.usage?.total_tokens || 0);
+    const totalTokens = readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS)?.totalTokens ?? 0;
     if (totalTokens > 0) {
       await recordProviderTokens('openrouter', totalTokens, 'openrouter/free').catch(() => {});
     }
@@ -275,8 +295,15 @@ export async function POST(req: Request) {
     user.uid,
     dailyLimit,
     86_400,
-    req.signal
+    req.signal,
+    { failClosed: true }
   );
+  if (quota.unavailable) {
+    return NextResponse.json(
+      { error: 'Brand snapshot quotas are temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
   if (!quota.ok) {
     return rateLimitedResponse('Daily AI Brand Mention Snapshot limit reached.', quota.retryAfter);
   }
@@ -287,10 +314,11 @@ export async function POST(req: Request) {
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim() || '';
 
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]);
   const results = await Promise.all([
-    geminiKey ? queryGeminiSample(prompt, geminiKey) : Promise.resolve(null),
-    groqKey ? queryGroqSample(prompt, groqKey) : Promise.resolve(null),
-    openRouterKey ? queryOpenRouterSample(prompt, openRouterKey) : Promise.resolve(null),
+    geminiKey ? queryGeminiSample(prompt, geminiKey, signal) : Promise.resolve(null),
+    groqKey ? queryGroqSample(prompt, groqKey, signal) : Promise.resolve(null),
+    openRouterKey ? queryOpenRouterSample(prompt, openRouterKey, signal) : Promise.resolve(null),
   ]);
 
   const samples = results

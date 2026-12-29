@@ -1,8 +1,12 @@
 import crypto from 'node:crypto';
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { extractGeminiText } from '@/lib/ai/geminiText';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
-import { searchFirestoreVectors } from '@/lib/agent/rag/firestoreVectorStore';
+import {
+  canUsePublicRagWorkspace,
+  searchFirestoreVectors,
+} from '@/lib/agent/rag/firestoreVectorStore';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { l2Normalize } from '@/lib/agent/rag/rrf';
 import { EMBEDDING_DIM, EMBEDDING_MODEL_ID } from '@/lib/agent/rag/vectorStore';
@@ -12,8 +16,8 @@ import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   checkAutoMaintenance,
-  isApprovedFreeModel,
   recordProviderTokens,
+  reserveModelCall,
   reserveProviderCall,
 } from '@/lib/security/providerBudget';
 import { reserveIdempotencyKey } from '@/lib/security/rateLimit';
@@ -21,6 +25,8 @@ import { getSystemSettings, isSkillEnabled } from '@/lib/system/settings';
 import { downloadWhatsAppMedia, type ParsedWhatsAppMessage } from '@/lib/whatsapp/client';
 
 const SITE_ORIGIN = 'https://astrasai.in';
+const RAG_ANSWER_MODEL = 'gemini-3.5-flash-lite';
+const RAG_ANSWER_MAX_TOKENS = 320;
 
 const GREETING_RE =
   /^(?:h+i+|hello+|hey+|heya+|namaste|menu|start|help|services?|options?)[!.,?]*$/i;
@@ -184,11 +190,14 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
     ].join('\n');
   }
 
+  if (!(await canUsePublicRagWorkspace(workspaceId))) {
+    return 'This assistant cannot access a public knowledge base right now. Our team can help you directly.';
+  }
+
   const maintenanceMsg = await checkWhatsAppMaintenance(['gemini']);
   if (maintenanceMsg) return maintenanceMsg;
 
-  // Reserve 2 units (embed + generate)
-  const budget = await reserveProviderCall('gemini', undefined, 2, {
+  const budget = await reserveProviderCall('gemini', undefined, 1, {
     model: EMBEDDING_MODEL_ID,
   });
   if (!budget.ok) {
@@ -241,12 +250,19 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
     }));
     const contextBlock = cleanHits.map((h) => `[Source #${h.id}]\n${h.text}`).join('\n\n');
 
-    if (!isApprovedFreeModel('gemini', 'gemini-3.5-flash-lite').allowed) {
+    const answerBudget = await reserveModelCall('gemini', RAG_ANSWER_MODEL, {
+      estimatedTokens:
+        estimateTokenCount(contextBlock) +
+        estimateTokenCount(safeQuestion) +
+        RAG_ANSWER_MAX_TOKENS +
+        256,
+    });
+    if (!answerBudget.ok) {
       return 'Thanks for asking! Our team will follow up with you shortly.';
     }
 
     const ansRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+      `https://generativelanguage.googleapis.com/v1beta/models/${RAG_ANSWER_MODEL}:generateContent`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
@@ -268,7 +284,7 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
               ],
             },
           ],
-          generationConfig: { maxOutputTokens: 320, temperature: 0.15 },
+          generationConfig: { maxOutputTokens: RAG_ANSWER_MAX_TOKENS, temperature: 0.15 },
         }),
         signal: AbortSignal.timeout(9_000),
       }
@@ -279,7 +295,7 @@ async function handleRagQuestion(msg: ParsedWhatsAppMessage, text: string): Prom
     } | null;
     const totalTokens = Number(ansData?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
-      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
+      await recordProviderTokens('gemini', totalTokens, RAG_ANSWER_MODEL).catch(() => {});
     }
 
     const answer = extractGeminiText(ansData).trim();

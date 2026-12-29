@@ -28,7 +28,12 @@ import { getWorkspaceForMember } from '@/lib/workspace/store';
 export const runtime = 'nodejs';
 
 const searchSchema = z.object({
-  workspaceId: z.string().trim().min(1).max(80),
+  workspaceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine((id) => !id.includes('/')),
   query: z.string().trim().min(2).max(400),
   aclTag: z.enum(['public', 'sales', 'hr', 'internal']).optional(),
   topK: z.number().int().min(1).max(10).optional().default(5),
@@ -77,22 +82,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Provide workspaceId and query.' }, { status: 400 });
   }
 
-  // Enforce workspace ownership or enterprise workspace membership before querying vectors
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
   const wsDoc = await db.collection('rag_workspaces').doc(parsed.data.workspaceId).get();
-  if (!wsDoc.exists) {
+  if (!wsDoc.exists || wsDoc.data()?.deletionPending === true) {
     return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   }
   const wsData = wsDoc.data();
-  const isOwnerOrAdmin = wsData?.userId === user.uid || isAdmin;
-  if (!isOwnerOrAdmin) {
-    const linkedEntId =
-      typeof wsData?.enterpriseWorkspaceId === 'string' ? wsData.enterpriseWorkspaceId : '';
-    const member = linkedEntId ? await getWorkspaceForMember(linkedEntId, user.uid, isAdmin) : null;
+  const linkedWorkspaceId = wsData?.enterpriseWorkspaceId;
+  let isConfidential = false;
+  if (linkedWorkspaceId) {
+    const member =
+      typeof linkedWorkspaceId === 'string' && !linkedWorkspaceId.includes('/')
+        ? await getWorkspaceForMember(linkedWorkspaceId, user.uid, isAdmin)
+        : null;
     if (!member) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }
+    isConfidential = Boolean(member.workspace.quota?.confidentialOnly);
+  } else if (wsData?.userId !== user.uid && !isAdmin) {
+    return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
   }
 
   const dailyLimit = isAdmin ? 200 : user.plan === 'pro' ? 100 : 25;
@@ -101,8 +110,15 @@ export async function POST(req: Request) {
     user.uid,
     dailyLimit,
     86_400,
-    req.signal
+    req.signal,
+    { failClosed: true }
   );
+  if (quota.unavailable) {
+    return NextResponse.json(
+      { error: 'Cloud vector search quotas are temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
   if (!quota.ok) {
     return rateLimitedResponse('Daily cloud vector search limit reached.', quota.retryAfter);
   }
@@ -112,8 +128,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Semantic search is not configured.' }, { status: 503 });
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal, 1, { model: EMBEDDING_MODEL_ID });
+  const budget = await reserveProviderCall('gemini', req.signal, 1, {
+    model: EMBEDDING_MODEL_ID,
+    isConfidential,
+  });
   if (!budget.ok) {
+    if (budget.reason === 'confidential_blocked') {
+      return NextResponse.json(
+        { error: 'Cloud vector search has no embedding model allowed for this workspace.' },
+        { status: 503 }
+      );
+    }
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
         status: 503,
@@ -137,7 +162,7 @@ export async function POST(req: Request) {
           outputDimensionality: EMBEDDING_DIM,
           content: { parts: [{ text: safeQuery }] },
         }),
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(12_000)]),
       }
     );
     const embData = (await embRes.json().catch(() => null)) as {
@@ -148,7 +173,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not embed search query.' }, { status: 502 });
     }
 
-    const rawActiveVersion = wsDoc.data()?.activeVersion;
+    req.signal.throwIfAborted();
+    const rawActiveVersion = wsData?.activeVersion;
     const activeVersion =
       typeof rawActiveVersion === 'string' && rawActiveVersion ? rawActiveVersion : undefined;
 

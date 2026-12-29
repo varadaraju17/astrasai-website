@@ -72,6 +72,27 @@ describe('rag_workspaces ↔ enterprise workspaces bridge', () => {
     expect(mocks.upsertRagWorkspace).not.toHaveBeenCalled();
   });
 
+  it('filters former enterprise memberships out of the default knowledge-base list', async () => {
+    mocks.listUserRagWorkspaces.mockResolvedValue([
+      { id: 'personal' },
+      { id: 'revoked', enterpriseWorkspaceId: 'former-team' },
+      { id: 'current', enterpriseWorkspaceId: 'current-team' },
+      { id: 'another-current', enterpriseWorkspaceId: 'current-team' },
+    ]);
+    mocks.getWorkspaceForMember.mockImplementation(async (id) =>
+      id === 'current-team' ? { role: 'viewer' } : null
+    );
+
+    const response = await GET(new Request('http://localhost/api/tools/rag-workspaces'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).workspaces.map(({ id }: { id: string }) => id)).toEqual([
+      'personal',
+      'current',
+      'another-current',
+    ]);
+    expect(mocks.getWorkspaceForMember).toHaveBeenCalledTimes(2);
+  });
+
   it('blocks viewer role from creating, renaming, or deleting linked KB (403)', async () => {
     mocks.getWorkspaceForMember.mockResolvedValue({
       workspace: { id: 'ws-ent-1', orgId: 'org-1' },

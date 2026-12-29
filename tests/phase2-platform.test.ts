@@ -36,7 +36,7 @@ describe('Phase 2 Universal LLM Gateway', () => {
     expect(candidates.some((c) => c.provider === 'cloudflare')).toBe(true);
   });
 
-  it('fails closed with actualCostUsd=0 when only Gemini is configured for confidential input', async () => {
+  it('fails closed with unverified actual cost when only Gemini is configured for confidential input', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'fixture-gemini');
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', '');
@@ -49,10 +49,10 @@ describe('Phase 2 Universal LLM Gateway', () => {
     });
     expect(res.ok).toBe(false);
     expect(res.status).toBe(503);
-    expect(res.actualCostUsd).toBe(0);
+    expect(res.actualCostUsd).toBeNull();
   });
 
-  it('falls back across free providers on 429 and returns shadow cost with actualCostUsd=0', async () => {
+  it('falls back across free providers on 429 and returns shadow cost with unverified actual cost', async () => {
     vi.stubEnv('GROQ_API_KEY', 'fixture-groq');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'fixture-cf-acct');
     vi.stubEnv('CLOUDFLARE_API_TOKEN', 'fixture-cf-token');
@@ -88,7 +88,7 @@ describe('Phase 2 Universal LLM Gateway', () => {
     expect(res.ok).toBe(true);
     expect(res.provider).toBe('cloudflare');
     expect(res.text).toBe('Fallback reply from Cloudflare.');
-    expect(res.actualCostUsd).toBe(0);
+    expect(res.actualCostUsd).toBeNull();
   });
 
   it('appends an explicit warning when an OpenAI-compatible provider returns finish_reason=length', async () => {

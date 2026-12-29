@@ -13,6 +13,7 @@ import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 import { createMemorySchema } from '@/lib/v4/foundation';
 import {
+  canUseProjectLink,
   deleteAgentMemory,
   getAgentMemoryById,
   listAgentMemories,
@@ -46,6 +47,9 @@ export async function GET(req: Request) {
   });
   if (!limit.ok) return rateLimitedResponse('Too many memory requests.', limit.retryAfter);
 
+  if (!(await canUseProjectLink({ workspaceId, projectId, userId: auth.user.uid }))) {
+    return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+  }
   const memories = await listAgentMemories({
     ownerUid: auth.user.uid,
     workspaceId,
@@ -102,6 +106,18 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (parsed.data.scope === 'project' && !parsed.data.projectId) {
+      return NextResponse.json({ error: 'Project memory requires a project.' }, { status: 400 });
+    }
+    if (
+      !(await canUseProjectLink({
+        workspaceId: parsed.data.workspaceId,
+        projectId: parsed.data.projectId,
+        userId: auth.user.uid,
+      }))
+    ) {
+      return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    }
     const memory = await saveAgentMemory({
       scope: parsed.data.scope,
       ownerUid: auth.user.uid,
@@ -151,7 +167,16 @@ export async function DELETE(req: Request) {
       auth.user.uid,
       auth.user.role === 'admin'
     );
-    if (!summary) return NextResponse.json({ error: 'Memory not found.' }, { status: 404 });
+    if (
+      !summary ||
+      !(await canUseProjectLink({
+        workspaceId: existing.workspaceId,
+        projectId: existing.projectId,
+        userId: auth.user.uid,
+      }))
+    ) {
+      return NextResponse.json({ error: 'Memory not found.' }, { status: 404 });
+    }
     const canDelete =
       isRoleAtLeast(summary.role, 'admin') ||
       (isRoleAtLeast(summary.role, 'editor') && existing.ownerUid === auth.user.uid);

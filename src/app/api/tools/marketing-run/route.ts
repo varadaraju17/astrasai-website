@@ -1,7 +1,9 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { redactPiiText } from '@/lib/agent/rag/piiGuard';
 import { extractGeminiText } from '@/lib/ai/geminiText';
+import { GEMINI_USAGE_FIELDS, readProviderUsage } from '@/lib/ai/telemetry';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { fetchReferenceSummary } from '@/lib/demo/referenceExtractor';
 import { normalizeReferenceUrl } from '@/lib/demo/urlSafety';
@@ -18,7 +20,7 @@ import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
   recordProviderTokens,
-  reserveProviderCall,
+  reserveModelCall,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
 import { getSystemSettings } from '@/lib/system/settings';
@@ -97,22 +99,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const budget = await reserveProviderCall('gemini', req.signal, 1, {
-    model: 'gemini-3.5-flash-lite',
-  });
-  if (!budget.ok) {
-    if (budget.underMaintenance) {
-      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
-        status: 503,
-        headers: { 'Retry-After': String(budget.retryAfter) },
-      });
-    }
-    return rateLimitedResponse(
-      'Campaign generator is busy right now. Try Instant Kit or retry shortly.',
-      budget.retryAfter
-    );
-  }
-
   let siteContext = '';
   if (parsed.data.websiteUrl) {
     const refUrl = normalizeReferenceUrl(parsed.data.websiteUrl);
@@ -159,6 +145,23 @@ Goal: ${safeGoal}
 </brief>
 ${siteContext}`;
 
+  const maxOutputTokens = parsed.data.days === 30 ? 6144 : 2048;
+  const budget = await reserveModelCall('gemini', 'gemini-3.5-flash-lite', {
+    signal: req.signal,
+    estimatedTokens: estimateTokenCount(prompt) + maxOutputTokens,
+  });
+  if (!budget.ok) {
+    if (budget.underMaintenance) {
+      return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
+        status: 503,
+        headers: { 'Retry-After': String(budget.retryAfter) },
+      });
+    }
+    return rateLimitedResponse(
+      'Campaign generator is busy right now. Try Instant Kit or retry shortly.',
+      budget.retryAfter
+    );
+  }
   try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -168,12 +171,12 @@ ${siteContext}`;
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
-            maxOutputTokens: parsed.data.days === 30 ? 6144 : 2048,
+            maxOutputTokens,
             temperature: 0.4,
             responseMimeType: 'application/json',
           },
         }),
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(25_000)]),
       }
     );
     if (!res.ok) {
@@ -192,7 +195,8 @@ ${siteContext}`;
         } | null)
       : null;
 
-    const totalTokens = Number(data?.usageMetadata?.totalTokenCount || 0);
+    const usage = readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS);
+    const totalTokens = usage?.totalTokens ?? 0;
     if (totalTokens > 0) {
       await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
     }
@@ -220,8 +224,8 @@ ${siteContext}`;
           tool: 'marketing_studio',
           provider: 'gemini-3.5-flash-lite',
           ok,
-          promptTokens: Number(data?.usageMetadata?.promptTokenCount || 0),
-          completionTokens: Number(data?.usageMetadata?.candidatesTokenCount || 0),
+          promptTokens: usage?.promptTokens ?? 0,
+          completionTokens: usage?.completionTokens ?? 0,
           totalTokens,
           createdAt: FieldValue.serverTimestamp(),
         })

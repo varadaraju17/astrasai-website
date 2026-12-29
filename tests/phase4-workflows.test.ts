@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as persistentState from '@/lib/security/persistentState';
 import { clearWorkflowIdempotencyCache, executeWorkflow } from '@/lib/workflows/engine';
 import { WORKFLOW_TEMPLATES } from '@/lib/workflows/templates';
 import {
@@ -90,7 +91,7 @@ describe('Phase 4 Workflow Execution Engine', () => {
     });
     expect(paused.status).toBe('awaiting_approval');
     expect(paused.checkpointNodeId).toBe('n5');
-    expect(paused.actualCostUsd).toBe(0);
+    expect(paused.actualCostUsd).toBeNull();
 
     const approved = await executeWorkflow({
       workflow: tpl,
@@ -103,6 +104,96 @@ describe('Phase 4 Workflow Execution Engine', () => {
     expect(approved.status).toBe('completed');
     expect(approved.totalTokensUsed).toBe(0);
     expect(approved.nodeLogs.length).toBe(tpl.nodes.length);
+  });
+
+  it.each(['approved', 'rejected'] as const)(
+    'updates the original workspace receipt after a peer %s the run',
+    async (decision) => {
+      const request = {
+        workflow: WORKFLOW_TEMPLATES[0],
+        inputText: 'According to the fixture report, growth reached 42%.',
+        requestId: 'wf-owner',
+        userId: 'run-owner',
+        workspaceId: 'fixture-workspace',
+        idempotencyKey: 'fixture-receipt',
+        dryRunNoLlm: true,
+      };
+      const paused = await executeWorkflow(request);
+      expect(paused.status).toBe('awaiting_approval');
+      const reviewed = await executeWorkflow({
+        workflow: request.workflow,
+        inputText: '',
+        requestId: 'wf-review',
+        userId: 'peer-reviewer',
+        workspaceId: request.workspaceId,
+        approvalDecision: decision,
+        resumeRunId: paused.runId,
+        dryRunNoLlm: true,
+      });
+      expect(reviewed.status).toBe(decision === 'approved' ? 'completed' : 'rejected');
+      expect(await executeWorkflow(request)).toMatchObject({
+        runId: paused.runId,
+        status: reviewed.status,
+        idempotencyKey: 'fixture-receipt',
+        deduplicated: true,
+      });
+    }
+  );
+
+  it('retries an interrupted approval and repairs a failed receipt write from the saved outcome', async () => {
+    const initialRequest = {
+      workflow: WORKFLOW_TEMPLATES[0],
+      inputText: 'According to the fixture report, growth reached 42%.',
+      requestId: 'wf-recovery-start',
+      userId: 'fixture-owner',
+      idempotencyKey: 'fixture-recovery',
+      dryRunNoLlm: true,
+    };
+    const paused = await executeWorkflow(initialRequest);
+    const decisionRequest = {
+      ...initialRequest,
+      requestId: 'wf-recovery-approve',
+      resumeRunId: paused.runId,
+      expectedCheckpointNodeId: paused.checkpointNodeId,
+      approvalDecision: 'approved' as const,
+    };
+
+    expect(
+      await executeWorkflow({ ...decisionRequest, signal: AbortSignal.abort() })
+    ).toMatchObject({ status: 'cancelled' });
+
+    const write = persistentState.writePersistentJson;
+    const writeSpy = vi
+      .spyOn(persistentState, 'writePersistentJson')
+      .mockImplementation((key, ...args) =>
+        key.startsWith('wf:idem:') ? Promise.resolve({ ok: false }) : write(key, ...args)
+      );
+    try {
+      expect(await executeWorkflow(decisionRequest)).toMatchObject({
+        status: 'failed',
+        failureReason: 'unavailable',
+      });
+      expect(await executeWorkflow(initialRequest)).toMatchObject({
+        runId: paused.runId,
+        status: 'completed',
+        deduplicated: true,
+      });
+    } finally {
+      writeSpy.mockRestore();
+    }
+
+    const recovered = await executeWorkflow(decisionRequest);
+    expect(recovered).toMatchObject({
+      runId: paused.runId,
+      status: 'completed',
+      deduplicated: true,
+    });
+    expect(
+      await executeWorkflow({ ...decisionRequest, approvalDecision: 'rejected' })
+    ).toMatchObject({
+      status: 'failed',
+      failureReason: 'conflict',
+    });
   });
 
   it('deduplicates identical retries and rejects conflicting payloads for the same idempotencyKey', async () => {

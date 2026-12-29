@@ -25,6 +25,7 @@ const approvalDecisionSchema = z.discriminatedUnion('kind', [
     decision: z.enum(['approved', 'rejected']),
     workspaceId: z.string().trim().min(1).max(80).optional(),
     workflow: workflowDefinitionSchema,
+    checkpointNodeId: z.string().trim().min(1).max(80).optional(),
     dryRunNoLlm: z.boolean().optional().default(true),
   }),
   z.object({
@@ -119,6 +120,7 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
       forceConfidential,
       resumeRunId: runId,
       approvalDecision: parsed.data.decision,
+      expectedCheckpointNodeId: parsed.data.checkpointNodeId,
       dryRunNoLlm: parsed.data.dryRunNoLlm,
       requestId: getRequestId(req),
       userId: auth.user.uid,

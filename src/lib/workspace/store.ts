@@ -1,3 +1,4 @@
+import { accountDeletionRef } from '@/lib/account/deletionMarker';
 import { getAdminDb } from '@/lib/firebase/admin';
 import {
   AUDIT_GENESIS_HASH,
@@ -41,7 +42,7 @@ const WORKSPACE_ROLE_RANK: Record<WorkspaceRole, number> = {
   owner: 4,
 };
 
-function memberDocId(workspaceId: string, userId: string): string {
+export function memberDocId(workspaceId: string, userId: string): string {
   return `${workspaceId}__${userId}`;
 }
 
@@ -141,12 +142,14 @@ export async function createWorkspaceWithOrg(params: {
     hash: computeAuditEntryHash(auditInput),
   };
 
-  const batch = db.batch();
-  batch.set(orgRef, org);
-  batch.set(wsRef, { ...workspace, auditSeq: 1, auditLastHash: initialAudit.hash });
-  batch.set(memberRef, member);
-  batch.set(auditRef, initialAudit);
-  await batch.commit();
+  await db.runTransaction(async (tx) => {
+    const deletion = await tx.get(accountDeletionRef(db, params.ownerUid));
+    if (deletion.exists) throw new Error('Account deletion in progress.');
+    tx.set(orgRef, org);
+    tx.set(wsRef, { ...workspace, auditSeq: 1, auditLastHash: initialAudit.hash });
+    tx.set(memberRef, member);
+    tx.set(auditRef, initialAudit);
+  });
 
   return { workspace, org, role: 'owner' };
 }
@@ -456,5 +459,25 @@ export async function listWorkspaceAuditEntries(
     integrity = { valid, checked: entries.length, ...(brokenAtSeq ? { brokenAtSeq, reason } : {}) };
   }
 
-  return { entries, nextAfterSeq, integrity };
+  const referencedUserIds = [
+    ...new Set(
+      entries
+        .flatMap((entry) => [
+          entry.actorUid,
+          ...(entry.action.startsWith('member.') ? [entry.target] : []),
+        ])
+        .filter(Boolean)
+    ),
+  ];
+  const markerRefs = referencedUserIds.map((uid) => accountDeletionRef(db, uid));
+  const markers = markerRefs.length ? await db.getAll(...markerRefs) : [];
+  const deletedUsers = new Set(referencedUserIds.filter((_uid, index) => markers[index]?.exists));
+  const visibleEntries = entries.map((entry) => {
+    const actorDeleted = deletedUsers.has(entry.actorUid);
+    const memberDeleted = entry.action.startsWith('member.') && deletedUsers.has(entry.target);
+    return actorDeleted || memberDeleted
+      ? { ...entry, actorEmail: actorDeleted ? '' : entry.actorEmail, details: '' }
+      : entry;
+  });
+  return { entries: visibleEntries, nextAfterSeq, integrity };
 }

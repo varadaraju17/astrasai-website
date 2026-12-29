@@ -101,8 +101,16 @@ export async function POST(req: Request) {
     dailyUnitLimit,
     86_400,
     req.signal,
-    { units }
+    { units, failClosed: true }
   );
+  if (quota.unavailable) {
+    return NextResponse.json(
+      {
+        error: 'Semantic indexing quotas are temporarily unavailable. Local search remains active.',
+      },
+      { status: 503 }
+    );
+  }
   if (!quota.ok) {
     return rateLimitedResponse('Daily semantic indexing limit reached.', quota.retryAfter);
   }
@@ -138,7 +146,7 @@ export async function POST(req: Request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({ requests }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(20_000)]),
       }
     );
 

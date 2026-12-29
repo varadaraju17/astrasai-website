@@ -88,7 +88,8 @@ export default function ProfileSettingsTab({
         return;
       }
       if (!res.ok) {
-        setDeleteError('Could not delete account. Please try again.');
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDeleteError(data?.error || 'Could not delete account. Please try again.');
         return;
       }
       setShowDeleteConfirm(false);
@@ -244,7 +245,8 @@ export default function ProfileSettingsTab({
           <div>
             <h3 className="text-sm font-bold text-rose-800">Danger Zone — Delete Account</h3>
             <p className="text-xs text-[#475569] mt-0.5">
-              Permanently removes your profile and all saved website previews.
+              Permanently removes your profile and personal data. Shared workspace records stay with
+              the workspace. Resolve any workspace ownership before deleting your account.
             </p>
           </div>
           {!showDeleteConfirm && (

@@ -1,9 +1,11 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { extractGeminiText } from '@/lib/ai/geminiText';
 import { verifyAnswerCitations } from '@/lib/agent/rag/citationVerifier';
 import {
+  canUsePublicRagWorkspace,
   isValidEmbeddingVector,
   searchFirestoreVectors,
 } from '@/lib/agent/rag/firestoreVectorStore';
@@ -20,8 +22,8 @@ import {
 import {
   checkAutoMaintenance,
   formatMaintenanceResponse,
-  isApprovedFreeModel,
   recordProviderTokens,
+  reserveModelCall,
   reserveProviderCall,
 } from '@/lib/security/providerBudget';
 import { checkRateLimit, getUtcDayBucket } from '@/lib/security/rateLimit';
@@ -36,6 +38,9 @@ const SELF_ORIGINS = new Set([
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);
+
+const ANSWER_MODEL = 'gemini-3.5-flash-lite';
+const ANSWER_MAX_TOKENS = 350;
 
 const widgetChatSchema = z.object({
   widgetId: z.string().trim().min(1).max(80),
@@ -212,7 +217,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const workspaceId = String(widget.workspaceId || '');
+  const workspaceId = typeof widget.workspaceId === 'string' ? widget.workspaceId : '';
+  if (!(await canUsePublicRagWorkspace(workspaceId))) {
+    return NextResponse.json(
+      { error: 'This assistant cannot access a public knowledge base.' },
+      { status: 503, headers: corsHeaders(origin) }
+    );
+  }
   const ownerUid = String(widget.userId || 'widget');
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!geminiKey || geminiKey === 'your_gemini_api_key_here') {
@@ -222,8 +233,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // Reserve 2 units (1 for embedding + 1 for answer generation)
-  const budget = await reserveProviderCall('gemini', req.signal, 2, { model: EMBEDDING_MODEL_ID });
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(22_000)]);
+  const budget = await reserveProviderCall('gemini', signal, 1, { model: EMBEDDING_MODEL_ID });
   if (!budget.ok) {
     if (budget.underMaintenance) {
       return NextResponse.json(formatMaintenanceResponse(budget.retryAfter, budget.retryAfterIso), {
@@ -256,7 +267,7 @@ export async function POST(req: Request) {
           outputDimensionality: EMBEDDING_DIM,
           content: { parts: [{ text: sanitizedQuestion }] },
         }),
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
       }
     );
     if (!embRes.ok) {
@@ -322,7 +333,16 @@ export async function POST(req: Request) {
 
     const contextBlock = cleanHits.map((h) => `[Source #${h.id}]\n${h.text}`).join('\n\n---\n\n');
 
-    if (!isApprovedFreeModel('gemini', 'gemini-3.5-flash-lite').allowed) {
+    signal.throwIfAborted();
+    const answerBudget = await reserveModelCall('gemini', ANSWER_MODEL, {
+      signal,
+      estimatedTokens:
+        estimateTokenCount(contextBlock) +
+        estimateTokenCount(sanitizedQuestion) +
+        ANSWER_MAX_TOKENS +
+        256,
+    });
+    if (!answerBudget.ok) {
       return NextResponse.json(
         { error: 'Assistant temporarily unavailable.' },
         { status: 503, headers: corsHeaders(origin) }
@@ -330,7 +350,7 @@ export async function POST(req: Request) {
     }
 
     const answerRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+      `https://generativelanguage.googleapis.com/v1beta/models/${ANSWER_MODEL}:generateContent`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
@@ -352,9 +372,9 @@ export async function POST(req: Request) {
               ],
             },
           ],
-          generationConfig: { maxOutputTokens: 350, temperature: 0.15 },
+          generationConfig: { maxOutputTokens: ANSWER_MAX_TOKENS, temperature: 0.15 },
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       }
     );
 
@@ -376,7 +396,7 @@ export async function POST(req: Request) {
 
     const totalTokens = Number(ansData?.usageMetadata?.totalTokenCount || 0);
     if (totalTokens > 0) {
-      await recordProviderTokens('gemini', totalTokens, 'gemini-3.5-flash-lite').catch(() => {});
+      await recordProviderTokens('gemini', totalTokens, ANSWER_MODEL).catch(() => {});
     }
     void db
       .collection('usage_events')
@@ -384,7 +404,7 @@ export async function POST(req: Request) {
         userId: ownerUid,
         tool: 'rag_widget_chat',
         widgetId: parsed.data.widgetId,
-        provider: 'gemini-3.5-flash-lite',
+        provider: ANSWER_MODEL,
         ok: answerRes.ok,
         promptTokens: Number(ansData?.usageMetadata?.promptTokenCount || 0),
         completionTokens: Number(ansData?.usageMetadata?.candidatesTokenCount || 0),

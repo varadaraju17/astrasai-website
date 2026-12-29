@@ -57,7 +57,7 @@ describe('V4.1 Sprint 5 — Gateway & Routing Optimization', () => {
   it('selectRoutingProfile picks matching free-only tier models and filters by context window', () => {
     const cls = selectRoutingProfile('classification', 2_000);
     expect(cls.freeOnly).toBe(true);
-    expect(cls.actualCostUsd).toBe(0);
+    expect(cls.actualCostUsd).toBeNull();
     expect(cls.fitsContextWindow).toBe(true);
     expect(cls.routingTier).toBe('deterministic');
     expect(cls.effectiveModelTier).toBe('low');
@@ -109,7 +109,7 @@ describe('V4.1 Sprint 5 — Gateway & Routing Optimization', () => {
     expect(overflow.fitsContextWindow).toBe(false);
     expect(overflow.selectedModel).toBeNull();
     expect(overflow.freeOnly).toBe(true);
-    expect(overflow.actualCostUsd).toBe(0);
+    expect(overflow.actualCostUsd).toBeNull();
   });
 
   it('enforces free-only & confidential invariants in selectRoutingProfile', () => {
@@ -305,7 +305,7 @@ describe('V4.1 Sprint 5 — Gateway & Routing Optimization', () => {
       qualityPreserved: true,
       effectiveOptimization: true,
       status: 'effective',
-      actualCostUsd: 0,
+      actualCostUsd: null,
     });
 
     const degraded = measureTokenSavings({
@@ -337,8 +337,25 @@ describe('V4.1 Sprint 5 — Gateway & Routing Optimization', () => {
     expect(zeroBaseline.savingsRatio).toBe(0);
     expect(zeroBaseline.savingsPct).toBe(0);
     expect(zeroBaseline.qualityScore).toBeNull();
-    expect(zeroBaseline.qualityPreserved).toBe(true);
+    expect(zeroBaseline.qualityPreserved).toBeNull();
     expect(zeroBaseline.effectiveOptimization).toBe(false);
     expect(zeroBaseline.status).toBe('no_savings');
+
+    expect(measureTokenSavings({ baselineTokens: 100, optimizedTokens: 30 })).toMatchObject({
+      tokensSaved: 70,
+      effectiveOptimization: false,
+      status: 'quality_unverified',
+    });
+    expect(
+      measureTokenSavings({
+        baselineTokens: 100,
+        optimizedTokens: Number.NaN,
+        qualityScore: 1,
+      })
+    ).toMatchObject({
+      tokensSaved: 0,
+      effectiveOptimization: false,
+      status: 'usage_unverified',
+    });
   });
 });

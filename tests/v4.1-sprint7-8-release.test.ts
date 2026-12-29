@@ -66,6 +66,27 @@ describe('V4.1 Sprint 7 & 8 — Quality Engine, Concurrency & Release Hardening'
     expect(traj.toolCallRecall).toBe(1);
   });
 
+  it('requires the correct count and order of tool calls in a trajectory', () => {
+    const expectedTools = ['lookup', 'export', 'lookup'];
+    expect(
+      evaluateAgentTrajectory({ expectedTools, actualTools: ['lookup', 'export'] })
+    ).toMatchObject({ passed: false, toolCallRecall: 0.6667 });
+    expect(
+      evaluateAgentTrajectory({
+        expectedTools: ['lookup', 'export'],
+        actualTools: expectedTools,
+        requireOrder: true,
+      })
+    ).toMatchObject({ passed: false, toolCallPrecision: 0.6667, orderMatched: false });
+    expect(
+      evaluateAgentTrajectory({
+        expectedTools,
+        actualTools: ['export', 'lookup', 'lookup'],
+        requireOrder: true,
+      })
+    ).toMatchObject({ passed: false, toolCallPrecision: 1, orderMatched: false });
+  });
+
   it('Sprint 8 bounded concurrency: 20 parallel workflow waves & isolated cache writes succeed with 0 cross-tenant bleed', async () => {
     resetSemanticCache();
 
