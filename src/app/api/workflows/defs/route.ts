@@ -138,7 +138,7 @@ export async function POST(req: Request) {
       input: parsed.data,
     });
     if (workspaceId && orgId) {
-      void appendWorkspaceAuditLog({
+      await appendWorkspaceAuditLog({
         orgId,
         workspaceId,
         actorUid: auth.user.uid,

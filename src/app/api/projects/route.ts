@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       visibility: parsed.data.visibility,
       createdBy: auth.user.uid,
     });
-    void appendWorkspaceAuditLog({
+    await appendWorkspaceAuditLog({
       orgId: summary.workspace.orgId,
       workspaceId: parsed.data.workspaceId,
       actorUid: auth.user.uid,
@@ -136,7 +136,7 @@ export async function DELETE(req: Request) {
   }
 
   await deleteProject(id);
-  void appendWorkspaceAuditLog({
+  await appendWorkspaceAuditLog({
     orgId: existing.orgId,
     workspaceId: existing.workspaceId,
     actorUid: auth.user.uid,

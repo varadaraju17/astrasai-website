@@ -52,13 +52,10 @@ const recentSpans: TraceSpanRecord[] = [];
 
 function randomHex(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);
-  if (typeof globalThis.crypto?.getRandomValues === 'function') {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < byteLength; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+  if (typeof globalThis.crypto?.getRandomValues !== 'function') {
+    throw new Error('Cryptographically secure random generator is unavailable.');
   }
+  globalThis.crypto.getRandomValues(bytes);
   let out = '';
   for (let i = 0; i < bytes.length; i++) {
     out += bytes[i].toString(16).padStart(2, '0');

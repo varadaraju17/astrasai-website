@@ -130,7 +130,7 @@ export async function POST(req: Request) {
       ttlDays: parsed.data.ttlDays,
     });
     if (parsed.data.workspaceId && derivedOrgId) {
-      void appendWorkspaceAuditLog({
+      await appendWorkspaceAuditLog({
         orgId: derivedOrgId,
         workspaceId: parsed.data.workspaceId,
         actorUid: auth.user.uid,

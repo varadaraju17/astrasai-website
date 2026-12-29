@@ -3,6 +3,7 @@ import { POST } from '@/app/api/workflows/runs/route';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import { createWorkflowRun, getWorkflowDefById } from '@/lib/v4/workflowStore';
+import { appendWorkspaceAuditLog } from '@/lib/workspace/auditLog';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
 vi.mock('@/lib/auth/authorize', () => ({ requireActiveUser: vi.fn() }));
@@ -100,8 +101,17 @@ describe('P2: POST /api/workflows/runs (workflow_defs -> workflow_runs linkage)'
       updatedAt: '2026-12-29T00:00:00Z',
     });
 
+    let auditResolved = false;
+    vi.mocked(appendWorkspaceAuditLog).mockImplementation(async () => {
+      await Promise.resolve();
+      auditResolved = true;
+      return null;
+    });
+
     const res = await POST(makeReq({ workflowId: 'tpl-technical-seo-audit', workspaceId: 'ws-1' }));
     expect(res?.status).toBe(201);
+    expect(auditResolved).toBe(true);
+    expect(appendWorkspaceAuditLog).toHaveBeenCalledTimes(1);
     const data = (await res!.json()) as { run?: { id?: string }; waves?: string[][] };
     expect(data.run?.id).toBe('run-123');
     expect(Array.isArray(data.waves)).toBe(true);

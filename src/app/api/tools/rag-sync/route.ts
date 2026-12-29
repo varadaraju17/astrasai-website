@@ -230,7 +230,7 @@ export async function POST(req: Request) {
     });
 
     if (linkedEntId && derivedOrgId) {
-      void appendWorkspaceAuditLog({
+      await appendWorkspaceAuditLog({
         orgId: derivedOrgId,
         workspaceId: linkedEntId,
         actorUid: user.uid,

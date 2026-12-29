@@ -156,7 +156,7 @@ export async function POST(req: Request) {
   });
 
   if (resolvedWorkspaceId && orgId) {
-    void appendWorkspaceAuditLog({
+    await appendWorkspaceAuditLog({
       orgId,
       workspaceId: resolvedWorkspaceId,
       actorUid: auth.user.uid,
@@ -260,7 +260,7 @@ export async function PATCH(req: Request) {
   }
 
   if (existing.workspaceId && orgId) {
-    void appendWorkspaceAuditLog({
+    await appendWorkspaceAuditLog({
       orgId,
       workspaceId: existing.workspaceId,
       actorUid: auth.user.uid,

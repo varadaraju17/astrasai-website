@@ -185,7 +185,7 @@ export async function POST(req: Request) {
     });
 
     if (linkedEntId && derivedOrgId) {
-      void appendWorkspaceAuditLog({
+      await appendWorkspaceAuditLog({
         orgId: derivedOrgId,
         workspaceId: linkedEntId,
         actorUid: user.uid,
@@ -260,7 +260,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
     }
     if (existing?.enterpriseWorkspaceId && linkedOrgId) {
-      void appendWorkspaceAuditLog({
+      await appendWorkspaceAuditLog({
         orgId: linkedOrgId,
         workspaceId: existing.enterpriseWorkspaceId,
         actorUid: auth.user.uid,
