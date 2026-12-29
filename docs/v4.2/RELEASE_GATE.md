@@ -20,7 +20,8 @@
 | `88d8156` | **Studio Polish (pushed):** Standardized Aurora Porcelain + dark/focus rhythm in `DocStudioView`, `WorkflowStudioView`, and `AgentWorkspace` (`+31/-63`). |
 | `4752c4a` | *(local)* Recorded live staging guest guards (`10/10`) and 4-call capped free-tier LLM benchmark (`401` tokens, `₹0`). |
 | `f93495e` | *(local)* Added commented `STAGING_*` placeholders to `.env.example`. |
-| `6ff2003` | *(local)* Gated initial/refresh fetches in `ObservabilityView` and `TeamManagementView` on signed-in `useAuth()` state (zero guest console `401`s). |
+| `18a4570` | *(local)* Recorded `38/38` authenticated staging smoke (`0` issues, `5/5` API checks) and Firestore index deployment status. |
+| *pending* | **V4.2 / V4.3 / V4.4 Core Modules:** Added unified `src/lib/ai/capabilityRegistry.ts` (`CAPABILITY_REGISTRY` over studios/agents/workflows/tools), flagged zero-cost `src/lib/agent/rag/graphRag.ts` & `src/lib/agent/rag/queryExpansion.ts` (entity co-occurrence 1–2 hop expansion + HyDE/multi-query offline harness), zero-dependency W3C `traceparent` + OTLP-shaped `src/lib/observability/tracing.ts`, and `10` new deterministic unit tests. |
 
 ---
 
