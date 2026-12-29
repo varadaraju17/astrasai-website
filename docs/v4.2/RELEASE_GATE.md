@@ -1,0 +1,50 @@
+# Astras AI V4.2 — Release Gate Report
+
+**Branch:** `staging` (Production `main` strictly untouched)
+**Base Code Commit (already on `origin/staging`):** `b4392fd`
+**Rollback Checkpoint:** `v3.0-beta-2debe41`
+**Spend:** Strictly **₹0** (`ALLOW_PAID_INFERENCE=false`)
+**Deployment Policy:** **Local commits only** until the user explicitly requests `push` (to conserve Vercel preview deployment storage).
+**Verdict:** **CONDITIONAL GO for `staging` V4.2 Beta** · **NO-GO for `main` Production Merge** until the live authenticated checks in Section 4 pass.
+
+---
+
+## 1. V4.2 Commits on `staging`
+
+| Commit | Scope |
+|---|---|
+| `fb6a6d3` | **P0 — Checkpoint Batches 1–13:** 81 files (`+4,080/-990`), nav grouping (`Advanced tools`), chat race safety, RAG sync transactions, workflow approval recovery, model budgets, FastAPI upload/export guards, offline PWA cache hygiene, and E2E specs. |
+| `bea2b25` | **P1 Slice 1 — Shared UI Primitives & Chat Redesign:** `WorkspaceSurface.tsx` (`WorkspacePageHeader`, `WorkspaceTabs`, `WorkspaceEmptyState`, `WorkspaceDrawer`), extracted `ChatMessageList`, `ChatComposer`, and on-demand `ChatMemoryDrawer` from `UnifiedChatView.tsx` (`-165` net lines, calm `max-w-3xl` reading column). |
+| `55e838e` | **P1 Slice 2 — Shell & Knowledge Rhythm:** Dark/focus-ring polish in `WorkspaceShell.tsx` (`232px` rail) + adopted shared `WorkspaceTabs` in `RagSandboxView.tsx`. |
+| `b4392fd` | **P2 — Workflow Run Linkage & Policy Audit:** Verified model-level accounting in `responder.ts` and `backend/app/services/llm_providers.py`; added `POST /api/workflows/runs` with `editor+` RBAC, cross-tenant `404`, `planParallelWorkflowBatches` DAG check, audit logging, and `tests/v4.2-p2-workflow-runs.test.ts` (`3/3`). |
+
+---
+
+## 2. Observed Verification Results (Local)
+
+- **`node scripts/check-concepts.mjs`:** PASS (`160/160` unique IDs; `90` VERIFIED / `24` UNVERIFIED / `11` LAB / `3` SIM / `29` PLANNED / `3` BLOCKED)
+- **`npx tsc --noEmit` / `npm run lint` / `npm run build`:** PASS (`0` errors, `114/114` routes) *(verified at `b4392fd`)*
+- **`npm test` (`vitest run`):** **55 passed | 2 env-gated skipped (57 files)**, **301 passed | 11 skipped (312 tests)**
+  - Skipped locally (not counted as passing): `tests/firestore-rules.emulator.test.ts` (`9` tests) and `tests/redis-concurrency.integration.test.ts` (`2` tests). Both ran and passed previously during Batch 2/10 local container checks.
+- **Offline Quality Benchmarks (`0` LLM calls):**
+  - `tests/v4-acceptance-gates.test.ts`: **20-case RAG** `100%` Hit@5, `MRR 0.975`, `nDCG 0.9815` (`43.85 ms`); **14-case Brain** `14/14` (`100%`).
+  - `tests/v4.2-offline-quality.test.ts`: `6/6` hits @ 3, `MRR 1.0`, `nDCG@3 1.0`, `contextPrecision 0.7778`, `3/3` abstention cases.
+- **FastAPI Backend:** `ruff check backend/` **All checks passed** · `pytest backend/tests/` **43 passed**.
+- **Playwright (local production build):**
+  - `/workspace/chat` (`1280×800` & `390×844`): HTTP `200`, `1` `<main>`, `0` overflow, `Memory` drawer opens & closes on `Escape`, `0` errors.
+  - `/tools/rag-sandbox` (`1280×800` & `390×844`): HTTP `200`, `1` `<main>`, `0` overflow, `role="tablist"` present, `0` errors.
+
+---
+
+## 3. Vercel Storage & Push Discipline
+
+- Do **not** push intermediate slices automatically. Batch local commits and push only on explicit user request (`push`) to avoid unnecessary Vercel preview builds.
+- In Vercel **Project Settings → General / Deployment Retention**, enable a short retention window for Preview deployments and delete obsolete staging previews to reclaim storage.
+
+---
+
+## 4. Remaining Operator / Live Checks Before Any `main` Merge
+
+1. **Authenticated multi-role staging acceptance** (`owner` / `admin` / `editor` / `viewer` / `non-member`) covering Google/email sign-in, chat/Brain runs, approval replay/expiry, RAG ACL & version sync, Gmail contact delivery, and PWA offline behavior.
+2. **Capped live free-tier LLM benchmark** (`≤24` calls, `≤24,000` tokens, zero paid fallback) after verifying provider billing consoles show `$0.00`.
+3. **Production release order** (`main` untouched): review `deploy-firestore.yml` & `deploy-backend.yml` (add `--no-traffic` canary option if desired), confirm Pillow `13.0.0` `CVE-2026-137940` exception, and verify CI passes on the final pushed `staging` SHA.
