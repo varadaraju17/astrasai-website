@@ -15,6 +15,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 import PosterDesignerPanel, {
   type PosterSeedInput,
 } from '@/components/features/tools/marketing/PosterDesignerPanel';
@@ -36,7 +37,7 @@ const TABS: Array<{
 ];
 
 export default function MarketingStudioView() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<StudioTab>('poster');
   const [posterSeed, setPosterSeed] = useState<PosterSeedInput | null>(null);
 
@@ -220,6 +221,12 @@ export default function MarketingStudioView() {
 
   return (
     <div className="space-y-6">
+      <AuthStatusNotice
+        loading={authLoading}
+        signedIn={Boolean(profile)}
+        nextHref="/tools/marketing-studio"
+        description="Sign in to run AI campaigns and export files."
+      />
       {/* Studio Tab Bar */}
       <div className="flex flex-wrap gap-2">
         {TABS.map((tab) => {

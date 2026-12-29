@@ -40,6 +40,14 @@ const SKILL_MARK: Record<
   rag_sandbox: 'rag',
 };
 
+const SHORT_SKILL_LABEL: Partial<Record<AgentSkillId, string>> = {
+  seo_snapshot: 'SEO Snapshot',
+  invoice_auditor: 'Invoice Auditor',
+  brand_snapshot: 'Brand Snapshot',
+  rag_sandbox: 'RAG Sandbox',
+  website_builder: 'Website Builder',
+};
+
 const SUGGESTIONS: Array<{
   title: string;
   desc: string;
@@ -621,15 +629,14 @@ export default function AgentWorkspace() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[#FCFDFF]">
+    <div className="flex h-full w-full overflow-hidden bg-[#EFF5F7] dark:bg-[#071921]">
       {/* Left Sidebar — Aurora Porcelain Rail */}
-      <aside className="hidden md:flex w-[256px] shrink-0 h-full border-r porcelain-sidebar flex-col">
-        <div className="p-3.5 border-b border-slate-200/80 shrink-0">
+      <aside className="hidden md:flex w-[248px] shrink-0 h-full border-r border-[#07212B]/10 dark:border-white/10 porcelain-sidebar dark:bg-[#091D26]/95 flex-col">
+        <div className="p-3.5 border-b border-[#07212B]/10 dark:border-white/10 shrink-0">
           <button
             type="button"
             onClick={() => clearSession(true)}
-            className="w-full px-3 py-2.5 rounded-xl text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm hover:brightness-110 transition-all"
-            style={{ background: 'linear-gradient(135deg, #0F172A, #1E3A5F)' }}
+            className="w-full px-3 py-2 rounded-xl bg-[#07212B] hover:bg-[#0C7C92] dark:bg-[#18C4D8] dark:text-[#07212B] dark:hover:bg-[#7BE5F2] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
           >
             <Plus className="w-3.5 h-3.5" />
             New Session
@@ -642,9 +649,9 @@ export default function AgentWorkspace() {
           </p>
           <Link
             href="/tools/image-studio"
-            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white dark:hover:bg-[#102F3D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
           >
-            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 dark:bg-[#102F3D] dark:border-white/10 flex items-center justify-center shrink-0">
               <StudioMark kind="brand" className="w-3.5 h-3.5" />
             </span>
             <span className="text-[13px] font-medium text-[#2D4652] group-hover:text-[#0C7C92] truncate flex-1">
@@ -654,9 +661,9 @@ export default function AgentWorkspace() {
           </Link>
           <Link
             href="/tools/marketing-studio"
-            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
+            className="group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:border-[#0C7C92]/25 hover:bg-white dark:hover:bg-[#102F3D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
           >
-            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-[#EDF4F6] border border-[#07212B]/10 dark:bg-[#102F3D] dark:border-white/10 flex items-center justify-center shrink-0">
               <StudioMark kind="brand" className="w-3.5 h-3.5" />
             </span>
             <span className="text-[13px] font-medium text-[#2D4652] group-hover:text-[#0C7C92] truncate flex-1">
@@ -665,14 +672,15 @@ export default function AgentWorkspace() {
             <ArrowUpRight className="w-3 h-3 text-[#0C7C92] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
           </Link>
           {AGENT_SKILLS.filter((s) => s.studioHref !== '/agent').map((skill) => {
-            const hoverClass = 'hover:border-[#0C7C92]/25';
-            const iconBg = 'bg-[#EDF4F6] border-[#07212B]/10';
-            const textHover = 'group-hover:text-[#0C7C92]';
+            const hoverClass = 'hover:border-[#0C7C92]/25 dark:hover:border-[#22D3EE]/30';
+            const iconBg =
+              'bg-[#EDF4F6] border-[#07212B]/10 dark:bg-[#102F3D] dark:border-white/10';
+            const textHover = 'group-hover:text-[#0C7C92] dark:group-hover:text-[#67E8F9]';
             return (
               <Link
                 key={skill.id}
                 href={skill.studioHref}
-                className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${hoverClass}`}
+                className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-transparent hover:bg-white dark:hover:bg-[#102F3D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${hoverClass}`}
               >
                 <span
                   className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${iconBg}`}
@@ -682,7 +690,7 @@ export default function AgentWorkspace() {
                 <span
                   className={`text-[13px] font-medium text-slate-700 truncate flex-1 ${textHover}`}
                 >
-                  {skill.name}
+                  {SHORT_SKILL_LABEL[skill.id] ?? skill.name}
                 </span>
                 <ArrowUpRight className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
               </Link>
@@ -699,14 +707,16 @@ export default function AgentWorkspace() {
       </aside>
 
       {/* Main Single-Screen Conversational Stage */}
-      <section className="flex-1 min-w-0 h-full flex flex-col bg-white overflow-hidden">
+      <section className="flex-1 min-w-0 h-full flex flex-col canvas-teal grid-blueprint dark:bg-[#06161D] overflow-hidden">
         {/* Crisp 48px Top Bar */}
-        <div className="h-12 px-5 border-b border-[#07212B]/10 flex items-center justify-between gap-3 shrink-0 bg-white">
+        <div className="h-12 px-4 sm:px-5 border-b border-[#07212B]/10 dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-[#091D26]/95">
           <div className="flex items-center gap-2.5 min-w-0">
             <StudioMark kind="agent" className="w-4 h-4 shrink-0" />
-            <h1 className="text-[13px] font-semibold text-[#07212B] truncate">Astras AI Agent</h1>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-700 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <h1 className="text-[13px] font-semibold text-[#07212B] dark:text-[#EDF6F8] truncate">
+              Astras AI Agent
+            </h1>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/15 dark:border-emerald-400/30 text-[10px] font-medium text-emerald-700 dark:text-emerald-200 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
               Online
             </span>
           </div>
@@ -715,15 +725,15 @@ export default function AgentWorkspace() {
               type="button"
               onClick={() => setMobileStudiosOpen(true)}
               aria-label="Open studios menu"
-              className="md:hidden px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1"
+              className="md:hidden px-2.5 py-1 rounded-lg border border-[#07212B]/15 dark:border-white/15 bg-white dark:bg-[#143947] text-[11px] font-semibold text-[#07212B] dark:text-[#EDF6F8] inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-sky-700" />
+              <LayoutGrid className="w-3.5 h-3.5 text-[#0C7C92] dark:text-[#18C4D8]" />
               Studios
             </button>
             <button
               type="button"
               onClick={() => clearSession(true)}
-              className="md:hidden px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700"
+              className="md:hidden px-2.5 py-1 rounded-lg border border-[#07212B]/15 dark:border-white/15 text-[11px] font-medium text-[#07212B] dark:text-[#EDF6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
             >
               New
             </button>
@@ -731,7 +741,7 @@ export default function AgentWorkspace() {
               <button
                 type="button"
                 onClick={() => clearSession(false)}
-                className="text-[12px] text-[#4F6E79] hover:text-rose-600 inline-flex items-center gap-1 transition-colors"
+                className="text-[12px] text-[#4F6E79] dark:text-[#A9C2CA] hover:text-rose-600 inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Clear
@@ -747,33 +757,44 @@ export default function AgentWorkspace() {
           className="flex-1 overflow-y-auto px-4 sm:px-8 py-6"
         >
           {entries.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-6">
-              <div className="space-y-3">
-                <div className="w-14 h-14 rounded-2xl border border-slate-200 bg-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_40px_rgba(99,102,241,0.25)] flex items-center justify-center mx-auto">
-                  <StudioMark kind="agent" className="w-8 h-8" />
+            <div className="min-h-full flex flex-col items-center justify-center text-center space-y-5 py-4 max-w-3xl mx-auto">
+              <div className="space-y-2.5">
+                <div className="studio-panel w-12 h-12 rounded-2xl bg-white dark:bg-[#143947] flex items-center justify-center mx-auto">
+                  <StudioMark kind="agent" className="w-7 h-7" />
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-                  How can I help <span className="aurora-text">today?</span>
+                <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.035em] text-[#07212B] dark:text-[#ECF6F9]">
+                  How can I help{' '}
+                  <span className="font-editorial italic font-normal text-[#0A748A] dark:text-[#22D3EE]">
+                    today?
+                  </span>
                 </h2>
-                <p className="text-xs sm:text-sm text-[#475569] max-w-md mx-auto">
-                  Ask anything, audit a website, verify claims, format spreadsheets, or jump
-                  straight into a studio.
+                <p className="text-xs sm:text-sm text-[#4B6470] dark:text-[#A9C2CA] max-w-md mx-auto">
+                  Ask anything, audit a website, verify claims, format spreadsheets, or jump into a
+                  studio.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 w-full max-w-2xl text-left">
-                {SUGGESTIONS.map((s) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full text-left">
+                {SUGGESTIONS.map((s, idx) => (
                   <button
                     key={s.title}
                     type="button"
                     onClick={() => void handleSend(s.command)}
-                    className="group p-3.5 rounded-2xl border border-slate-200 bg-slate-50 hover:border-cyan-200 hover:bg-slate-100 transition-all space-y-1.5"
+                    onPointerMove={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+                      e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+                    }}
+                    style={{ animationDelay: `${idx * 38}ms` }}
+                    className="studio-panel studio-spot-card motion-enter-up group p-4 rounded-2xl bg-white dark:bg-[#0D2A36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] space-y-1.5"
                   >
-                    <StudioMark kind={s.kind} className="w-5 h-5" />
-                    <p className="text-xs font-semibold text-[#0F172A] group-hover:text-cyan-800 transition-colors">
+                    <div className="w-7 h-7 rounded-lg bg-[#F1F6F8] border border-[#07212B]/10 flex items-center justify-center dark:bg-[#143947] dark:border-white/10">
+                      <StudioMark kind={s.kind} className="w-4 h-4" />
+                    </div>
+                    <p className="text-xs font-semibold text-[#07212B] dark:text-[#EDF6F8] group-hover:text-[#0A748A] dark:group-hover:text-[#22D3EE] transition-colors">
                       {s.title}
                     </p>
-                    <p className="text-[11px] text-[#475569]">{s.desc}</p>
+                    <p className="text-[11px] text-[#4B6470] dark:text-[#A9C2CA]">{s.desc}</p>
                   </button>
                 ))}
               </div>
@@ -899,8 +920,8 @@ export default function AgentWorkspace() {
           )}
         </div>
 
-        {/* Bottom-Docked Composer (always crisp & visible inside single screen) */}
-        <div className="px-4 sm:px-8 pb-3.5 pt-2.5 border-t border-[#07212B]/10 bg-white shrink-0">
+        {/* Bottom-Docked Floating Glass Composer */}
+        <div className="px-4 sm:px-8 pb-4 pt-2 shrink-0 bg-gradient-to-t from-[#EFF5F7] via-[#EFF5F7]/85 to-transparent dark:from-[#06161D] dark:via-[#06161D]/85">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -908,7 +929,7 @@ export default function AgentWorkspace() {
             }}
             className="max-w-3xl mx-auto"
           >
-            <div className="flex items-end gap-2 p-1.5 pl-4 rounded-xl border border-[#07212B]/15 bg-[#EFF5F7]/70 focus-within:bg-white focus-within:border-[#07212B] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="studio-panel flex items-end gap-2 p-2 pl-4 rounded-2xl bg-white dark:bg-[#0B232E] focus-within:ring-2 focus-within:ring-[#0C7C92]/40 transition-shadow shadow-[0_2px_6px_rgba(7,33,43,0.05),0_16px_36px_-18px_rgba(7,33,43,0.2)]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -924,14 +945,14 @@ export default function AgentWorkspace() {
                     void handleSend();
                   }
                 }}
-                className="flex-1 bg-transparent py-2 text-base sm:text-sm text-[#07212B] placeholder-[#5B7883] resize-none focus:outline-none max-h-[140px] leading-relaxed"
+                className="flex-1 bg-transparent py-2 text-base sm:text-sm text-[#07212B] dark:text-[#EDF6F8] placeholder-[#5B7883] dark:placeholder-[#8FB0BA] resize-none focus:outline-none max-h-[140px] leading-relaxed"
               />
               {loading ? (
                 <button
                   type="button"
                   onClick={stopRequest}
                   aria-label="Stop generating"
-                  className="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shrink-0 transition-colors"
+                  className="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -940,13 +961,13 @@ export default function AgentWorkspace() {
                   type="submit"
                   disabled={!input.trim()}
                   aria-label="Send message"
-                  className="w-9 h-9 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white flex items-center justify-center shrink-0 disabled:opacity-35 transition-colors"
+                  className="w-9 h-9 rounded-lg bg-[#07212B] hover:bg-[#0C7C92] dark:bg-[#18C4D8] dark:text-[#07212B] dark:hover:bg-[#7BE5F2] text-white flex items-center justify-center shrink-0 disabled:opacity-35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]"
                 >
                   <ArrowUp className="w-4 h-4" />
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-[#5B7883] text-center mt-1.5">
+            <p className="text-[10px] text-[#5B7883] dark:text-[#8FB0BA] text-center mt-1.5">
               Enter to send · Shift+Enter for new line · Verify important details.
             </p>
           </form>

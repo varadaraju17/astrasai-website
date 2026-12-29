@@ -52,15 +52,15 @@ export default function RagCitationDrawer({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md h-full bg-white border-l border-slate-200 flex flex-col shadow-2xl"
+        className="w-full max-w-md h-full bg-white border-l border-slate-200 dark:bg-[#0B232E] dark:border-white/10 flex flex-col shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-white/10">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-700">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-700 dark:text-[#67E8F9]">
               Citation Inspector
             </p>
-            <h3 className="text-sm font-bold text-[#0F172A] truncate mt-0.5">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#ECF6F9] truncate mt-0.5">
               {activeChunk.heading || activeChunk.label}
             </h3>
           </div>
@@ -68,7 +68,7 @@ export default function RagCitationDrawer({
             type="button"
             aria-label="Close citation inspector"
             onClick={onClose}
-            className="p-2 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 text-[#4F6E79] hover:text-[#07212B] transition-colors"
+            className="p-2 rounded-xl border border-slate-200 bg-slate-50 text-[#4F6E79] hover:text-[#07212B] dark:border-white/10 dark:bg-[#102F3D] dark:text-[#9CBCC7] dark:hover:text-[#ECF6F9] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -121,7 +121,10 @@ export default function RagCitationDrawer({
           <div className="p-4 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 text-xs sm:text-[13px] text-[#31525E] leading-relaxed whitespace-pre-wrap break-words font-mono">
             {segments.map((seg, idx) =>
               seg.matched ? (
-                <mark key={idx} className="bg-cyan-100 text-cyan-900 rounded px-0.5 font-semibold">
+                <mark
+                  key={idx}
+                  className="bg-cyan-100 text-cyan-900 dark:bg-[#22D3EE]/25 dark:text-[#ECF6F9] rounded px-0.5 font-semibold"
+                >
                   {seg.text}
                 </mark>
               ) : (

@@ -52,8 +52,8 @@ export default function Contact() {
             transition={{ duration: 0.4 }}
             className="lg:col-span-5 space-y-6"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 dark:border-[#22D3EE]/35 dark:bg-[#22D3EE]/15 dark:text-[#67E8F9] text-xs font-mono uppercase tracking-[0.16em]">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 dark:bg-[#22D3EE]" />
               Get In Touch
             </div>
 

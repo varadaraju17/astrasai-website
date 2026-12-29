@@ -20,7 +20,7 @@ import {
 import { documentToMarkdown, parseTextToDocument } from '@/lib/agent/skills/docStudio';
 import type { DocDocument } from '@/lib/agent/types';
 import { useAuth } from '@/components/features/auth/AuthContext';
-import { WorkspaceTabs } from '@/components/ui/WorkspaceSurface';
+import { AuthStatusNotice, WorkspaceTabs } from '@/components/ui/WorkspaceSurface';
 
 type ExportFormat = 'pdf' | 'xlsx' | 'docx' | 'pptx' | 'csv' | 'md';
 
@@ -53,7 +53,7 @@ interface AttachedImageMeta {
 }
 
 export default function DocStudioView() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [title, setTitle] = useState('Astras AI Report');
   const [text, setText] = useState('');
@@ -223,12 +223,12 @@ export default function DocStudioView() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${
-        doc.title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .slice(0, 40) || 'document'
-      }.${format}`;
+      const rawFilename = (title.trim() || doc.title || 'document')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      const cleanSlug = rawFilename.slice(0, 40).replace(/-+$/g, '') || 'document';
+      a.download = `${cleanSlug}.${format}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -255,6 +255,13 @@ export default function DocStudioView() {
             PowerPoint files.
           </p>
         </div>
+
+        <AuthStatusNotice
+          loading={authLoading}
+          signedIn={Boolean(profile)}
+          nextHref="/tools/doc-studio"
+          description="Sign in to convert notes, CSVs, or images and export files."
+        />
 
         {/* Document Title */}
         <div className="space-y-1.5">

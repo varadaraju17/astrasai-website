@@ -120,7 +120,7 @@ export default function RagFeedbackExportBar({
   if (messages.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-50">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-[#081E27]/60 shrink-0">
       <div className="flex items-center gap-1.5">
         {(['pdf', 'docx', 'md'] as const).map((fmt) => (
           <button
@@ -128,12 +128,12 @@ export default function RagFeedbackExportBar({
             type="button"
             disabled={exporting !== null}
             onClick={() => void handleExport(fmt)}
-            className="px-2.5 py-1 rounded-lg border border-[#07212B]/10 bg-[#EFF5F7]/70 hover:border-[#0C7C92]/45 text-[10px] font-semibold uppercase text-[#385763] hover:text-[#07212B] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-cyan-400/50 text-[10px] font-semibold uppercase text-[#385763] hover:text-[#07212B] dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#CBE0E7] dark:hover:border-[#22D3EE]/45 dark:hover:text-[#ECF6F9] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
           >
             {exporting === fmt ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
-              <Download className="w-3 h-3 text-cyan-700" />
+              <Download className="w-3 h-3 text-cyan-700 dark:text-[#67E8F9]" />
             )}
             {fmt}
           </button>
@@ -142,12 +142,12 @@ export default function RagFeedbackExportBar({
       <button
         type="button"
         onClick={() => void copyGapReport()}
-        className="px-2.5 py-1 rounded-lg border border-[#07212B]/10 bg-[#EFF5F7]/70 hover:border-amber-300 text-[10px] font-medium text-[#385763] hover:text-[#07212B] inline-flex items-center gap-1.5 transition-colors"
+        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-amber-300 text-[10px] font-medium text-[#385763] hover:text-[#07212B] dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#CBE0E7] dark:hover:border-amber-400/45 dark:hover:text-[#ECF6F9] inline-flex items-center gap-1.5 transition-colors"
       >
         {copiedGap ? (
-          <Check className="w-3 h-3 text-emerald-700" />
+          <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-300" />
         ) : (
-          <ClipboardList className="w-3 h-3 text-amber-700" />
+          <ClipboardList className="w-3 h-3 text-amber-700 dark:text-amber-300" />
         )}
         {copiedGap ? 'Copied' : `Gap Report (${gapCount})`}
       </button>

@@ -79,3 +79,96 @@ export async function saveLocalLibrary(docs: RagLibraryDoc[]): Promise<void> {
 export async function clearLocalLibrary(): Promise<void> {
   await saveLocalLibrary([]);
 }
+
+export interface StoredRagSource {
+  id: number;
+  label: string;
+  heading?: string;
+  text: string;
+  score: number;
+  matchedTerms: string[];
+}
+
+export interface StoredRagMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  queryContext?: string;
+  badge?: string;
+  sources?: StoredRagSource[];
+  suggestions?: string[];
+  feedback?: 'up' | 'down';
+  lowConfidence?: boolean;
+}
+
+export interface RagChatThread {
+  id: string;
+  workspace: string;
+  title: string;
+  updatedAt: number;
+  messages: StoredRagMessage[];
+}
+
+const THREADS_KEY = 'astras-rag-threads-v1';
+
+export function loadRagThreads(): RagChatThread[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(THREADS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (t): t is RagChatThread =>
+          Boolean(t) &&
+          typeof t === 'object' &&
+          typeof (t as RagChatThread).id === 'string' &&
+          typeof (t as RagChatThread).workspace === 'string' &&
+          Array.isArray((t as RagChatThread).messages)
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 25);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRagThreads(threads: RagChatThread[]): void {
+  if (typeof window === 'undefined') return;
+  const compact = threads.slice(0, 25).map((t) => ({
+    ...t,
+    messages: t.messages.slice(-40).map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content.slice(0, 8000),
+      queryContext: m.queryContext,
+      badge: m.badge,
+      sources: m.sources?.slice(0, 5).map((s) => ({
+        id: s.id,
+        label: s.label.slice(0, 48),
+        heading: s.heading?.slice(0, 120),
+        text: s.text.slice(0, 900),
+        score: s.score,
+        matchedTerms: s.matchedTerms.slice(0, 10),
+      })),
+      suggestions: m.suggestions?.slice(0, 6),
+      feedback: m.feedback,
+      lowConfidence: m.lowConfidence,
+    })),
+  }));
+  try {
+    window.localStorage.setItem(THREADS_KEY, JSON.stringify(compact));
+  } catch {
+    // Retry compact save without source excerpts if localStorage quota is tight
+    try {
+      const stripped = compact.map((t) => ({
+        ...t,
+        messages: t.messages.map((m) => ({ ...m, sources: undefined })),
+      }));
+      window.localStorage.setItem(THREADS_KEY, JSON.stringify(stripped));
+    } catch {
+      // Gracefully skip if storage is unavailable
+    }
+  }
+}

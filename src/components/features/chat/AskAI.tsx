@@ -89,25 +89,27 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
           <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between porcelain-sidebar relative z-10">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="relative">
-                <div className="w-10 h-10 rounded-2xl bg-[#0C7C92]/10 border border-[#0C7C92]/25 flex items-center justify-center">
-                  <Bot className="w-5 h-5 text-[#0C7C92]" />
+                <div className="w-10 h-10 rounded-2xl bg-[#0C7C92]/10 border border-[#0C7C92]/25 dark:bg-[#102F3D] dark:border-[#22D3EE]/30 flex items-center justify-center">
+                  <Bot className="w-5 h-5 text-[#0C7C92] dark:text-[#22D3EE]" />
                 </div>
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#0B232E] ${
                     isLoading ? 'bg-[#18C4D8]' : 'bg-emerald-500'
                   }`}
                 />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-display font-bold text-[#07212B] tracking-tight">
+                  <h2 className="text-[15px] font-display font-bold text-[#07212B] dark:text-[#ECF6F9] tracking-tight">
                     Astra AI
                   </h2>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-400/30 dark:text-emerald-200">
                     {isLoading ? 'Responding…' : 'Live'}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600">Astras AI Assistant • Instant Answers</p>
+                <p className="text-[11px] text-slate-600 dark:text-[#9CBCC7]">
+                  Astras AI Assistant • Instant Answers
+                </p>
               </div>
             </div>
 
@@ -178,14 +180,14 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
             )}
           </div>
 
-          <div className="px-4 pt-3 pb-4 bg-[#EDF4F6]/60 border-t border-slate-200 relative z-10">
+          <div className="px-4 pt-3 pb-4 bg-[#EDF4F6]/60 border-t border-slate-200 dark:bg-[#081E27] dark:border-white/10 relative z-10">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSend(query);
               }}
             >
-              <div className="relative flex items-end gap-2 bg-white focus-within:bg-[#EFF5F7]/50 rounded-2xl border border-[#07212B]/15 focus-within:border-[#0C7C92] px-3.5 py-2.5 transition-all shadow-sm">
+              <div className="relative flex items-end gap-2 bg-white focus-within:bg-[#EFF5F7]/50 rounded-2xl border border-[#07212B]/15 focus-within:border-[#0C7C92] dark:bg-[#0F2D3A] dark:focus-within:bg-[#133442] dark:border-white/15 dark:focus-within:border-[#22D3EE] px-3.5 py-2.5 transition-all shadow-sm">
                 <textarea
                   ref={textareaRef}
                   data-initial-focus
@@ -200,14 +202,14 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     }
                   }}
                   placeholder="Ask Astra anything..."
-                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-base sm:text-[14.5px] text-[#07212B] placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
+                  className="min-w-0 flex-1 max-h-32 py-1 bg-transparent text-base sm:text-[14.5px] text-[#07212B] placeholder-slate-500 dark:text-[#ECF6F9] dark:placeholder-[#7FA0AD] focus:outline-none resize-none leading-relaxed"
                 />
                 {isLoading ? (
                   <button
                     type="button"
                     onClick={stopGenerating}
                     aria-label="Stop generating"
-                    className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 flex items-center justify-center flex-shrink-0 transition-colors"
+                    className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/20 dark:border-rose-400/30 dark:text-rose-200 dark:hover:bg-rose-500/30 flex items-center justify-center flex-shrink-0 transition-colors"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                   </button>
@@ -223,7 +225,7 @@ export default function AskAI({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 )}
               </div>
             </form>
-            <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-slate-500">
+            <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-slate-500 dark:text-[#8FB0BC]">
               <span>Enter to send • Shift+Enter for new line</span>
               <span>Astras AI</span>
             </div>

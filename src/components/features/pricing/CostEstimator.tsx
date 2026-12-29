@@ -98,8 +98,8 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                     }}
                     className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
                       active
-                        ? 'bg-[#07212B] border-[#07212B] text-white shadow-sm'
-                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-sky-300'
+                        ? 'bg-[#07212B] border-[#07212B] text-white dark:bg-[#22D3EE] dark:border-[#22D3EE] dark:text-[#06161D] shadow-sm'
+                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-sky-300 dark:bg-[#0B232E] dark:border-white/10 dark:text-[#B4CED7] dark:hover:border-[#22D3EE]/35'
                     }`}
                   >
                     {ESTIMATOR_SERVICES[key].label}
@@ -123,13 +123,15 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                     onClick={() => setTierIndex(idx)}
                     className={`p-4 rounded-xl border text-left transition-all ${
                       active
-                        ? 'bg-sky-50/90 border-sky-300 text-slate-900 shadow-sm'
-                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300'
+                        ? 'bg-sky-50/90 border-sky-300 text-slate-900 dark:bg-[#22D3EE]/15 dark:border-[#22D3EE]/50 dark:text-[#ECF6F9] shadow-sm'
+                        : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300 dark:bg-[#0B232E] dark:border-white/10 dark:text-[#B4CED7] dark:hover:border-[#22D3EE]/35'
                     }`}
                   >
                     <div className="text-sm font-semibold mb-1">{tier.label}</div>
-                    <div className="text-xs text-slate-500 mb-2.5">{tier.desc}</div>
-                    <div className="text-xs font-mono font-semibold text-sky-700">
+                    <div className="text-xs text-slate-500 dark:text-[#9CBCC7] mb-2.5">
+                      {tier.desc}
+                    </div>
+                    <div className="text-xs font-mono font-semibold text-sky-700 dark:text-[#67E8F9]">
                       {formatCurrencyAmount(tier.baseInr, currency)}
                       {suffix} · {tier.timeline}
                     </div>
@@ -155,23 +157,23 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
                       onClick={() => toggleAddon(addon.id)}
                       className={`px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all ${
                         checked
-                          ? 'bg-emerald-50/90 border-emerald-300 text-slate-900'
-                          : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300'
+                          ? 'bg-emerald-50/90 border-emerald-300 text-slate-900 dark:bg-emerald-500/15 dark:border-emerald-400/45 dark:text-[#ECF6F9]'
+                          : 'bg-white/90 border-slate-200/90 text-slate-700 hover:border-slate-300 dark:bg-[#0B232E] dark:border-white/10 dark:text-[#B4CED7] dark:hover:border-[#22D3EE]/35'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2 text-xs font-medium">
                         <span
                           className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
                             checked
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-slate-300'
+                              ? 'bg-emerald-600 border-emerald-600 text-white dark:bg-emerald-500 dark:border-emerald-400'
+                              : 'border-slate-300 dark:border-white/25'
                           }`}
                         >
                           {checked && <Check className="w-3 h-3 stroke-[3]" />}
                         </span>
                         {addon.label}
                       </span>
-                      <span className="text-[11px] font-mono font-semibold text-emerald-700 shrink-0">
+                      <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
                         +{formatCurrencyAmount(addon.priceInr, currency)}
                       </span>
                     </button>
@@ -184,7 +186,7 @@ export default function CostEstimator({ currency }: CostEstimatorProps) {
 
         <div className="lg:col-span-4 p-7 sm:p-10 bg-white/60 flex flex-col justify-between gap-8">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 border border-amber-200/80 text-amber-800 text-[11px] font-mono font-semibold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 border border-amber-200/80 text-amber-800 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200 text-[11px] font-mono font-semibold">
               <Sparkles className="w-3 h-3" /> Estimated Investment
             </div>
 

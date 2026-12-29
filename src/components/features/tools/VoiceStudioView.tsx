@@ -19,6 +19,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 
 const STUDIO_VOICES = [
   { id: 'en-IN-NeerjaNeural', label: 'Neerja — Indian English (Female)' },
@@ -41,7 +42,7 @@ function formatSeconds(sec: number): string {
 }
 
 export default function VoiceStudioView() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const [tab, setTab] = useState<'stt' | 'tts'>('stt');
 
   // Speech-to-Text state
@@ -357,6 +358,12 @@ export default function VoiceStudioView() {
 
   return (
     <div className="space-y-6">
+      <AuthStatusNotice
+        loading={authLoading}
+        signedIn={Boolean(profile)}
+        nextHref="/tools/voice-studio"
+        description="Sign in to transcribe audio or generate neural narration."
+      />
       {/* Studio Mode Switcher */}
       <div className="inline-flex p-1 rounded-xl border border-[#07212B]/10 bg-white">
         <button

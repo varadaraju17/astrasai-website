@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 import { StudioMark } from '@/components/ui/EnterpriseUI';
 import {
   IMAGE_ASPECT_PRESETS,
@@ -38,7 +39,7 @@ interface GeneratedImageItem {
 
 export default function ImageStudioView() {
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const feedEndRef = useRef<HTMLDivElement | null>(null);
 
   const [prompt, setPrompt] = useState('');
@@ -158,17 +159,25 @@ export default function ImageStudioView() {
   return (
     <div className="h-full min-h-0 flex-1 rounded-xl border border-[#07212B]/10 bg-white overflow-hidden flex flex-col">
       {/* Feed / Welcome Area */}
-      <div className="flex-1 min-h-0 p-5 sm:p-8 space-y-6 overflow-y-auto bg-white">
+      <div className="flex-1 min-h-0 p-5 sm:p-8 space-y-6 overflow-y-auto bg-white dark:bg-[#0B222C]">
+        <div className="max-w-2xl mx-auto">
+          <AuthStatusNotice
+            loading={authLoading}
+            signedIn={Boolean(profile)}
+            nextHref="/tools/image-studio"
+            description="Sign in to generate studio images."
+          />
+        </div>
         {items.length === 0 && !loading ? (
           <div className="max-w-2xl mx-auto py-6 sm:py-10 flex flex-col items-center text-center space-y-5">
             <div className="w-12 h-12 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
               <StudioMark kind="brand" className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-xl sm:text-2xl font-semibold text-[#07212B] tracking-[-0.02em]">
+              <h2 className="text-xl sm:text-2xl font-semibold text-[#07212B] dark:text-[#ECF6F9] tracking-[-0.02em]">
                 Describe the visual you want to create
               </h2>
-              <p className="text-sm text-[#4F6E79] max-w-md mx-auto leading-relaxed">
+              <p className="text-sm text-[#4F6E79] dark:text-[#B5CDD6] max-w-md mx-auto leading-relaxed">
                 Generate studio-quality ad visuals, product photography, social backgrounds, and
                 Story frames — then open any image directly inside Poster Designer.
               </p>

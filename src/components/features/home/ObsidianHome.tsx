@@ -45,7 +45,7 @@ export default function ObsidianHome() {
       {/* CAPABILITIES — Frosted Glass Card Grid */}
       <section
         id="services"
-        className="relative py-20 border-y border-[#07212B]/10 bg-white/40 backdrop-blur-sm"
+        className="relative py-20 border-y border-[#07212B]/10 bg-white/40 dark:border-white/10 dark:bg-[#071D26]/70 backdrop-blur-sm"
       >
         <div className="max-w-[1260px] mx-auto px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
@@ -67,13 +67,15 @@ export default function ObsidianHome() {
                   type="button"
                   onClick={() => setSuite(tab)}
                   className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    suite === tab ? 'text-white' : 'text-[#385763] hover:text-[#07212B]'
+                    suite === tab
+                      ? 'text-white dark:text-[#06161D]'
+                      : 'text-[#385763] hover:text-[#07212B] dark:text-[#B4CED7] dark:hover:text-[#ECF6F9]'
                   }`}
                 >
                   {suite === tab && (
                     <motion.span
                       layoutId="home-services-tab"
-                      className="absolute inset-0 rounded-lg bg-[#07212B]"
+                      className="absolute inset-0 rounded-lg bg-[#07212B] dark:bg-[#22D3EE]"
                       transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     />
                   )}

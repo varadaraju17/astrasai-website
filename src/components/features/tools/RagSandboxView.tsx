@@ -5,17 +5,20 @@ import {
   AlertCircle,
   Check,
   Copy,
+  Cpu,
   FileText,
   Loader2,
+  RotateCcw,
   Send,
   ShieldCheck,
   Sparkles,
+  Square,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
-import { StudioMark, WindowChrome } from '@/components/ui/EnterpriseUI';
-import { WorkspaceTabs } from '@/components/ui/WorkspaceSurface';
+import { StudioMark } from '@/components/ui/EnterpriseUI';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 import RagAnswerContent from '@/components/features/tools/RagAnswerContent';
 import RagCitationDrawer from '@/components/features/tools/rag/RagCitationDrawer';
 import RagDeployPanel from '@/components/features/tools/rag/RagDeployPanel';
@@ -29,7 +32,10 @@ import {
 import {
   clearLocalLibrary,
   loadLocalLibrary,
+  loadRagThreads,
   saveLocalLibrary,
+  saveRagThreads,
+  type RagChatThread,
   type RagLibraryDoc,
 } from '@/lib/agent/rag/localStore';
 import { buildParentChildChunks } from '@/lib/agent/rag/parentChild';
@@ -50,6 +56,8 @@ import {
   type RagChunk,
   type RankedRagChunk,
 } from '@/lib/agent/skills/ragEngine';
+
+const MAX_TOTAL_CHUNKS = 160;
 
 const SAMPLE_DOCS = `Pricing & Delivery
 Standard AI websites launch in 2 to 4 weeks. Starter builds begin at ₹15,000, Business builds at ₹45,000, and custom enterprise web platforms are scoped individually. Payment terms are 50% advance and 50% upon final delivery.
@@ -85,9 +93,13 @@ interface RagMessage {
 }
 
 export default function RagSandboxView() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const hydratedRef = useRef(false);
+  const threadsHydratedRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const vectorsMapRef = useRef<Map<number, number[]>>(new Map());
+  const activeThreadIdRef = useRef<string | null>(null);
 
   const [docs, setDocs] = useState<RagLibraryDoc[]>([]);
   const [workspaces, setWorkspaces] = useState<string[]>(['Default']);
@@ -99,15 +111,17 @@ export default function RagSandboxView() {
   const [useAi, setUseAi] = useState(false);
   const [useVectors, setUseVectors] = useState(false);
   const [indexedVectorCount, setIndexedVectorCount] = useState(0);
+  const [vectorsPartial, setVectorsPartial] = useState(false);
   const [indexingVectors, setIndexingVectors] = useState(false);
   const [importingUrl, setImportingUrl] = useState(false);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
+  const [threads, setThreads] = useState<RagChatThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<RagMessage[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const vectorsMapRef = useRef<Map<number, number[]>>(new Map());
 
   const [pendingImage, setPendingImage] = useState<File | null>(null);
   const [pendingImageUrl, setPendingImageUrl] = useState('');
@@ -120,7 +134,7 @@ export default function RagSandboxView() {
     sourceId: number | null;
   }>({ open: false, query: '', sources: [], sourceId: null });
 
-  // Hydrate saved local IndexedDB library once on mount
+  // Hydrate saved local IndexedDB library & chat history once on mount
   useEffect(() => {
     let cancelled = false;
     void loadLocalLibrary().then((saved) => {
@@ -131,6 +145,11 @@ export default function RagSandboxView() {
         const wsSet = new Set(['Default']);
         for (const d of saved) wsSet.add(d.workspace || 'Default');
         setWorkspaces(Array.from(wsSet));
+      }
+      const savedThreads = loadRagThreads();
+      threadsHydratedRef.current = true;
+      if (savedThreads.length > 0) {
+        setThreads(savedThreads);
       }
     });
     return () => {
@@ -144,6 +163,66 @@ export default function RagSandboxView() {
   }, [docs]);
 
   useEffect(() => {
+    if (!threadsHydratedRef.current) return;
+    saveRagThreads(threads);
+  }, [threads]);
+
+  const setThreadMessages = (updater: RagMessage[] | ((prev: RagMessage[]) => RagMessage[])) => {
+    setMessages((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (threadsHydratedRef.current && next.length > 0) {
+        const firstUser = next.find((m) => m.role === 'user')?.content || 'New conversation';
+        const title = firstUser.slice(0, 48).trim() || 'New conversation';
+        const now = Date.now();
+        const targetId = activeThreadIdRef.current ?? crypto.randomUUID();
+        if (!activeThreadIdRef.current) {
+          activeThreadIdRef.current = targetId;
+          queueMicrotask(() => setActiveThreadId(targetId));
+        }
+        const compactMsgs = next.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          queryContext: m.queryContext,
+          badge: m.badge,
+          sources: m.sources?.slice(0, 5).map((s) => ({
+            id: s.id,
+            label: s.label,
+            heading: s.heading,
+            text: s.text.slice(0, 900),
+            score: s.score,
+            matchedTerms: s.matchedTerms.slice(0, 10),
+          })),
+          suggestions: m.suggestions,
+          feedback: m.feedback,
+          lowConfidence: m.lowConfidence,
+        }));
+        queueMicrotask(() => {
+          setThreads((prevThreads) => {
+            const idx = prevThreads.findIndex((t) => t.id === targetId);
+            if (idx >= 0) {
+              const updated = [...prevThreads];
+              updated[idx] = { ...updated[idx], title, updatedAt: now, messages: compactMsgs };
+              return updated.sort((a, b) => b.updatedAt - a.updatedAt);
+            }
+            return [
+              {
+                id: targetId,
+                workspace: activeWorkspace,
+                title,
+                updatedAt: now,
+                messages: compactMsgs,
+              },
+              ...prevThreads,
+            ].slice(0, 25);
+          });
+        });
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, loading]);
 
@@ -151,22 +230,23 @@ export default function RagSandboxView() {
     () => docs.filter((d) => (d.workspace || 'Default') === activeWorkspace),
     [docs, activeWorkspace]
   );
+  const workspaceThreads = useMemo(
+    () => threads.filter((t) => t.workspace === activeWorkspace),
+    [threads, activeWorkspace]
+  );
   const enabledDocs = useMemo(() => workspaceDocs.filter((d) => d.enabled), [workspaceDocs]);
 
-  // Combine chunks across all enabled docs with globally unique Source #N IDs
-  const { chunks, truncatedNote } = useMemo<{
-    chunks: RagChunk[];
-    truncatedNote: string;
-  }>(() => {
+  const { chunks, truncatedNote } = useMemo<{ chunks: RagChunk[]; truncatedNote: string }>(() => {
     const out: RagChunk[] = [];
-    const maxChunks = 160;
     for (const doc of enabledDocs) {
-      const local = chunkKnowledgeText(doc.text);
+      const local = chunkKnowledgeText(doc.text, 620, MAX_TOTAL_CHUNKS);
       for (const ch of local) {
-        if (out.length >= maxChunks) {
+        if (out.length >= MAX_TOTAL_CHUNKS) {
           return {
             chunks: out,
-            truncatedNote: `Chunk limit (${maxChunks}) reached — some content from larger documents was omitted from indexing.`,
+            truncatedNote: `Indexed first ${MAX_TOTAL_CHUNKS} chunks — content beyond ~${Math.round(
+              out.reduce((s, c) => s + c.text.length, 0) / 1000
+            )}k chars was omitted. Split large files for full coverage.`,
           };
         }
         const id = out.length + 1;
@@ -190,6 +270,45 @@ export default function RagSandboxView() {
     () => buildDocumentSuggestions(enabledDocs, askedQueries, 6),
     [enabledDocs, askedQueries]
   );
+
+  const resetVectors = () => {
+    vectorsMapRef.current = new Map();
+    setIndexedVectorCount(0);
+    setVectorsPartial(false);
+  };
+
+  const handleNewChat = () => {
+    abortRef.current?.abort();
+    setLoading(false);
+    activeThreadIdRef.current = null;
+    setActiveThreadId(null);
+    setMessages([]);
+    setError('');
+    setActiveTab('chat');
+    setMobilePanel('chat');
+  };
+
+  const handleSelectThread = (threadId: string) => {
+    const found = threads.find((t) => t.id === threadId);
+    if (!found) return;
+    abortRef.current?.abort();
+    setLoading(false);
+    activeThreadIdRef.current = found.id;
+    setActiveThreadId(found.id);
+    setMessages(found.messages);
+    setError('');
+    setActiveTab('chat');
+    setMobilePanel('chat');
+  };
+
+  const handleDeleteThread = (threadId: string) => {
+    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    if (activeThreadId === threadId) {
+      activeThreadIdRef.current = null;
+      setActiveThreadId(null);
+      setMessages([]);
+    }
+  };
 
   const addDocument = (name: string, format: string, text: string) => {
     const cleanName = name.slice(0, 80);
@@ -254,14 +373,16 @@ export default function RagSandboxView() {
       return vectorsMapRef.current;
     }
     if (!consent) {
-      setError('Please confirm AI processing consent before generating semantic vectors.');
+      setError('Please confirm AI processing consent below before indexing vectors.');
       return vectorsMapRef.current;
     }
+    setError('');
     setIndexingVectors(true);
     try {
-      const { vectorsById, error: vecError } = await ensureChunkVectors(chunks);
+      const { vectorsById, isPartial, error: vecError } = await ensureChunkVectors(chunks);
       vectorsMapRef.current = vectorsById;
       setIndexedVectorCount(vectorsById.size);
+      setVectorsPartial(isPartial);
       if (vecError) setError(vecError);
       return vectorsById;
     } finally {
@@ -272,9 +393,7 @@ export default function RagSandboxView() {
   const handleImportFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setError('');
-    const files = Array.from(fileList);
-
-    for (const file of files) {
+    for (const file of Array.from(fileList)) {
       const lower = file.name.toLowerCase();
       const isLocal = /\.(txt|md|csv)$/i.test(lower);
       const isOffice = /\.(xlsx|docx|pdf)$/i.test(lower);
@@ -285,17 +404,13 @@ export default function RagSandboxView() {
           setError(`${file.name} exceeds 500 KB for local text import.`);
           continue;
         }
-        const text = await file.text();
-        const ext = lower.split('.').pop() || 'txt';
-        addDocument(file.name, ext, text);
+        addDocument(file.name, lower.split('.').pop() || 'txt', await file.text());
         continue;
       }
-
       if (file.size > 3_500_000) {
         setError(`${file.name} exceeds the 3.5 MB limit.`);
         continue;
       }
-
       if (isImage) {
         const reader = new FileReader();
         reader.onload = () => {
@@ -306,12 +421,10 @@ export default function RagSandboxView() {
         reader.readAsDataURL(file);
         continue;
       }
-
       if (!isOffice) {
         setError(`Unsupported file: ${file.name}. Use PDF, Excel, Word, CSV, TXT, MD, or Image.`);
         continue;
       }
-
       setImporting(true);
       try {
         const fd = new FormData();
@@ -341,9 +454,7 @@ export default function RagSandboxView() {
     if (!pendingImage) return;
     setError('');
     if (!profile) {
-      setError(
-        'Sign in to extract text from images. PDF, Excel, Word, CSV, TXT, and MD work right away.'
-      );
+      setError('Sign in to extract text from images.');
       return;
     }
     if (!imageConsent) {
@@ -381,10 +492,21 @@ export default function RagSandboxView() {
     setDrawerState({ open: true, query, sources, sourceId: sourceId ?? sources[0]?.id ?? null });
   };
 
+  const stopGenerating = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  };
+
   const submitQuestion = async (rawQuery: string) => {
     const q = rawQuery.trim();
     if (!q || loading) return;
     setError('');
+    if (!activeThreadIdRef.current) {
+      const tid = crypto.randomUUID();
+      activeThreadIdRef.current = tid;
+      setActiveThreadId(tid);
+    }
 
     const greeting = getGreetingKind(q);
     if (greeting) {
@@ -392,11 +514,11 @@ export default function RagSandboxView() {
         greeting === 'thanks'
           ? 'You are welcome! Ask anything else from your library whenever you are ready.'
           : greeting === 'bye'
-            ? 'Happy to help anytime. Your library stays saved locally in this browser.'
+            ? 'Happy to help anytime. Your sources and chat history stay saved in this browser.'
             : enabledDocs.length > 0
-              ? `Hi! I have ${enabledDocs.length} active document${enabledDocs.length === 1 ? '' : 's'} (${chunks.length} chunks) ready. Ask a question or pick one below:`
-              : 'Hi! Load the sample docs or add PDF, Excel, Word, CSV, TXT, MD, or image files on the left to begin.';
-      setMessages((prev) => [
+              ? `Hi! ${enabledDocs.length} doc${enabledDocs.length === 1 ? '' : 's'} (${chunks.length} chunks) active. Ask a question or pick one below:`
+              : 'Hi! Load the sample docs or upload a file on the left to begin.';
+      setThreadMessages((prev) => [
         ...prev,
         { id: crypto.randomUUID(), role: 'user', content: q },
         {
@@ -412,21 +534,32 @@ export default function RagSandboxView() {
     }
 
     if (chunks.length === 0) {
-      setError('Enable or add at least one document in your Knowledge Library first.');
+      setError('Enable or add at least one source in your Knowledge Base first.');
+      return;
+    }
+
+    // Pre-flight checks BEFORE appending a stranded user message bubble
+    if (useAi && !profile) {
+      setError(
+        'Sign in to use Smart AI synthesis, or switch to Local Only for instant passage search.'
+      );
+      return;
+    }
+    if (useAi && !consent) {
+      setError('Please check the AI processing consent box above the composer to run Smart AI.');
       return;
     }
 
     const userHistory = messages.filter((m) => m.role === 'user').map((m) => m.content);
     const { rewritten, didRewrite } = rewriteFollowUpQuery(q, userHistory);
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: q }]);
+    setThreadMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: q }]);
     setQuestion('');
 
-    // Exact deterministic analytics for structured tables (0% hallucination on counts/sums)
     if (isAnalyticalQuestion(q)) {
       const tableDoc = enabledDocs.find((d) => computeTableAnalytics(d.text) !== null);
       const report = tableDoc ? computeTableAnalytics(tableDoc.text) : null;
       if (tableDoc && report) {
-        setMessages((prev) => [
+        setThreadMessages((prev) => [
           ...prev,
           {
             id: crypto.randomUUID(),
@@ -488,13 +621,13 @@ export default function RagSandboxView() {
           : [];
 
     if (candidates.length === 0) {
-      setMessages((prev) => [
+      setThreadMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: 'assistant',
           content:
-            'No exact passage matched that phrase in instant retrieval mode. Enable **Synthesize grounded answers with AI** on the left for natural-language questions, or try one of these:',
+            'No exact passage matched that phrase in Local Only mode. Switch to **Smart AI** in the header for natural-language synthesis, or try a suggested question:',
           queryContext: q,
           badge: 'No Direct Match',
           lowConfidence: true,
@@ -507,7 +640,7 @@ export default function RagSandboxView() {
     if (!useAi) {
       const top = candidates[0];
       const badge = rrfUsed
-        ? 'Smart Hybrid Search'
+        ? 'Hybrid Search'
         : retrieval.mode === 'overview'
           ? 'Whole-Doc Overview'
           : retrieval.mode === 'hybrid'
@@ -517,7 +650,7 @@ export default function RagSandboxView() {
               : retrieval.mode === 'entity'
                 ? 'Smart Field Match'
                 : 'Passage Match';
-      setMessages((prev) => [
+      setThreadMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
@@ -531,41 +664,46 @@ export default function RagSandboxView() {
       return;
     }
 
-    if (!profile) {
-      setError(
-        'Sign in to generate live AI answers. Instant retrieval & table analytics work without sign-in.'
-      );
-      return;
-    }
-    if (!consent) {
-      setError('Please confirm AI processing consent before sending retrieved passages.');
-      return;
-    }
-
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     const assistantId = crypto.randomUUID();
     const aiBadge = rrfUsed
-      ? 'Smart AI · Verified Context'
+      ? 'Smart AI · Hybrid'
       : retrieval.mode === 'overview'
         ? 'AI Overview'
         : 'AI Grounded Answer';
 
-    // Expand child hits to parent context, redact sensitive PII, and sanitize injection chars
     const parentById = new Map(hierarchicalChunks.map((h) => [h.id, h.parentText]));
     const llmChunks = candidates.map(({ id, label, text }) => {
       const expanded = (parentById.get(id) || text).slice(0, 1180);
       const scanned = scanForPromptInjection(expanded).sanitizedText;
-      const safeText = redactPiiText(scanned).redactedText;
-      return { id, label, text: safeText };
+      return { id, label, text: redactPiiText(scanned).redactedText };
     });
+
+    const historyTurns = messages
+      .filter(
+        (m) =>
+          m.content.trim() &&
+          m.badge !== 'Error' &&
+          m.badge !== 'Stopped' &&
+          m.badge !== 'No Direct Match'
+      )
+      .slice(-4)
+      .map((m) => ({
+        role: m.role,
+        content: redactPiiText(m.content).redactedText.slice(0, 420),
+      }));
 
     try {
       const res = await fetch('/api/tools/rag-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           question: redactPiiText(q).redactedText,
           chunks: llmChunks,
+          history: historyTurns.length > 0 ? historyTurns : undefined,
           consent: true,
           stream: true,
         }),
@@ -573,7 +711,7 @@ export default function RagSandboxView() {
 
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('text/event-stream') && res.body) {
-        setMessages((prev) => [
+        setThreadMessages((prev) => [
           ...prev,
           {
             id: assistantId,
@@ -609,37 +747,22 @@ export default function RagSandboxView() {
               if (evt.delta) {
                 streamedParts.push(evt.delta);
                 const nextContent = streamedParts.join('');
-                setMessages((prev) =>
+                setThreadMessages((prev) =>
                   prev.map((m) => (m.id === assistantId ? { ...m, content: nextContent } : m))
                 );
               }
-              if (evt.verification) {
-                serverVerification = evt.verification;
-              }
+              if (evt.verification) serverVerification = evt.verification;
               if (evt.truncated) {
                 setError('Response was interrupted before finishing. Showing partial output.');
               }
             } catch {
-              // Skip incomplete SSE chunk
+              // Skip incomplete SSE frame
             }
           }
         }
-        buffer += decoder.decode();
-        if (buffer.trim().startsWith('data:')) {
-          try {
-            const evt = JSON.parse(buffer.trim().slice(5).trim()) as {
-              delta?: string;
-              verification?: CitationVerificationResult;
-            };
-            if (evt.delta) streamedParts.push(evt.delta);
-            if (evt.verification) serverVerification = evt.verification;
-          } catch {
-            // Ignore trailing incomplete chunk
-          }
-        }
         const finalText = streamedParts.join('');
-        if (finalText.trim().length === 0) {
-          setMessages((prev) =>
+        if (!finalText.trim()) {
+          setThreadMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
                 ? {
@@ -658,7 +781,7 @@ export default function RagSandboxView() {
               finalText,
               candidates.map((c) => ({ id: c.id, text: parentById.get(c.id) || c.text }))
             );
-          setMessages((prev) =>
+          setThreadMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
                 ? { ...m, verification, lowConfidence: verification.status === 'warning' }
@@ -675,10 +798,8 @@ export default function RagSandboxView() {
         error?: string;
       } | null;
       if (!res.ok || !data?.answer) {
-        setError(
-          data?.error || 'Could not generate an AI answer. Showing top source passage instead.'
-        );
-        setMessages((prev) => [
+        setError(data?.error || 'AI answer unavailable. Showing top source passage instead.');
+        setThreadMessages((prev) => [
           ...prev,
           {
             id: assistantId,
@@ -693,13 +814,13 @@ export default function RagSandboxView() {
         return;
       }
 
-      const jsonVerification =
+      const verification =
         data.verification ??
         verifyAnswerCitations(
           data.answer,
           candidates.map((c) => ({ id: c.id, text: parentById.get(c.id) || c.text }))
         );
-      setMessages((prev) => [
+      setThreadMessages((prev) => [
         ...prev,
         {
           id: assistantId,
@@ -708,31 +829,48 @@ export default function RagSandboxView() {
           queryContext: q,
           badge: aiBadge,
           sources: candidates,
-          verification: jsonVerification,
-          lowConfidence: jsonVerification.status === 'warning',
+          verification,
+          lowConfidence: verification.status === 'warning',
         },
       ]);
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') {
+        setThreadMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  badge: 'Stopped',
+                  lowConfidence: true,
+                  content: m.content || 'Generation stopped.',
+                }
+              : m
+          )
+        );
+        return;
+      }
       setError('Connection error while querying the RAG assistant.');
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId && !m.content.trim()
-            ? {
-                ...m,
-                content: 'Could not reach the assistant right now. Please try again.',
-                badge: 'Error',
-                lowConfidence: true,
-              }
-            : m
-        )
-      );
+      setThreadMessages((prev) => [
+        ...prev,
+        {
+          id: assistantId,
+          role: 'assistant',
+          content: 'Could not reach the assistant right now. Use Retry to try again.',
+          queryContext: q,
+          badge: 'Error',
+          lowConfidence: true,
+        },
+      ]);
     } finally {
+      abortRef.current = null;
       setLoading(false);
     }
   };
 
-  const sourceBadge =
-    chunks.length === 0 ? 'Empty' : `${chunks.length} Source${chunks.length === 1 ? '' : 's'}`;
+  const statusPill =
+    enabledDocs.length === 0
+      ? 'No active docs'
+      : `${enabledDocs.length} doc${enabledDocs.length === 1 ? '' : 's'} · ${chunks.length} chunks`;
 
   const lastAssistantMsg = [...messages].reverse().find((m) => m.role === 'assistant');
   const showFooterSuggestions =
@@ -742,36 +880,45 @@ export default function RagSandboxView() {
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-3">
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl border border-amber-300/60 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/12 dark:text-amber-200 text-xs flex items-center justify-between gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <span className="inline-flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              className="text-[11px] font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
         {truncatedNote && (
           <div
             role="status"
-            className="p-3 rounded-xl border border-[#0C7C92]/25 bg-[#EDF4F6] text-[#07212B] text-xs flex items-start gap-2"
+            className="p-3 rounded-xl border border-cyan-300/50 bg-cyan-50/80 text-[#07212B] dark:border-[#22D3EE]/30 dark:bg-[#22D3EE]/10 dark:text-[#CBEBF2] text-xs flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#0C7C92]" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-cyan-700 dark:text-[#67E8F9]" />
             <span>{truncatedNote}</span>
           </div>
         )}
 
-        {/* Mobile Sources | Chat | Eval Tab Toggle */}
+        {/* Mobile View Switcher */}
         <div
           role="tablist"
           aria-label="RAG workspace view"
-          className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-xl border border-[#07212B]/10 bg-white"
+          className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0B232E]"
         >
           {(
             [
-              { id: 'sources', label: `Docs (${workspaceDocs.length})` },
+              { id: 'sources', label: `Library (${workspaceDocs.length})` },
               { id: 'chat', label: 'Chat' },
               { id: 'eval', label: 'Eval' },
               { id: 'deploy', label: 'Deploy' },
@@ -784,12 +931,12 @@ export default function RagSandboxView() {
               aria-selected={mobilePanel === t.id}
               onClick={() => {
                 setMobilePanel(t.id);
-                if (t.id === 'chat') setActiveTab('chat');
-                if (t.id === 'eval') setActiveTab('eval');
-                if (t.id === 'deploy') setActiveTab('deploy');
+                if (t.id !== 'sources') setActiveTab(t.id);
               }}
               className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                mobilePanel === t.id ? 'bg-[#07212B] text-white' : 'text-[#385763]'
+                mobilePanel === t.id
+                  ? 'bg-[#07212B] text-white dark:bg-[#22D3EE] dark:text-[#06161D]'
+                  : 'text-[#385763] dark:text-[#9CBCC7]'
               }`}
             >
               {t.label}
@@ -797,25 +944,33 @@ export default function RagSandboxView() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Clean 2-Pane Split: Compact Rail (4) + Unified Studio Stage (8) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div
-            className={`${mobilePanel === 'sources' ? 'block' : 'hidden'} lg:block lg:col-span-5`}
+            data-rag-sources
+            className={`${mobilePanel === 'sources' ? 'block' : 'hidden'} lg:block lg:col-span-4`}
           >
             <RagSourceLibrary
               workspaces={workspaces}
               activeWorkspace={activeWorkspace}
               onSelectWorkspace={(ws) => {
+                abortRef.current?.abort();
+                setLoading(false);
                 setActiveWorkspace(ws);
+                activeThreadIdRef.current = null;
+                setActiveThreadId(null);
                 setMessages([]);
-                vectorsMapRef.current = new Map();
-                setIndexedVectorCount(0);
+                resetVectors();
               }}
               onCreateWorkspace={(name) => {
+                abortRef.current?.abort();
+                setLoading(false);
                 setWorkspaces((prev) => (prev.includes(name) ? prev : [...prev, name]));
                 setActiveWorkspace(name);
+                activeThreadIdRef.current = null;
+                setActiveThreadId(null);
                 setMessages([]);
-                vectorsMapRef.current = new Map();
-                setIndexedVectorCount(0);
+                resetVectors();
               }}
               docs={workspaceDocs}
               totalChunks={chunks.length}
@@ -824,15 +979,13 @@ export default function RagSandboxView() {
               onImportFiles={(files) => void handleImportFiles(files)}
               onImportUrl={handleImportUrl}
               onToggleDoc={(id) => {
-                vectorsMapRef.current = new Map();
-                setIndexedVectorCount(0);
+                resetVectors();
                 setDocs((prev) =>
                   prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d))
                 );
               }}
               onRemoveDoc={(id) => {
-                vectorsMapRef.current = new Map();
-                setIndexedVectorCount(0);
+                resetVectors();
                 setDocs((prev) => prev.filter((d) => d.id !== id));
               }}
               onClearAll={() => {
@@ -840,9 +993,8 @@ export default function RagSandboxView() {
                   (d) => (d.workspace || 'Default') !== activeWorkspace
                 );
                 setDocs(remaining);
-                setMessages([]);
-                vectorsMapRef.current = new Map();
-                setIndexedVectorCount(0);
+                handleNewChat();
+                resetVectors();
                 if (remaining.length === 0) void clearLocalLibrary();
               }}
               onLoadSample={() => {
@@ -866,302 +1018,446 @@ export default function RagSandboxView() {
                 addDocument(`Pasted Note ${workspaceDocs.length + 1}`, 'txt', pasteText.trim());
                 setPasteText('');
               }}
-              useAi={useAi}
-              onUseAiChange={setUseAi}
-              useVectors={useVectors}
-              onUseVectorsChange={setUseVectors}
-              indexedVectorCount={indexedVectorCount}
-              indexingVectors={indexingVectors}
-              onBuildVectorIndex={() => void handleBuildVectorIndex()}
-              consent={consent}
-              onConsentChange={setConsent}
+              threads={workspaceThreads}
+              activeThreadId={activeThreadId}
+              onSelectThread={handleSelectThread}
+              onNewChat={handleNewChat}
+              onDeleteThread={handleDeleteThread}
             />
           </div>
 
-          <div
-            className={`${mobilePanel === 'sources' ? 'hidden' : 'block'} lg:block lg:col-span-7`}
+          <section
+            className={`${
+              mobilePanel === 'sources' ? 'hidden' : 'flex'
+            } lg:flex lg:col-span-8 flex-col rounded-2xl border border-[#07212B]/10 bg-white dark:border-white/10 dark:bg-[#0B232E] overflow-hidden lg:h-[calc(100vh-12rem)] lg:min-h-[600px] lg:max-h-[780px]`}
           >
-            <WindowChrome
-              title="Enterprise RAG Console"
-              subtitle={
-                useAi ? 'Smart AI + Verified Citations' : 'Instant Search + Table Analytics'
-              }
-              badge={sourceBadge}
-            >
-              {/* Enterprise Console Tabs (desktop; mobile uses top 4-tab bar) */}
-              <div className="hidden lg:flex items-center px-4 py-2.5 border-b border-[#07212B]/10 bg-[#F7FAFB] dark:border-white/10 dark:bg-[#0B222C]/60">
-                <WorkspaceTabs
-                  ariaLabel="Knowledge console views"
-                  activeId={activeTab}
-                  tabs={[
-                    { id: 'chat', label: 'Chat' },
-                    { id: 'eval', label: 'Eval & Trust' },
-                    { id: 'deploy', label: 'Deploy & Leads' },
-                  ]}
-                  onChange={(tabId) => {
-                    setActiveTab(tabId);
-                    if (tabId === 'chat') setMobilePanel('chat');
-                    if (tabId === 'eval') setMobilePanel('eval');
-                  }}
-                />
+            {/* Single Unified Console Header */}
+            <header className="px-3.5 py-2.5 border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#081E27] flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+              <div className="flex items-center gap-2 min-w-0 shrink-0">
+                <div className="hidden sm:flex items-center gap-1.5">
+                  <StudioMark kind="rag" className="w-4 h-4" />
+                  <span className="text-xs font-bold text-[#0F172A] dark:text-[#ECF6F9] whitespace-nowrap">
+                    RAG Console
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200 whitespace-nowrap shrink-0">
+                  {statusPill}
+                </span>
               </div>
 
-              {activeTab === 'eval' ? (
+              <div className="hidden lg:flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-200/70 dark:bg-[#0F2D3A] shrink-0">
+                {(
+                  [
+                    { id: 'chat', label: 'Chat' },
+                    { id: 'eval', label: 'Eval' },
+                    { id: 'deploy', label: 'Deploy' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setMobilePanel(tab.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      activeTab === tab.id
+                        ? 'bg-white text-[#07212B] shadow-sm dark:bg-[#143947] dark:text-[#ECF6F9]'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-[#9CBCC7] dark:hover:text-[#ECF6F9]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div
+                  role="group"
+                  aria-label="Answer mode"
+                  className="inline-flex rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F2D3A] p-0.5 text-[11px] font-semibold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseAi(false);
+                      setUseVectors(false);
+                      setError('');
+                    }}
+                    className={`px-2 py-1 rounded-lg inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                      !useAi
+                        ? 'bg-[#07212B] text-white dark:bg-[#22D3EE] dark:text-[#06161D]'
+                        : 'text-slate-600 dark:text-[#9CBCC7]'
+                    }`}
+                  >
+                    <Cpu className="w-3 h-3" />
+                    Local
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseAi(true);
+                      setUseVectors(true);
+                    }}
+                    className={`px-2 py-1 rounded-lg inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                      useAi
+                        ? 'bg-[#07212B] text-white dark:bg-[#22D3EE] dark:text-[#06161D]'
+                        : 'text-slate-600 dark:text-[#9CBCC7]'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Smart AI
+                  </button>
+                </div>
+
+                {useAi && chunks.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={indexingVectors}
+                    onClick={() => void handleBuildVectorIndex()}
+                    title={
+                      vectorsPartial
+                        ? 'Vector indexing stopped partway (rate limit/error). Click to retry remaining chunks.'
+                        : 'Build or refresh semantic search vectors'
+                    }
+                    className={`hidden sm:inline-flex text-[10px] font-mono px-2 py-1.5 rounded-lg border disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                      vectorsPartial
+                        ? 'border-amber-300/70 bg-amber-50 text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200'
+                        : 'border-cyan-300/60 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/35 dark:bg-[#22D3EE]/12 dark:text-[#67E8F9]'
+                    }`}
+                  >
+                    {indexingVectors
+                      ? 'Indexing…'
+                      : vectorsPartial
+                        ? `Partial ${indexedVectorCount}/${chunks.length}`
+                        : indexedVectorCount >= chunks.length
+                          ? `Idx ${indexedVectorCount}/${chunks.length}`
+                          : `Index ${indexedVectorCount}/${chunks.length}`}
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {activeTab === 'eval' ? (
+              <div className="flex-1 overflow-y-auto">
                 <RagEvalPanel chunks={chunks} />
-              ) : activeTab === 'deploy' ? (
+              </div>
+            ) : activeTab === 'deploy' ? (
+              <div className="flex-1 overflow-y-auto">
                 <RagDeployPanel
                   workspaceName={activeWorkspace}
                   docCount={enabledDocs.length}
                   chunks={chunks}
                   consent={consent}
                 />
-              ) : (
-                <div className="flex flex-col min-h-[560px] bg-white">
-                  <RagFeedbackExportBar
-                    messages={messages}
-                    sourceNames={enabledDocs.map((d) => d.name)}
-                    onError={setError}
-                  />
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 flex flex-col">
+                <RagFeedbackExportBar
+                  messages={messages}
+                  sourceNames={enabledDocs.map((d) => d.name)}
+                  onError={setError}
+                />
 
-                  <div className="flex-1 p-5 space-y-5 max-h-[500px] overflow-y-auto">
-                    {messages.length === 0 ? (
-                      <div className="h-full py-10 flex flex-col items-center justify-center text-center space-y-3">
-                        <div className="w-14 h-14 rounded-2xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center">
-                          <StudioMark kind="rag" className="w-8 h-8" />
-                        </div>
-                        <h3 className="text-base font-bold text-[#0F172A]">
-                          Test your knowledge agent
-                        </h3>
-                        <p className="text-xs text-[#475569] max-w-sm leading-relaxed">
-                          Add one or more PDF, Excel, Word, CSV, text, or image files on the left.
-                          Ask questions, run exact table counts, or click any citation pill to
-                          inspect highlighted quotes.
-                        </p>
-                        {enabledDocs.length > 0 && (
-                          <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-md">
-                            {starterQuestions.map((s) => (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => void submitQuestion(s)}
-                                className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 hover:border-cyan-400/50 transition-colors"
-                              >
-                                {s}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                {/* Full-height scrollable thread */}
+                <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
+                  {messages.length === 0 ? (
+                    <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center space-y-3 py-8">
+                      <div className="w-12 h-12 rounded-2xl border border-cyan-200 bg-cyan-50 dark:border-[#22D3EE]/30 dark:bg-[#102F3D] flex items-center justify-center">
+                        <StudioMark kind="rag" className="w-6 h-6" />
                       </div>
-                    ) : (
-                      messages.map((m) =>
-                        m.role === 'user' ? (
-                          <div key={m.id} className="flex justify-end">
-                            <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white">
-                              {m.content}
-                            </div>
+                      <h3 className="text-base font-bold text-[#0F172A] dark:text-[#ECF6F9]">
+                        Ask your knowledge base
+                      </h3>
+                      <p className="text-xs text-[#475569] dark:text-[#9CBCC7] max-w-sm leading-relaxed">
+                        {enabledDocs.length === 0
+                          ? 'Upload PDF, Excel, Word, CSV, Markdown, or URL sources on the left to start grounded Q&A.'
+                          : 'Ask a question below or pick a starter prompt extracted from your active sources.'}
+                      </p>
+
+                      {enabledDocs.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setMobilePanel('sources')}
+                          className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-[#07212B] px-4 py-2 text-xs font-semibold text-white dark:bg-[#22D3EE] dark:text-[#06161D]"
+                        >
+                          Add sources
+                        </button>
+                      ) : (
+                        <div className="flex flex-wrap justify-center gap-2 pt-2 max-w-lg">
+                          {starterQuestions.slice(0, 4).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => void submitQuestion(s)}
+                              className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:border-cyan-400 dark:border-[#22D3EE]/30 dark:bg-[#102F3D] dark:text-[#67E8F9] dark:hover:border-[#22D3EE]/60 transition-colors"
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="w-full max-w-sm pt-2">
+                        <AuthStatusNotice
+                          loading={authLoading}
+                          signedIn={Boolean(profile)}
+                          nextHref="/tools/rag-sandbox"
+                          description="Sign in to enable Smart AI answers and vector indexing."
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    messages.map((m) =>
+                      m.role === 'user' ? (
+                        <div key={m.id} className="flex justify-end">
+                          <div className="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#07212B] text-white dark:bg-[#154252] dark:text-[#ECF6F9] dark:border dark:border-[#22D3EE]/25">
+                            {m.content}
                           </div>
-                        ) : (
-                          <div key={m.id} className="flex items-start gap-3">
-                            <div className="w-8 h-8 rounded-xl border border-[#07212B]/10 bg-[#EFF5F7]/70 flex items-center justify-center shrink-0 mt-0.5">
-                              <StudioMark kind="rag" className="w-4 h-4" />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-2">
-                              <div className="rounded-xl rounded-tl-sm border border-[#07212B]/10 bg-[#EFF5F7]/70 p-4 space-y-3">
-                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700">
-                                    <Sparkles className="w-3 h-3" />
-                                    {m.badge || 'Grounded Answer'}
-                                  </span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      aria-label="Helpful answer"
-                                      onClick={() =>
-                                        setMessages((prev) =>
-                                          prev.map((x) =>
-                                            x.id === m.id ? { ...x, feedback: 'up' } : x
-                                          )
-                                        )
-                                      }
-                                      className={`p-1 rounded-md transition-colors ${
-                                        m.feedback === 'up'
-                                          ? 'text-emerald-700 bg-emerald-50'
-                                          : 'text-[#475569] hover:text-[#0F172A]'
-                                      }`}
-                                    >
-                                      <ThumbsUp className="w-3 h-3" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label="Needs improvement"
-                                      onClick={() =>
-                                        setMessages((prev) =>
-                                          prev.map((x) =>
-                                            x.id === m.id ? { ...x, feedback: 'down' } : x
-                                          )
-                                        )
-                                      }
-                                      className={`p-1 rounded-md transition-colors ${
-                                        m.feedback === 'down'
-                                          ? 'text-amber-700 bg-amber-50'
-                                          : 'text-[#475569] hover:text-[#0F172A]'
-                                      }`}
-                                    >
-                                      <ThumbsDown className="w-3 h-3" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        void navigator.clipboard
-                                          .writeText(m.content)
-                                          .then(() => {
-                                            setCopiedId(m.id);
-                                            window.setTimeout(
-                                              () =>
-                                                setCopiedId((prev) =>
-                                                  prev === m.id ? null : prev
-                                                ),
-                                              1500
-                                            );
-                                          })
-                                          .catch(() => {
-                                            setError(
-                                              'Could not copy answer to clipboard. Please copy manually.'
-                                            );
-                                          });
-                                      }}
-                                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] hover:text-[#0F172A] pl-1"
-                                    >
-                                      {copiedId === m.id ? (
-                                        <Check className="w-3 h-3 text-emerald-700" />
-                                      ) : (
-                                        <Copy className="w-3 h-3" />
-                                      )}
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {m.content ? (
-                                  <RagAnswerContent
-                                    content={m.content}
-                                    onCitationClick={(srcId) =>
-                                      openCitation(m.queryContext || '', m.sources || [], srcId)
-                                    }
-                                  />
-                                ) : (
-                                  <p className="text-xs text-[#475569] inline-flex items-center gap-2">
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700" />
-                                    Streaming grounded response…
-                                  </p>
-                                )}
-
-                                {m.suggestions && m.suggestions.length > 0 && (
-                                  <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {m.suggestions.map((s) => (
+                        </div>
+                      ) : (
+                        <div key={m.id} className="flex items-start gap-3">
+                          <div className="w-8 h-8 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#102F3D] flex items-center justify-center shrink-0 mt-0.5">
+                            <StudioMark kind="rag" className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#0F2D3A] p-4 space-y-3">
+                              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-white/10">
+                                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700 dark:text-[#67E8F9]">
+                                  <Sparkles className="w-3 h-3" />
+                                  {m.badge || 'Grounded Answer'}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  {(m.badge === 'Error' || m.badge === 'Stopped') &&
+                                    m.queryContext && (
                                       <button
-                                        key={s}
                                         type="button"
-                                        onClick={() => void submitQuestion(s)}
-                                        className="text-[11px] font-medium px-3 py-1.5 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-50 transition-colors"
+                                        onClick={() => void submitQuestion(m.queryContext!)}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-cyan-700 hover:bg-cyan-50 dark:text-[#67E8F9] dark:hover:bg-[#22D3EE]/15"
                                       >
-                                        {s}
+                                        <RotateCcw className="w-3 h-3" />
+                                        Retry
                                       </button>
-                                    ))}
-                                  </div>
-                                )}
+                                    )}
+                                  <button
+                                    type="button"
+                                    aria-label="Helpful answer"
+                                    onClick={() =>
+                                      setThreadMessages((prev) =>
+                                        prev.map((x) =>
+                                          x.id === m.id ? { ...x, feedback: 'up' } : x
+                                        )
+                                      )
+                                    }
+                                    className={`p-1 rounded-md transition-colors ${
+                                      m.feedback === 'up'
+                                        ? 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-500/15'
+                                        : 'text-[#475569] dark:text-[#9CBCC7] hover:text-[#0F172A] dark:hover:text-[#ECF6F9]'
+                                    }`}
+                                  >
+                                    <ThumbsUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Needs improvement"
+                                    onClick={() =>
+                                      setThreadMessages((prev) =>
+                                        prev.map((x) =>
+                                          x.id === m.id ? { ...x, feedback: 'down' } : x
+                                        )
+                                      )
+                                    }
+                                    className={`p-1 rounded-md transition-colors ${
+                                      m.feedback === 'down'
+                                        ? 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-500/15'
+                                        : 'text-[#475569] dark:text-[#9CBCC7] hover:text-[#0F172A] dark:hover:text-[#ECF6F9]'
+                                    }`}
+                                  >
+                                    <ThumbsDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Copy answer"
+                                    onClick={() => {
+                                      void navigator.clipboard
+                                        .writeText(m.content)
+                                        .then(() => {
+                                          setCopiedId(m.id);
+                                          window.setTimeout(
+                                            () =>
+                                              setCopiedId((prev) => (prev === m.id ? null : prev)),
+                                            1500
+                                          );
+                                        })
+                                        .catch(() =>
+                                          setError('Could not copy answer to clipboard.')
+                                        );
+                                    }}
+                                    className="p-1 rounded-md text-[#475569] dark:text-[#9CBCC7] hover:text-[#0F172A] dark:hover:text-[#ECF6F9]"
+                                  >
+                                    {copiedId === m.id ? (
+                                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-300" />
+                                    ) : (
+                                      <Copy className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                </div>
                               </div>
 
+                              {m.content ? (
+                                <RagAnswerContent
+                                  content={m.content}
+                                  onCitationClick={(srcId) =>
+                                    openCitation(m.queryContext || '', m.sources || [], srcId)
+                                  }
+                                />
+                              ) : (
+                                <p className="text-xs text-[#475569] dark:text-[#9CBCC7] inline-flex items-center gap-2">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-700 dark:text-[#22D3EE]" />
+                                  Streaming grounded response…
+                                </p>
+                              )}
+
+                              {m.suggestions && m.suggestions.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {m.suggestions.map((s) => (
+                                    <button
+                                      key={s}
+                                      type="button"
+                                      onClick={() => void submitQuestion(s)}
+                                      className="text-[11px] font-medium px-3 py-1 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/30 dark:bg-[#102F3D] dark:text-[#67E8F9] transition-colors"
+                                    >
+                                      {s}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
                               {m.verification && (
-                                <div
+                                <span
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
                                     m.verification.status === 'verified'
-                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200'
                                       : m.verification.status === 'partial'
-                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
-                                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/30 dark:bg-[#22D3EE]/12 dark:text-[#67E8F9]'
+                                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200'
                                   }`}
                                 >
                                   <ShieldCheck className="w-3 h-3" />
                                   {m.verification.status === 'verified'
                                     ? `Verified (${m.verification.faithfulnessScore}%)`
                                     : m.verification.status === 'partial'
-                                      ? `Partial Check (${m.verification.faithfulnessScore}%)`
-                                      : `Review Needed (${m.verification.faithfulnessScore}%)`}
-                                </div>
+                                      ? `Partial (${m.verification.faithfulnessScore}%)`
+                                      : `Review (${m.verification.faithfulnessScore}%)`}
+                                </span>
                               )}
-
                               {m.sources && m.sources.length > 0 && (
                                 <button
                                   type="button"
                                   onClick={() =>
                                     openCitation(m.queryContext || '', m.sources || [], null)
                                   }
-                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 transition-colors"
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 dark:text-[#9CBCC7] dark:hover:text-[#67E8F9] transition-colors"
                                 >
-                                  <FileText className="w-3 h-3 text-cyan-700" />
-                                  Inspect {m.sources.length} highlighted source
+                                  <FileText className="w-3 h-3 text-cyan-700 dark:text-[#22D3EE]" />
+                                  Inspect {m.sources.length} source
                                   {m.sources.length === 1 ? '' : 's'}
                                 </button>
                               )}
                             </div>
                           </div>
-                        )
+                        </div>
                       )
-                    )}
-                    <div ref={threadEndRef} />
-                  </div>
+                    )
+                  )}
+                  <div ref={threadEndRef} />
+                </div>
 
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void submitQuestion(question);
-                    }}
-                    className="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50"
-                  >
-                    {showFooterSuggestions && (
-                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#475569] shrink-0 mr-1">
-                          Suggested:
-                        </span>
-                        {starterQuestions.slice(0, 4).map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            disabled={loading}
-                            onClick={() => void submitQuestion(s)}
-                            className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-cyan-400/45 text-[#334155] hover:text-cyan-800 whitespace-nowrap transition-colors shrink-0 disabled:opacity-45"
-                          >
-                            {s}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="flex gap-2.5">
+                {/* Sticky Bottom Composer with Clean Consent & Suggestions */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitQuestion(question);
+                  }}
+                  className="p-3.5 border-t border-slate-200 bg-slate-50/90 dark:border-white/10 dark:bg-[#081E27] space-y-2.5 shrink-0"
+                >
+                  {useAi && !consent && (
+                    <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-300/60 bg-amber-50 text-amber-900 dark:border-amber-400/35 dark:bg-amber-500/12 dark:text-amber-200 text-[11px] cursor-pointer">
                       <input
-                        type="text"
-                        placeholder="Ask your active docs..."
-                        value={question}
-                        onChange={(e) => setQuestion(e.target.value)}
-                        className="ent-input flex-1 px-4 py-3 rounded-xl text-sm text-[#0F172A] placeholder-slate-500/60"
+                        type="checkbox"
+                        checked={consent}
+                        onChange={(e) => {
+                          setConsent(e.target.checked);
+                          if (e.target.checked) setError('');
+                        }}
+                        className="rounded border-amber-400 text-cyan-600 shrink-0"
                       />
+                      <span>
+                        Confirm cloud AI processing for relevant excerpts &amp; questions (required
+                        for Smart AI). Avoid confidential secrets.
+                      </span>
+                    </label>
+                  )}
+
+                  {showFooterSuggestions && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#64748B] dark:text-[#8FB0BC] shrink-0 mr-0.5">
+                        Try:
+                      </span>
+                      {starterQuestions.slice(0, 3).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void submitQuestion(s)}
+                          className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:border-cyan-400 text-[#334155] dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#CBE0E7] dark:hover:border-[#22D3EE]/50 whitespace-nowrap shrink-0 disabled:opacity-45 transition-colors"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      id="rag-question-input"
+                      name="rag-question-input"
+                      type="text"
+                      placeholder={
+                        useAi
+                          ? 'Ask a natural-language question about your docs…'
+                          : 'Search your active docs (Local Only)…'
+                      }
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                      className="ent-input flex-1 px-4 py-2.5 rounded-xl text-sm text-[#0F172A] dark:text-[#ECF6F9]"
+                    />
+                    {loading ? (
+                      <button
+                        type="button"
+                        onClick={stopGenerating}
+                        className="px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                      >
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                        Stop
+                      </button>
+                    ) : (
                       <button
                         type="submit"
-                        disabled={loading || !question.trim()}
-                        className="px-5 py-2.5 rounded-lg bg-[#07212B] hover:bg-[#0A3140] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
+                        disabled={!question.trim()}
+                        className="px-5 py-2.5 rounded-xl bg-[#07212B] hover:bg-[#0A3140] text-white dark:bg-[#22D3EE] dark:text-[#06161D] dark:hover:bg-[#67E8F9] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 transition-colors"
                       >
-                        {loading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Send className="w-4 h-4" />
-                        )}
+                        <Send className="w-3.5 h-3.5" />
                         Ask
                       </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-            </WindowChrome>
-          </div>
+                    )}
+                  </div>
+                </form>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 

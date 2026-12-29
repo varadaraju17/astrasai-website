@@ -182,12 +182,18 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
               onClick={() => setSizeId(preset.id)}
               className={`px-3 py-2 rounded-xl border text-left transition-colors ${
                 sizeId === preset.id
-                  ? 'border-blue-400 bg-blue-50 text-blue-800'
-                  : 'border-slate-200 bg-slate-50 text-[#334155] hover:border-slate-300'
+                  ? 'border-cyan-400/60 bg-cyan-50 text-cyan-900 dark:border-[#22D3EE] dark:bg-[#22D3EE]/15 dark:text-[#ECF6F9]'
+                  : 'border-slate-200 bg-slate-50 text-[#334155] hover:border-slate-300 dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#B4CED7] dark:hover:border-white/20'
               }`}
             >
               <p className="text-xs font-semibold">{preset.label}</p>
-              <p className="text-[10px] font-mono text-[#475569]">
+              <p
+                className={`text-[10px] font-mono ${
+                  sizeId === preset.id
+                    ? 'text-cyan-700 dark:text-[#67E8F9]'
+                    : 'text-[#475569] dark:text-[#8FB0BC]'
+                }`}
+              >
                 {preset.ratio} · {preset.width}×{preset.height}
               </p>
             </button>
@@ -210,8 +216,8 @@ export default function PosterDesignerPanel({ seed }: PosterDesignerPanelProps) 
                 }}
                 className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 ${
                   themeId === t.id
-                    ? 'border-blue-400 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 bg-slate-50 text-[#475569] hover:text-[#0F172A]'
+                    ? 'border-cyan-400/60 bg-cyan-50 text-cyan-900 dark:border-[#22D3EE] dark:bg-[#22D3EE]/15 dark:text-[#67E8F9]'
+                    : 'border-slate-200 bg-slate-50 text-[#475569] hover:text-[#0F172A] dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#B4CED7] dark:hover:text-[#ECF6F9]'
                 }`}
               >
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.accent }} />

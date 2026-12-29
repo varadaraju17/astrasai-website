@@ -361,7 +361,7 @@ export function analyzeStructuredSnippet(rawText: string): StructuredTableInfo |
   return { delimiter: bestDelim, headers, rowCount, starterQuestions };
 }
 
-function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
+function splitProseIntoChunks(text: string, maxChunkChars: number, maxChunks = 80): RagChunk[] {
   const blocks = text
     .split(/\n{2,}/)
     .map((b) => b.trim())
@@ -397,7 +397,7 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
       }
       if (!buffer && looksLikeHeading) currentHeading = firstLine;
       buffer = buffer ? `${buffer}\n\n${block}` : block;
-      if (chunks.length >= 80) return chunks;
+      if (chunks.length >= maxChunks) return chunks;
       continue;
     }
 
@@ -424,7 +424,7 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
         }
         // Hard wrap only on whitespace boundaries for unusually long unbroken text
         let cursor = 0;
-        while (cursor < seg.length && chunks.length < 80) {
+        while (cursor < seg.length && chunks.length < maxChunks) {
           let end = Math.min(seg.length, cursor + maxChunkChars);
           if (end < seg.length) {
             const spaceIdx = seg.lastIndexOf(' ', end);
@@ -449,7 +449,7 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
         subBuf = subBuf ? `${subBuf}\n${seg}` : seg;
       }
       lastSegment = seg;
-      if (chunks.length >= 80) return chunks;
+      if (chunks.length >= maxChunks) return chunks;
     }
     if (subBuf) {
       buffer = subBuf;
@@ -458,7 +458,7 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
   }
 
   flush();
-  return chunks.slice(0, 80);
+  return chunks.slice(0, maxChunks);
 }
 
 /**
@@ -466,7 +466,11 @@ function splitProseIntoChunks(text: string, maxChunkChars: number): RagChunk[] {
  * - CSV/TSV/semicolon tables split strictly on row boundaries with headers repeated on each chunk.
  * - Prose/PDF/Markdown splits cleanly on paragraphs, headings, lines, or sentences with overlap.
  */
-export function chunkKnowledgeText(rawText: string, maxChunkChars = 620): RagChunk[] {
+export function chunkKnowledgeText(
+  rawText: string,
+  maxChunkChars = 620,
+  maxChunks = 80
+): RagChunk[] {
   const cleaned = rawText.replace(/\r\n/g, '\n').trim();
   if (!cleaned) return [];
 
@@ -494,7 +498,7 @@ export function chunkKnowledgeText(rawText: string, maxChunkChars = 620): RagChu
       currentLen = header.length + 1;
     };
 
-    for (let i = 1; i < lines.length && chunks.length < 80; i++) {
+    for (let i = 1; i < lines.length && chunks.length < maxChunks; i++) {
       const row = lines[i];
       if (bodyLines.length > 0 && currentLen + row.length + 1 > maxChunkChars) {
         flushRows();
@@ -506,7 +510,7 @@ export function chunkKnowledgeText(rawText: string, maxChunkChars = 620): RagChu
     if (chunks.length > 0) return chunks;
   }
 
-  return splitProseIntoChunks(cleaned, maxChunkChars);
+  return splitProseIntoChunks(cleaned, maxChunkChars, maxChunks);
 }
 
 /**

@@ -276,21 +276,23 @@ export default function DemoPreviewBuilder() {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row h-full w-full overflow-hidden bg-[#FCFDFF]">
+    <div className="flex flex-col lg:flex-row h-full w-full overflow-hidden bg-[#EFF5F7] dark:bg-[#071921]">
       {/* Mobile Brief | Preview Tab Toggle */}
       <div
         role="tablist"
         aria-label="Builder view"
-        className="lg:hidden px-3 py-2 border-b border-slate-200/80 porcelain-sidebar shrink-0"
+        className="lg:hidden px-3 py-2 border-b border-[#07212B]/10 porcelain-sidebar dark:border-white/10 dark:bg-[#091D26]/95 shrink-0"
       >
-        <div className="grid grid-cols-2 p-0.5 rounded-xl bg-slate-100/90 border border-slate-200/80">
+        <div className="grid grid-cols-2 p-0.5 rounded-xl bg-[#EDF4F6] border border-[#07212B]/10 dark:bg-[#0D2A36] dark:border-white/10">
           <button
             type="button"
             role="tab"
             aria-selected={mobileView === 'brief'}
             onClick={() => setMobileView('brief')}
-            className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              mobileView === 'brief' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${
+              mobileView === 'brief'
+                ? 'bg-white text-[#07212B] shadow-sm dark:bg-[#143947] dark:text-white'
+                : 'text-[#4B6470] dark:text-[#A9C2CA]'
             }`}
           >
             Design Brief
@@ -300,8 +302,10 @@ export default function DemoPreviewBuilder() {
             role="tab"
             aria-selected={mobileView === 'preview'}
             onClick={() => setMobileView('preview')}
-            className={`py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 ${
-              mobileView === 'preview' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] ${
+              mobileView === 'preview'
+                ? 'bg-white text-[#07212B] shadow-sm dark:bg-[#143947] dark:text-white'
+                : 'text-[#4B6470] dark:text-[#A9C2CA]'
             }`}
           >
             Live Preview
@@ -326,12 +330,19 @@ export default function DemoPreviewBuilder() {
       <aside
         className={`${
           mobileView === 'brief' ? 'flex-1 min-h-0' : 'hidden'
-        } lg:block lg:flex-none w-full lg:w-[390px] xl:w-[410px] shrink-0 lg:h-full overflow-y-auto lg:border-r porcelain-sidebar p-4 space-y-3`}
+        } lg:block lg:flex-none w-full lg:w-[390px] xl:w-[410px] shrink-0 lg:h-full overflow-y-auto lg:border-r lg:border-[#07212B]/10 porcelain-sidebar dark:border-white/10 dark:bg-[#091D26]/95 p-4 space-y-3`}
       >
         {sessionError && (
           <WorkspaceError message={sessionError} onRetry={() => void refreshSession()} />
         )}
-        {!authLoading && !profile && !sessionError ? (
+        {authLoading && !profile ? (
+          <div
+            role="status"
+            className="rounded-xl border border-[#07212B]/10 bg-white/80 dark:border-white/10 dark:bg-[#0C2530]/80 px-3.5 py-2.5 text-xs text-[#4B6470] dark:text-[#A9C2CA]"
+          >
+            Checking session…
+          </div>
+        ) : !authLoading && !profile && !sessionError ? (
           <div className="rounded-2xl porcelain-sky p-3.5 flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <Lock className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />

@@ -117,14 +117,16 @@ export default function UrlInspectorView() {
       {summary && (
         <div className="space-y-5">
           {isLikelySpa && (
-            <div className="p-4 rounded-2xl border border-cyan-200 bg-cyan-50 text-cyan-900 text-xs flex items-start gap-2.5 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-cyan-700 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl border border-cyan-200 bg-cyan-50 text-cyan-900 dark:border-[#22D3EE]/35 dark:bg-[#22D3EE]/10 dark:text-[#CBEBF2] text-xs flex items-start gap-2.5 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-cyan-700 dark:text-[#67E8F9] shrink-0 mt-0.5" />
               <span>
-                <strong className="text-[#0F172A]">JavaScript-rendered site detected:</strong> this
-                page loads its headings and navigation dynamically in the browser rather than in raw
-                HTML. Metadata and detected brand colors were captured above, while dynamic sections
-                aren&apos;t visible to lightweight static crawlers (a useful SEO insight too —
-                search bots can struggle with client-only shells).
+                <strong className="text-[#0F172A] dark:text-[#ECF6F9]">
+                  JavaScript-rendered site detected:
+                </strong>{' '}
+                this page loads its headings and navigation dynamically in the browser rather than
+                in raw HTML. Metadata and detected brand colors were captured above, while dynamic
+                sections aren&apos;t visible to lightweight static crawlers (a useful SEO insight
+                too — search bots can struggle with client-only shells).
               </span>
             </div>
           )}
@@ -144,12 +146,14 @@ export default function UrlInspectorView() {
                     Open in Builder <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
-                <div className="p-4 rounded-xl ent-well space-y-1.5">
-                  <p className="text-[11px] font-mono text-emerald-700 truncate">{summary.url}</p>
-                  <h2 className="text-lg font-bold text-[#0F172A] leading-snug">
+                <div className="p-4 rounded-xl ent-well space-y-1.5 dark:bg-[#0F2D3A] dark:border-white/10">
+                  <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 truncate">
+                    {summary.url}
+                  </p>
+                  <h2 className="text-lg font-bold text-[#0F172A] dark:text-[#ECF6F9] leading-snug">
                     {summary.title || 'Untitled Page'}
                   </h2>
-                  <p className="text-xs text-[#334155] leading-relaxed">
+                  <p className="text-xs text-[#334155] dark:text-[#B4CED7] leading-relaxed">
                     {summary.metaDescription || 'No meta description detected on this page.'}
                   </p>
                 </div>

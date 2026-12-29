@@ -7,6 +7,7 @@ html:has(dialog:modal) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -30,6 +31,11 @@ html:has(dialog:modal) {
   --ent-border-strong: rgba(7, 33, 43, 0.18);
   --ent-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
   --ent-shadow: 0 18px 44px -22px rgba(7, 33, 43, 0.16);
+  --porcelain-sidebar-bg: #fcfdff;
+  --porcelain-sidebar-bg-image:
+    radial-gradient(340px circle at 0% 0%, rgba(14, 165, 233, 0.1), transparent 60%),
+    radial-gradient(300px circle at 100% 100%, rgba(245, 158, 11, 0.08), transparent 60%);
+  --porcelain-sidebar-border: #e2e8f0;
 }
 
 [data-theme='dark'],
@@ -47,6 +53,9 @@ html:has(dialog:modal) {
   --ent-border-strong: rgba(109, 228, 242, 0.34);
   --ent-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
   --ent-shadow: 0 18px 44px -22px rgba(0, 0, 0, 0.55);
+  --porcelain-sidebar-bg: rgba(9, 29, 38, 0.96);
+  --porcelain-sidebar-bg-image: none;
+  --porcelain-sidebar-border: rgba(130, 224, 238, 0.14);
 }
 
 [data-theme='dark'] .workspace-surface,
@@ -359,19 +368,16 @@ html:has(dialog:modal) {
   }
 
   .porcelain-sidebar {
-    background:
-      radial-gradient(340px circle at 0% 0%, rgba(14, 165, 233, 0.1), transparent 60%),
-      radial-gradient(300px circle at 100% 100%, rgba(245, 158, 11, 0.08), transparent 60%), #fcfdff;
-    border-color: #e2e8f0;
+    background-color: var(--porcelain-sidebar-bg);
+    background-image: var(--porcelain-sidebar-bg-image);
+    border-color: var(--porcelain-sidebar-border);
   }
 
   .brass-rule {
-    background: linear-gradient(
-      90deg,
-      rgba(201, 122, 27, 0) 0%,
-      rgba(201, 122, 27, 0.55) 50%,
-      rgba(201, 122, 27, 0) 100%
-    );
+    background: linear-gradient(90deg,
+        rgba(201, 122, 27, 0) 0%,
+        rgba(201, 122, 27, 0.55) 50%,
+        rgba(201, 122, 27, 0) 100%);
   }
 
   /* Backward-compatible enterprise panel classes mapped to Teal Glass */
@@ -451,11 +457,11 @@ html:has(dialog:modal) {
   }
 
   .glass-nebula {
-    @apply bg-white/80 backdrop-blur-md border border-[#07212B]/10 shadow-[0_8px_24px_-16px_rgba(7,33,43,0.14)] hover:border-[#0C7C92]/40 transition-all duration-200;
+    @apply bg-white/80 backdrop-blur-md border border-[#07212B]/10 shadow-[0_8px_24px_-16px_rgba(7, 33, 43, 0.14)] hover:border-[#0C7C92]/40 transition-all duration-200;
   }
 
   .glass-panel {
-    @apply bg-white/80 backdrop-blur-xl border border-[#07212B]/10 shadow-[0_18px_44px_-24px_rgba(7,33,43,0.18)];
+    @apply bg-white/80 backdrop-blur-xl border border-[#07212B]/10 shadow-[0_18px_44px_-24px_rgba(7, 33, 43, 0.18)];
   }
 
   /* Deep Petrol -> Ocean Teal Editorial Highlight Text & Buttons */
@@ -525,10 +531,12 @@ html:has(dialog:modal) {
 
 /* Motion Keyframes */
 @keyframes attio-sheen {
+
   0%,
   100% {
     background-position: 0% 50%;
   }
+
   50% {
     background-position: 100% 50%;
   }
@@ -538,6 +546,7 @@ html:has(dialog:modal) {
   0% {
     transform: translateX(0);
   }
+
   100% {
     transform: translateX(-50%);
   }
@@ -554,10 +563,12 @@ html:has(dialog:modal) {
 }
 
 @keyframes float {
+
   0%,
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-6px);
   }
@@ -590,6 +601,7 @@ html:has(dialog:modal) {
   from {
     background-position: 0 0;
   }
+
   to {
     background-position: -200% 0;
   }
@@ -609,6 +621,7 @@ html:has(dialog:modal) {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -623,40 +636,605 @@ summary::-webkit-details-marker {
   .prose-obsidian h2 {
     @apply text-2xl sm:text-3xl font-bold text-[#07212B] tracking-tight mt-10 mb-4;
   }
+
   .prose-obsidian h3 {
     @apply text-xl font-semibold text-[#07212B] mt-8 mb-3;
   }
+
   .prose-obsidian h4 {
     @apply text-base font-semibold text-slate-800 mt-6 mb-2;
   }
+
   .prose-obsidian p {
     @apply text-slate-700 leading-relaxed my-4;
   }
+
   .prose-obsidian ul {
     @apply list-disc pl-6 space-y-2 text-slate-700 my-4 marker:text-[#0C7C92];
   }
+
   .prose-obsidian ol {
     @apply list-decimal pl-6 space-y-2 text-slate-700 my-4 marker:text-[#0C7C92];
   }
+
   .prose-obsidian a {
     @apply text-[#0C7C92] hover:text-[#07212B] underline decoration-[#0C7C92]/35 underline-offset-2 transition-colors;
   }
+
   .prose-obsidian strong {
     @apply font-semibold text-[#07212B];
   }
+
   .prose-obsidian blockquote {
     @apply border-l-2 border-[#0C7C92] pl-4 italic text-slate-600 my-6;
   }
+
   .prose-obsidian table {
     @apply w-full border-collapse border border-slate-200 my-6 text-sm;
   }
+
   .prose-obsidian thead tr {
     @apply border-b border-slate-200 bg-slate-50;
   }
+
   .prose-obsidian th {
     @apply text-left py-3 px-4 text-[#07212B] font-semibold;
   }
+
   .prose-obsidian td {
     @apply py-3 px-4 text-slate-700 border-b border-slate-200;
   }
+
+  /* Flagship Aurora Porcelain Product Suite Primitives */
+  .studio-panel {
+    background: var(--ent-surface-1);
+    border: 1px solid var(--ent-border);
+    box-shadow:
+      var(--ent-specular),
+      0 1px 2px rgba(7, 33, 43, 0.04),
+      0 8px 24px -18px rgba(7, 33, 43, 0.14);
+  }
+
+  .studio-spot-card {
+    position: relative;
+    overflow: hidden;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .studio-spot-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0%),
+        rgba(20, 184, 206, 0.11),
+        transparent 62%);
+    opacity: 0;
+    transition: opacity 240ms ease;
+    pointer-events: none;
+  }
+
+  .studio-spot-card:hover {
+    transform: translateY(-2.5px);
+    border-color: var(--ent-border-strong);
+    box-shadow:
+      var(--ent-specular),
+      0 2px 6px rgba(7, 33, 43, 0.05),
+      0 22px 48px -22px rgba(7, 33, 43, 0.2);
+  }
+
+  .studio-spot-card:hover::before {
+    opacity: 1;
+  }
+
+  @keyframes astrasEnterUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.992);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes astrasPulseDot {
+
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    50% {
+      transform: scale(1.35);
+      opacity: 0.55;
+    }
+  }
+
+  .motion-enter-up {
+    animation: astrasEnterUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .dot-live-pulse {
+    animation: astrasPulseDot 2.1s ease-in-out infinite;
+  }
+}
+
+/* Global class-synced Dark Mode surface, border & typography overrides */
+html.dark,
+html.dark body,
+html.dark body.bg-\[\#EFF5F7\],
+html[data-theme='dark'],
+html[data-theme='dark'] body,
+html[data-theme='dark'] body.bg-\[\#EFF5F7\] {
+  background-color: #06161d;
+  color: #ecf6f9;
+}
+
+html.dark .canvas-teal,
+html[data-theme='dark'] .canvas-teal {
+  background:
+    radial-gradient(900px circle at 88% -6%, rgba(34, 211, 238, 0.14), transparent 55%),
+    radial-gradient(680px circle at 6% 18%, rgba(12, 124, 146, 0.12), transparent 55%),
+    linear-gradient(180deg, #071a22 0%, #051319 100%);
+}
+
+html.dark .grid-blueprint,
+html[data-theme='dark'] .grid-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(130, 224, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130, 224, 238, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Porcelain & Glass surfaces */
+html.dark .porcelain-sidebar,
+html[data-theme='dark'] .porcelain-sidebar {
+  background: rgba(9, 29, 38, 0.96);
+  border-color: rgba(130, 224, 238, 0.14);
+}
+
+html.dark .porcelain-sky,
+html[data-theme='dark'] .porcelain-sky {
+  background:
+    radial-gradient(280px circle at 100% 0%, rgba(14, 165, 233, 0.14), transparent 65%), #0c2530;
+  border-color: rgba(125, 211, 252, 0.22);
+  color: #ecf6f9;
+}
+
+html.dark .porcelain-mint,
+html[data-theme='dark'] .porcelain-mint {
+  background:
+    radial-gradient(280px circle at 100% 0%, rgba(16, 185, 129, 0.14), transparent 65%), #0c272c;
+  border-color: rgba(52, 211, 153, 0.24);
+  color: #ecf6f9;
+}
+
+html.dark .porcelain-amber,
+html[data-theme='dark'] .porcelain-amber {
+  background:
+    radial-gradient(280px circle at 100% 0%, rgba(245, 158, 11, 0.14), transparent 65%), #11242b;
+  border-color: rgba(252, 211, 77, 0.22);
+  color: #ecf6f9;
+}
+
+html.dark .glass-surface,
+html[data-theme='dark'] .glass-surface {
+  background: rgba(11, 35, 46, 0.88);
+  border-color: rgba(130, 224, 238, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 44px -24px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .ent-card,
+html[data-theme='dark'] .ent-card {
+  background: #0b232e;
+  border-color: rgba(130, 224, 238, 0.15);
+  color: #ecf6f9;
+}
+
+html.dark .ent-input,
+html[data-theme='dark'] .ent-input {
+  background: #0f2d3a;
+  border-color: rgba(130, 224, 238, 0.2);
+  color: #ecf6f9;
+}
+
+html.dark .ent-well,
+html[data-theme='dark'] .ent-well {
+  background: #0f2d3a;
+  border-color: rgba(130, 224, 238, 0.16);
+  color: #ecf6f9;
+}
+
+/* White & pale neutral Tailwind surface utilities */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .bg-white\/60,
+html.dark .bg-white\/50,
+html.dark .bg-white\/40,
+html.dark .bg-white\/30,
+html.dark .bg-\[\#FCFDFF\],
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-\[\#F7FAFB\],
+html.dark .bg-\[\#F4F8FA\],
+html.dark .bg-\[\#F2F7F9\],
+html.dark .bg-\[\#F1F6F8\],
+html[data-theme='dark'] .bg-white,
+html[data-theme='dark'] .bg-white\/95,
+html[data-theme='dark'] .bg-white\/90,
+html[data-theme='dark'] .bg-white\/85,
+html[data-theme='dark'] .bg-white\/80,
+html[data-theme='dark'] .bg-white\/70,
+html[data-theme='dark'] .bg-white\/60,
+html[data-theme='dark'] .bg-white\/50,
+html[data-theme='dark'] .bg-white\/40,
+html[data-theme='dark'] .bg-white\/30,
+html[data-theme='dark'] .bg-\[\#FCFDFF\],
+html[data-theme='dark'] .bg-\[\#F8FAFC\],
+html[data-theme='dark'] .bg-\[\#F7FAFB\],
+html[data-theme='dark'] .bg-\[\#F4F8FA\],
+html[data-theme='dark'] .bg-\[\#F2F7F9\],
+html[data-theme='dark'] .bg-\[\#F1F6F8\] {
+  background-color: #0b232e;
+}
+
+/* Light gradient cards -> flat deep teal-slate surface in dark mode */
+html.dark [class*='from-white']:not(.inset-0),
+html.dark [class*='from-sky-50']:not(.inset-0),
+html.dark [class*='from-emerald-50']:not(.inset-0),
+html.dark [class*='from-cyan-50']:not(.inset-0),
+html.dark [class*='from-indigo-50']:not(.inset-0),
+html.dark [class*='from-slate-50']:not(.inset-0),
+html.dark [class*='from-amber-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-white']:not(.inset-0),
+html[data-theme='dark'] [class*='from-sky-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-emerald-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-cyan-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-indigo-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-slate-50']:not(.inset-0),
+html[data-theme='dark'] [class*='from-amber-50']:not(.inset-0) {
+  background-image: none;
+  background-color: #0f2d3a;
+}
+
+/* Image scrim overlays using from-white/XX stay transparent in dark mode */
+html.dark .inset-0[class*='from-white'],
+html[data-theme='dark'] .inset-0[class*='from-white'] {
+  background-color: transparent;
+  background-image: linear-gradient(to top, rgba(6, 22, 29, 0.35), transparent 45%);
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90,
+html.dark .bg-zinc-50,
+html.dark .bg-zinc-100,
+html.dark .bg-\[\#F4F4F5\],
+html.dark .bg-\[\#EDF4F6\],
+html.dark .bg-\[\#EFF5F7\],
+html.dark .bg-\[\#EFF5F7\]\/70,
+html.dark .bg-\[\#EFF5F7\]\/50,
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] .bg-slate-100,
+html[data-theme='dark'] .bg-slate-100\/90,
+html[data-theme='dark'] .bg-zinc-50,
+html[data-theme='dark'] .bg-zinc-100,
+html[data-theme='dark'] .bg-\[\#F4F4F5\],
+html[data-theme='dark'] .bg-\[\#EDF4F6\],
+html[data-theme='dark'] .bg-\[\#EFF5F7\],
+html[data-theme='dark'] .bg-\[\#EFF5F7\]\/70,
+html[data-theme='dark'] .bg-\[\#EFF5F7\]\/50 {
+  background-color: #102f3d;
+}
+
+/* Pale tinted status / pill surfaces (explicit classes + opacity variants) */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/90,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-100\/90,
+html.dark [class*='bg-emerald-50/'],
+html.dark [class*='bg-emerald-100'],
+html[data-theme='dark'] .bg-emerald-50,
+html[data-theme='dark'] .bg-emerald-50\/90,
+html[data-theme='dark'] .bg-emerald-50\/80,
+html[data-theme='dark'] .bg-emerald-50\/70,
+html[data-theme='dark'] .bg-emerald-50\/60,
+html[data-theme='dark'] .bg-emerald-100,
+html[data-theme='dark'] .bg-emerald-100\/90,
+html[data-theme='dark'] [class*='bg-emerald-50/'],
+html[data-theme='dark'] [class*='bg-emerald-100'] {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/90,
+html.dark .bg-sky-50\/80,
+html.dark .bg-sky-50\/70,
+html.dark .bg-sky-50\/60,
+html.dark .bg-sky-100,
+html.dark .bg-sky-100\/90,
+html.dark .bg-blue-50,
+html.dark .bg-cyan-50,
+html.dark .bg-indigo-50,
+html.dark .bg-violet-50,
+html.dark [class*='bg-sky-50/'],
+html.dark [class*='bg-blue-50/'],
+html.dark [class*='bg-cyan-50/'],
+html.dark [class*='bg-indigo-50/'],
+html.dark [class*='bg-sky-100'],
+html[data-theme='dark'] .bg-sky-50,
+html[data-theme='dark'] .bg-sky-50\/90,
+html[data-theme='dark'] .bg-sky-50\/80,
+html[data-theme='dark'] .bg-sky-50\/70,
+html[data-theme='dark'] .bg-sky-50\/60,
+html[data-theme='dark'] .bg-sky-100,
+html[data-theme='dark'] .bg-sky-100\/90,
+html[data-theme='dark'] .bg-blue-50,
+html[data-theme='dark'] .bg-cyan-50,
+html[data-theme='dark'] .bg-indigo-50,
+html[data-theme='dark'] .bg-violet-50,
+html[data-theme='dark'] [class*='bg-sky-50/'],
+html[data-theme='dark'] [class*='bg-blue-50/'],
+html[data-theme='dark'] [class*='bg-cyan-50/'],
+html[data-theme='dark'] [class*='bg-indigo-50/'],
+html[data-theme='dark'] [class*='bg-sky-100'] {
+  background-color: rgba(34, 211, 238, 0.14);
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/90,
+html.dark .bg-amber-100,
+html.dark .bg-amber-100\/90,
+html.dark [class*='bg-amber-50/'],
+html.dark [class*='bg-amber-100'],
+html[data-theme='dark'] .bg-amber-50,
+html[data-theme='dark'] .bg-amber-50\/90,
+html[data-theme='dark'] .bg-amber-100,
+html[data-theme='dark'] .bg-amber-100\/90,
+html[data-theme='dark'] [class*='bg-amber-50/'],
+html[data-theme='dark'] [class*='bg-amber-100'] {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/90,
+html.dark .bg-rose-50\/70,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-100,
+html.dark .bg-red-50,
+html.dark [class*='bg-rose-50/'],
+html.dark [class*='bg-rose-100'],
+html.dark [class*='bg-red-50/'],
+html[data-theme='dark'] .bg-rose-50,
+html[data-theme='dark'] .bg-rose-50\/90,
+html[data-theme='dark'] .bg-rose-50\/70,
+html[data-theme='dark'] .bg-rose-50\/60,
+html[data-theme='dark'] .bg-rose-100,
+html[data-theme='dark'] .bg-red-50,
+html[data-theme='dark'] [class*='bg-rose-50/'],
+html[data-theme='dark'] [class*='bg-rose-100'],
+html[data-theme='dark'] [class*='bg-red-50/'] {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+html.dark .bg-\[\#EDF4F6\]\/60,
+html.dark .bg-\[\#EDF4F6\]\/90,
+html.dark .even\:bg-\[\#EDF4F6\]\/60:nth-child(2n),
+html.dark [class*='bg-\[\#EDF4F6\]/'],
+html[data-theme='dark'] .bg-\[\#EDF4F6\]\/60,
+html[data-theme='dark'] .bg-\[\#EDF4F6\]\/90,
+html[data-theme='dark'] .even\:bg-\[\#EDF4F6\]\/60:nth-child(2n),
+html[data-theme='dark'] [class*='bg-\[\#EDF4F6\]/'] {
+  background-color: #102f3d;
+}
+
+html.dark .border-rose-200,
+html.dark [class*='border-rose-200/'],
+html.dark .border-red-200,
+html[data-theme='dark'] .border-rose-200,
+html[data-theme='dark'] [class*='border-rose-200/'],
+html[data-theme='dark'] .border-red-200 {
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+/* Pale borders -> refined cyan hairlines */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/60,
+html.dark .border-slate-100,
+html.dark .border-zinc-100,
+html.dark .border-zinc-200,
+html.dark .border-\[\#DCE7F2\],
+html.dark .border-\[\#07212B\]\/10,
+html.dark .border-\[\#07212B\]\/12,
+html.dark .border-\[\#07212B\]\/15,
+html.dark .border-\[\#07212B\]\/20,
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-slate-200\/90,
+html[data-theme='dark'] .border-slate-200\/80,
+html[data-theme='dark'] .border-slate-200\/70,
+html[data-theme='dark'] .border-slate-200\/60,
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .border-zinc-100,
+html[data-theme='dark'] .border-zinc-200,
+html[data-theme='dark'] .border-\[\#DCE7F2\],
+html[data-theme='dark'] .border-\[\#07212B\]\/10,
+html[data-theme='dark'] .border-\[\#07212B\]\/12,
+html[data-theme='dark'] .border-\[\#07212B\]\/15,
+html[data-theme='dark'] .border-\[\#07212B\]\/20 {
+  border-color: rgba(130, 224, 238, 0.16);
+}
+
+html.dark .divide-slate-200> :not([hidden])~ :not([hidden]),
+html.dark .divide-\[\#07212B\]\/10> :not([hidden])~ :not([hidden]),
+html[data-theme='dark'] .divide-slate-200> :not([hidden])~ :not([hidden]),
+html[data-theme='dark'] .divide-\[\#07212B\]\/10> :not([hidden])~ :not([hidden]) {
+  border-color: rgba(130, 224, 238, 0.14);
+}
+
+/* Navbar & Footer */
+html.dark footer,
+html[data-theme='dark'] footer {
+  background-color: rgba(7, 25, 33, 0.94);
+  border-color: rgba(130, 224, 238, 0.14);
+  color: #ecf6f9;
+}
+
+html.dark .site-navbar nav,
+html[data-theme='dark'] .site-navbar nav {
+  background-color: rgba(6, 24, 32, 0.9);
+  border-color: rgba(130, 224, 238, 0.14);
+}
+
+html.dark .btn-petrol,
+html[data-theme='dark'] .btn-petrol {
+  background: linear-gradient(180deg, #38e0f5 0%, #22d3ee 100%);
+  color: #06161d;
+  border-color: #22d3ee;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 22px -10px rgba(34, 211, 238, 0.55);
+}
+
+html.dark .btn-petrol svg,
+html[data-theme='dark'] .btn-petrol svg {
+  color: #06161d;
+}
+
+/* Crisp light typography for dark mode */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-zinc-900,
+html.dark .text-zinc-800,
+html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#1E293B\],
+html.dark .text-\[\#07212B\],
+html.dark .text-\[\#334155\],
+html[data-theme='dark'] .text-slate-900,
+html[data-theme='dark'] .text-slate-800,
+html[data-theme='dark'] .text-zinc-900,
+html[data-theme='dark'] .text-zinc-800,
+html[data-theme='dark'] .text-\[\#0F172A\],
+html[data-theme='dark'] .text-\[\#1E293B\],
+html[data-theme='dark'] .text-\[\#07212B\],
+html[data-theme='dark'] .text-\[\#334155\] {
+  color: #ecf6f9;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-\[\#475569\],
+html.dark .text-\[\#4F6E79\],
+html.dark .text-\[\#385763\],
+html.dark .text-\[\#5B7883\],
+html.dark .text-\[\#5A7682\],
+html.dark .text-\[\#35505C\],
+html.dark .text-\[\#2D4652\],
+html.dark .text-\[\#3A535E\],
+html.dark .text-\[\#4B6470\],
+html[data-theme='dark'] .text-slate-700,
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-slate-500,
+html[data-theme='dark'] .text-\[\#475569\],
+html[data-theme='dark'] .text-\[\#4F6E79\],
+html[data-theme='dark'] .text-\[\#385763\],
+html[data-theme='dark'] .text-\[\#5B7883\],
+html[data-theme='dark'] .text-\[\#5A7682\],
+html[data-theme='dark'] .text-\[\#35505C\],
+html[data-theme='dark'] .text-\[\#2D4652\],
+html[data-theme='dark'] .text-\[\#3A535E\],
+html[data-theme='dark'] .text-\[\#4B6470\] {
+  color: #b4ced7;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html[data-theme='dark'] .text-emerald-700,
+html[data-theme='dark'] .text-emerald-800 {
+  color: #6ee7b7;
+}
+
+html.dark .text-sky-700,
+html.dark .text-cyan-700,
+html.dark .text-cyan-800,
+html.dark .text-cyan-900,
+html.dark .text-blue-700,
+html.dark .text-blue-800,
+html.dark .text-blue-900,
+html[data-theme='dark'] .text-sky-700,
+html[data-theme='dark'] .text-cyan-700,
+html[data-theme='dark'] .text-cyan-800,
+html[data-theme='dark'] .text-cyan-900,
+html[data-theme='dark'] .text-blue-700,
+html[data-theme='dark'] .text-blue-800,
+html[data-theme='dark'] .text-blue-900 {
+  color: #67e8f9;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html[data-theme='dark'] .text-amber-700,
+html[data-theme='dark'] .text-amber-800,
+html[data-theme='dark'] .text-amber-900 {
+  color: #fcd34d;
+}
+
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html[data-theme='dark'] .text-rose-700,
+html[data-theme='dark'] .text-rose-800 {
+  color: #fda4af;
+}
+
+/* Selected/primary #07212B pills & buttons -> luminous cyan in dark mode */
+html.dark .bg-\[\#07212B\],
+html[data-theme='dark'] .bg-\[\#07212B\] {
+  background-color: #22d3ee;
+  border-color: #22d3ee;
+  color: #06161d;
+}
+
+html.dark .bg-\[\#07212B\]:hover,
+html.dark .hover\:bg-\[\#0A3140\]:hover,
+html[data-theme='dark'] .bg-\[\#07212B\]:hover,
+html[data-theme='dark'] .hover\:bg-\[\#0A3140\]:hover {
+  background-color: #67e8f9;
+  border-color: #67e8f9;
+  color: #06161d;
+}
+
+/* Form controls in dark mode */
+html.dark input:not([type='checkbox']):not([type='radio']):not([type='color']),
+html.dark textarea,
+html.dark select,
+html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='color']),
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] select {
+  background-color: #0d2a36;
+  border-color: rgba(130, 224, 238, 0.2);
+  color: #ecf6f9;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder,
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: #7fa0ad;
 }

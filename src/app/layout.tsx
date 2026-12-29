@@ -129,8 +129,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const isProdAnalytics = process.env.NODE_ENV === 'production' && Boolean(GTM_ID || GA4_ID);
 
   return (
-    <html lang="en-IN" data-scroll-behavior="smooth" className="scroll-smooth">
+    <html
+      lang="en-IN"
+      data-scroll-behavior="smooth"
+      className="scroll-smooth"
+      suppressHydrationWarning
+    >
       <body className="font-body bg-[#EFF5F7] text-[#07212B] antialiased selection:bg-[#0C7C92]/20 selection:text-[#07212B]">
+        <Script id="astras-theme-init" strategy="beforeInteractive">
+          {`try{if(localStorage.getItem('astras-theme')==='dark'){document.documentElement.classList.add('dark');document.documentElement.setAttribute('data-theme','dark');}}catch(e){}`}
+        </Script>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#07212B] focus:text-white focus:text-sm focus:font-semibold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#18C4D8]"

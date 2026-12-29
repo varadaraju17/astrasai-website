@@ -240,11 +240,13 @@ export default function ProfileSettingsTab({
         </div>
       </form>
 
-      <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-5 space-y-4">
+      <div className="rounded-xl border border-rose-200 bg-rose-50/60 dark:border-rose-400/30 dark:bg-rose-500/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-rose-800">Danger Zone — Delete Account</h3>
-            <p className="text-xs text-[#475569] mt-0.5">
+            <h3 className="text-sm font-bold text-rose-800 dark:text-rose-200">
+              Danger Zone — Delete Account
+            </h3>
+            <p className="text-xs text-[#475569] dark:text-[#CBE0E7] mt-0.5">
               Permanently removes your profile and personal data. Shared workspace records stay with
               the workspace. Resolve any workspace ownership before deleting your account.
             </p>
@@ -253,7 +255,7 @@ export default function ProfileSettingsTab({
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              className="px-4 py-2 rounded-xl border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-400/40 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25 inline-flex items-center gap-1.5"
             >
               <UserX className="w-3.5 h-3.5" />
               Delete Account
@@ -261,19 +263,19 @@ export default function ProfileSettingsTab({
           )}
         </div>
         {deleteError && (
-          <p role="alert" className="text-sm text-rose-800">
+          <p role="alert" className="text-sm text-rose-800 dark:text-rose-200">
             {deleteError}
           </p>
         )}
         {showDeleteConfirm && (
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-rose-200">
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-rose-200 dark:border-rose-400/25">
             <input
               type="text"
               value={deleteText}
               onChange={(e) => setDeleteText(e.target.value)}
               aria-label="Type DELETE to confirm account deletion"
               placeholder='Type "DELETE" to confirm'
-              className="px-3.5 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A] focus:outline-none focus:border-rose-400"
+              className="px-3.5 py-2 rounded-xl bg-white border border-rose-200 text-xs text-[#0F172A] dark:bg-[#0B232E] dark:border-rose-400/35 dark:text-[#ECF6F9] focus:outline-none focus:border-rose-400"
             />
             <button
               type="button"

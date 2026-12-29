@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -32,6 +32,17 @@ interface PreviewStageProps {
   isSaved?: boolean;
 }
 
+const PREVIEW_NAV_GUARD = `<script data-astras-nav-guard="true">(function(){document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var raw=(a.getAttribute('href')||'').trim();if(!raw||raw==='#'){e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});return;}var isHash=raw.charAt(0)==='#';var isExternal=/^(?:https?:|mailto:|tel:)/i.test(raw);if(isHash||!isExternal){e.preventDefault();var key=raw.replace(/^#|^\\.?\\//,'').replace(/\\.html?$/i,'').split(/[?#]/)[0].toLowerCase().trim();if(!key||key==='home'||key==='index'){window.scrollTo({top:0,behavior:'smooth'});return;}var el=document.getElementById(key)||document.querySelector('[id*="'+key.replace(/[^a-z0-9_-]/g,'')+'"]');if(el&&el.scrollIntoView){el.scrollIntoView({behavior:'smooth',block:'start'});}return;}e.preventDefault();},true);document.addEventListener('submit',function(e){e.preventDefault();},true);})();</script>`;
+
+function withPreviewNavGuard(html: string): string {
+  if (!html || html.includes('data-astras-nav-guard="true"')) return html;
+  const closeIdx = html.search(/<\/body>/i);
+  if (closeIdx !== -1) {
+    return `${html.slice(0, closeIdx)}${PREVIEW_NAV_GUARD}\n${html.slice(closeIdx)}`;
+  }
+  return `${html}\n${PREVIEW_NAV_GUARD}`;
+}
+
 export default function PreviewStage(props: PreviewStageProps) {
   const {
     viewport,
@@ -50,9 +61,11 @@ export default function PreviewStage(props: PreviewStageProps) {
     isSaved = false,
   } = props;
 
+  const safeIframeHtml = useMemo(() => withPreviewNavGuard(previewHtml), [previewHtml]);
+
   return (
-    <div className="h-full w-full min-w-0 lg:rounded-xl border border-[#07212B]/10 bg-white overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col">
-      <div className="min-h-12 py-2 px-3 sm:px-4 border-b border-slate-200/80 porcelain-sidebar flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div className="h-full w-full min-w-0 lg:rounded-xl border border-[#07212B]/10 dark:border-white/10 bg-white dark:bg-[#0C2530] overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col">
+      <div className="min-h-12 py-2 px-3 sm:px-4 border-b border-[#07212B]/10 dark:border-white/10 porcelain-sidebar dark:bg-[#091D26]/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <div className="inline-flex p-0.5 rounded-lg border border-[#07212B]/10 bg-white">
             <button
@@ -154,9 +167,9 @@ export default function PreviewStage(props: PreviewStageProps) {
         </div>
       )}
 
-      <div className="relative bg-[#EFF5F7] flex-1 min-h-0 p-3 sm:p-4 flex justify-center items-stretch overflow-hidden">
+      <div className="relative bg-[#EFF5F7] dark:bg-[#071921] flex-1 min-h-0 p-3 sm:p-4 flex justify-center items-stretch overflow-hidden">
         {!previewHtml && !isLoading ? (
-          <div className="w-full h-full rounded-xl border border-dashed border-[#0C7C92]/30 bg-white/90 flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-5">
+          <div className="w-full h-full rounded-xl border border-dashed border-[#0C7C92]/30 dark:border-[#18C4D8]/30 bg-white/90 dark:bg-[#0C2530]/90 flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-5">
             <div className="w-full max-w-md rounded-xl border border-[#07212B]/10 bg-[#EFF5F7] overflow-hidden shadow-sm">
               <div className="px-3 py-2 border-b border-[#07212B]/10 flex items-center gap-1.5 bg-white">
                 <span className="w-2 h-2 rounded-full bg-[#07212B]/20" />
@@ -185,32 +198,41 @@ export default function PreviewStage(props: PreviewStageProps) {
               </div>
             </div>
             <div className="space-y-1.5 max-w-md">
-              <h2 className="text-lg font-semibold text-[#07212B] tracking-[-0.02em]">
+              <h2 className="text-lg font-semibold text-[#07212B] dark:text-[#ECF6F9] tracking-[-0.02em]">
                 Your live preview renders here
               </h2>
-              <p className="text-[13px] text-[#4F6E79] leading-relaxed">
+              <p className="text-[13px] text-[#4F6E79] dark:text-[#B5CDD6] leading-relaxed">
                 Enter your business details on the left — or click{' '}
-                <strong className="text-[#07212B]">Try Example</strong> to generate a responsive
-                HTML5 concept right inside this frame.
+                <strong className="text-[#07212B] dark:text-white">Try Example</strong> to generate
+                a responsive HTML5 concept right inside this frame.
               </p>
             </div>
           </div>
         ) : (
           <div
-            className="relative h-full transition-[width] duration-300 motion-reduce:transition-none ease-out rounded-xl overflow-hidden border border-[#07212B]/10 shadow-sm bg-white"
+            className="relative h-full transition-[width,border-radius] duration-300 motion-reduce:transition-none ease-out rounded-2xl overflow-hidden border border-[#07212B]/12 dark:border-white/15 shadow-[0_4px_12px_rgba(7,33,43,0.06),0_20px_48px_-20px_rgba(7,33,43,0.18)] bg-white flex flex-col"
             style={{
               width: viewport === 'desktop' ? '100%' : '390px',
               maxWidth: '100%',
             }}
           >
-            {previewHtml && (
+            {/* Architectural browser chrome bar */}
+            <div className="h-8 px-3 bg-[#F4F8FA] border-b border-[#07212B]/10 flex items-center gap-1.5 shrink-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-300/90" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-300/90" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-300/90" aria-hidden="true" />
+              <span className="ml-2 px-2.5 py-0.5 rounded-md bg-white border border-[#07212B]/10 text-[10px] font-mono text-[#5A7682] truncate">
+                {viewport === 'desktop' ? 'live-preview · desktop' : 'live-preview · 390px mobile'}
+              </span>
+            </div>
+            {safeIframeHtml && (
               <iframe
                 key={previewVersion}
                 title="Website Design Preview"
-                srcDoc={previewHtml}
+                srcDoc={safeIframeHtml}
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
-                className="w-full h-full border-0 bg-white block"
+                className="w-full flex-1 min-h-0 border-0 bg-white block"
               />
             )}
 

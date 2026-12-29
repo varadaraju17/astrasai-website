@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import Link from 'next/link';
+import { Loader2, Lock, X } from 'lucide-react';
 
 export interface WorkspacePageHeaderProps {
   title: string;
@@ -159,6 +160,56 @@ export function WorkspaceDrawer({
         </div>
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Shared auth-state banner distinguishing session verification ("Checking session…")
+ * from signed-out ("Sign in required") so controls never flash misleadingly.
+ */
+export function AuthStatusNotice({
+  loading,
+  signedIn,
+  nextHref,
+  description = 'Sign in to run and save work in this studio.',
+}: {
+  loading: boolean;
+  signedIn: boolean;
+  nextHref: string;
+  description?: string;
+}) {
+  if (signedIn) return null;
+
+  if (loading) {
+    return (
+      <div
+        role="status"
+        className="flex items-center gap-2 rounded-xl border border-[#07212B]/10 bg-white/80 px-3.5 py-2.5 text-xs text-[#4B6470] dark:border-white/10 dark:bg-[#0C2530]/80 dark:text-[#A9C2CA]"
+      >
+        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#0C7C92] dark:text-[#18C4D8]" />
+        <span>Checking session…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0C7C92]/20 bg-[#EDF4F6]/90 px-3.5 py-2.5 dark:border-[#18C4D8]/25 dark:bg-[#0D2A36]/90">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Lock className="h-4 w-4 shrink-0 text-[#0C7C92] dark:text-[#18C4D8]" />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#07212B] dark:text-[#EDF6F8]">
+            Sign in required
+          </p>
+          <p className="truncate text-[11px] text-[#4B6470] dark:text-[#A9C2CA]">{description}</p>
+        </div>
+      </div>
+      <Link
+        href={`/login?next=${encodeURIComponent(nextHref)}`}
+        className="shrink-0 rounded-lg bg-[#07212B] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#0C7C92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92] dark:bg-[#18C4D8] dark:text-[#07212B] dark:hover:bg-[#7BE5F2]"
+      >
+        Sign In
+      </Link>
     </div>
   );
 }

@@ -17,13 +17,13 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
 
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={key} className="font-semibold text-[#07212B]">
+        <strong key={key} className="font-semibold text-[#07212B] dark:text-[#ECF6F9]">
           {token.slice(2, -2)}
         </strong>
       );
     } else if (token.startsWith('*') && token.endsWith('*')) {
       parts.push(
-        <em key={key} className="italic text-slate-800">
+        <em key={key} className="italic text-slate-800 dark:text-[#CBE0E7]">
           {token.slice(1, -1)}
         </em>
       );
@@ -31,7 +31,7 @@ function renderInlineSegment(text: string, keyPrefix: string): React.ReactNode[]
       parts.push(
         <code
           key={key}
-          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-[#EDF4F6] border border-[#07212B]/10 text-[#0C7C92] font-mono text-[12px]"
+          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-[#EDF4F6] border border-[#07212B]/10 text-[#0C7C92] dark:bg-[#102F3D] dark:border-white/10 dark:text-[#67E8F9] font-mono text-[12px]"
         >
           {token.slice(1, -1)}
         </code>
@@ -122,20 +122,20 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   };
 
   return (
-    <div className="rounded-xl overflow-hidden border border-slate-200 bg-white my-2.5 shadow-inner">
-      <div className="px-3.5 py-2 flex items-center justify-between bg-slate-50 border-b border-slate-200">
-        <span className="text-[10px] font-mono uppercase tracking-widest text-slate-600">
+    <div className="rounded-xl overflow-hidden border border-slate-200 bg-white dark:border-white/10 dark:bg-[#081E27] my-2.5 shadow-inner">
+      <div className="px-3.5 py-2 flex items-center justify-between bg-slate-50 border-b border-slate-200 dark:bg-[#0F2D3A] dark:border-white/10">
+        <span className="text-[10px] font-mono uppercase tracking-widest text-slate-600 dark:text-[#9CBCC7]">
           {lang || 'code'}
         </span>
         <button
           type="button"
           onClick={() => void copyCode()}
-          className="flex items-center gap-1 text-[11px] text-slate-600 hover:text-[#0F172A] transition-colors"
+          className="flex items-center gap-1 text-[11px] text-slate-600 hover:text-[#0F172A] dark:text-[#9CBCC7] dark:hover:text-[#ECF6F9] transition-colors"
         >
           {copied ? (
             <>
-              <Check className="w-3 h-3 text-emerald-700" />
-              <span className="text-emerald-700 font-medium">Copied</span>
+              <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-300" />
+              <span className="text-emerald-700 dark:text-emerald-300 font-medium">Copied</span>
             </>
           ) : (
             <>
@@ -145,7 +145,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           )}
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-[12.5px] font-mono text-slate-800 leading-relaxed">
+      <pre className="p-3.5 overflow-x-auto text-[12.5px] font-mono text-slate-800 dark:text-[#ECF6F9] leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>
@@ -192,7 +192,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
   const segments = splitMarkdownCodeFences(content);
 
   return (
-    <div className="space-y-2.5 break-words text-[13.5px] sm:text-[14px] leading-[1.65] text-slate-800">
+    <div className="space-y-2.5 break-words text-[13.5px] sm:text-[14px] leading-[1.65] text-slate-800 dark:text-[#DCEBEF]">
       {segments.map((segment, idx) => {
         if (segment.type === 'code') {
           return <CodeBlock key={idx} lang={segment.lang || ''} code={segment.content} />;
@@ -233,15 +233,15 @@ export default function MarkdownRenderer({ content }: { content: string }) {
             blocks.push(
               <div
                 key={`tbl-${i}`}
-                className="overflow-x-auto my-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                className="overflow-x-auto my-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0F2D3A]"
               >
                 <table className="w-full text-[12.5px] text-left border-collapse">
-                  <thead className="bg-[#EDF4F6] text-[#0C7C92] font-semibold">
+                  <thead className="bg-[#EDF4F6] text-[#0C7C92] dark:bg-[#143947] dark:text-[#67E8F9] font-semibold">
                     <tr>
                       {headerCells.map((cell, hi) => (
                         <th
                           key={hi}
-                          className="px-3 py-2 border-b border-slate-200 whitespace-nowrap"
+                          className="px-3 py-2 border-b border-slate-200 dark:border-white/10 whitespace-nowrap"
                         >
                           {renderInline(cell)}
                         </th>
@@ -252,12 +252,12 @@ export default function MarkdownRenderer({ content }: { content: string }) {
                     {rows.map((row, ri) => (
                       <tr
                         key={ri}
-                        className="border-b border-slate-200 last:border-0 odd:bg-white even:bg-[#EDF4F6]/60"
+                        className="border-b border-slate-200 last:border-0 odd:bg-white even:bg-[#EDF4F6]/60 dark:border-white/10 dark:odd:bg-[#0B232E] dark:even:bg-[#102F3D]"
                       >
                         {row.map((cell, ci) => (
                           <td
                             key={ci}
-                            className="px-3 py-2 text-slate-800 align-top leading-relaxed"
+                            className="px-3 py-2 text-slate-800 dark:text-[#ECF6F9] align-top leading-relaxed"
                           >
                             {renderInline(cell)}
                           </td>

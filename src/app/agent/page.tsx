@@ -12,7 +12,7 @@ export const metadata: Metadata = generatePageMetadata({
 
 export default function AgentPage() {
   return (
-    <div className="h-[100dvh] pt-[60px] bg-white overflow-hidden">
+    <div className="h-[100dvh] pt-[60px] canvas-teal dark:bg-[#071921] overflow-hidden">
       <BreadcrumbJsonLd
         items={[
           { name: 'Home', href: '/' },

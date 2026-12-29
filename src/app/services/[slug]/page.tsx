@@ -90,8 +90,8 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               ]}
             />
 
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 text-xs font-mono uppercase tracking-[0.16em]">
-              <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/90 text-sky-700 dark:border-[#22D3EE]/35 dark:bg-[#22D3EE]/15 dark:text-[#67E8F9] text-xs font-mono uppercase tracking-[0.16em]">
+              <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-[#22D3EE]" />
               <span>{config.tagline}</span>
             </div>
 

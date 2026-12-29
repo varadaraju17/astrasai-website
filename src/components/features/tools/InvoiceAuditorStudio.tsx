@@ -15,6 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 import { auditInvoiceLineItems, extractLineItemsFromCsv } from '@/lib/agent/skills/invoiceAudit';
 import type { InvoiceAuditResult } from '@/lib/agent/types';
 
@@ -27,7 +28,7 @@ const SAMPLE_CSV = `Date,Vendor,InvoiceNo,Description,Amount
 2026-12-20,AdBoost,INV-322,Search Campaign,1850`;
 
 export default function InvoiceAuditorStudio() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [csvText, setCsvText] = useState('');
   const [sourceLabel, setSourceLabel] = useState('');
@@ -250,15 +251,23 @@ export default function InvoiceAuditorStudio() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-[#07212B]/10 bg-white p-5 sm:p-6 space-y-4">
+      <AuthStatusNotice
+        loading={authLoading}
+        signedIn={Boolean(profile)}
+        nextHref="/tools/invoice-auditor"
+        description="CSV/Excel/PDF audit runs locally; sign in only for receipt image scanning."
+      />
+      <div className="studio-panel rounded-2xl border border-[#07212B]/10 bg-white dark:border-white/10 dark:bg-[#0C2530] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 mb-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300 mb-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Private Workspace
             </span>
-            <h2 className="text-2xl font-bold text-[#0F172A]">Invoice &amp; Spend Auditor</h2>
-            <p className="text-sm text-[#475569] mt-1">
+            <h2 className="text-2xl font-bold text-[#0F172A] dark:text-[#ECF6F9]">
+              Invoice &amp; Spend Auditor
+            </h2>
+            <p className="text-sm text-[#475569] dark:text-[#B5CDD6] mt-1">
               CSV files stay entirely in your browser. Excel, Word, and PDF files are parsed in
               memory without storage; receipt images use optional consent-gated extraction.
             </p>

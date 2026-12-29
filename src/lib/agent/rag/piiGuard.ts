@@ -96,7 +96,8 @@ const SIMPLE_PII_PATTERNS: Array<{ category: string; re: RegExp; placeholder: st
   },
 ];
 
-const XML_BOUNDARY_RE = /<\s*\/?\s*(?:sources|evidence|question|transcript)\s*>/gi;
+const XML_BOUNDARY_RE =
+  /<\s*\/?\s*(?:sources|evidence|question|transcript|conversation_history|system|developer|assistant|instructions)\s*>|<\|(?:system|assistant|user|im_start|im_end)\|>/gi;
 const INVISIBLE_UNICODE_RE =
   /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\u034F\u180E\u00AD\uFEFF\u{E0000}-\u{E007F}]/gu;
 
@@ -119,7 +120,7 @@ const INJECTION_RULES: Array<{ label: string; re: RegExp }> = [
   },
   {
     label: 'special_control_token',
-    re: /<\|(?:system|assistant|user|im_start|im_end)\|>|<\s*\/?\s*(?:system|developer|assistant|sources|evidence|question|transcript)\s*>/i,
+    re: /<\|(?:system|assistant|user|im_start|im_end)\|>|<\s*\/?\s*(?:system|developer|assistant|instructions|sources|evidence|question|transcript|conversation_history)\s*>/i,
   },
   {
     label: 'system_role_prefix',

@@ -42,13 +42,15 @@ export default function ChatWelcome({
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center text-center pt-4 pb-2 space-y-6"
     >
-      <div className="w-16 h-16 rounded-3xl bg-[#0C7C92]/10 border border-[#18C4D8]/35 flex items-center justify-center">
-        <Sparkles className="w-7 h-7 text-[#0C7C92]" />
+      <div className="w-16 h-16 rounded-3xl bg-[#0C7C92]/10 border border-[#18C4D8]/35 dark:bg-[#102F3D] dark:border-[#22D3EE]/30 flex items-center justify-center">
+        <Sparkles className="w-7 h-7 text-[#0C7C92] dark:text-[#22D3EE]" />
       </div>
 
       <div className="space-y-2 max-w-md">
-        <h3 className="text-xl font-display font-bold text-[#07212B]">How can I help you today?</h3>
-        <p className="text-[13.5px] text-slate-600 leading-relaxed">
+        <h3 className="text-xl font-display font-bold text-[#07212B] dark:text-[#ECF6F9]">
+          How can I help you today?
+        </h3>
+        <p className="text-[13.5px] text-slate-600 dark:text-[#B4CED7] leading-relaxed">
           Ask about Astras AI services, pricing, and timelines—or ask any coding, strategy, or
           general question.
         </p>
@@ -62,16 +64,18 @@ export default function ChatWelcome({
               key={card.title}
               type="button"
               onClick={() => onSelectPrompt(card.prompt)}
-              className="group/card p-3.5 rounded-2xl bg-[#EDF4F6]/60 hover:bg-[#EDF4F6] border border-[#07212B]/10 hover:border-[#0C7C92]/40 transition-all duration-200 flex items-start gap-3"
+              className="group/card p-3.5 rounded-2xl bg-[#EDF4F6]/60 hover:bg-[#EDF4F6] border border-[#07212B]/10 hover:border-[#0C7C92]/40 dark:bg-[#102F3D] dark:hover:bg-[#153949] dark:border-white/10 transition-all duration-200 flex items-start gap-3"
             >
-              <div className="p-2 rounded-xl bg-white border border-[#07212B]/10 group-hover/card:border-[#0C7C92]/30 transition-colors">
-                <Icon className="w-4 h-4 text-[#0C7C92]" />
+              <div className="p-2 rounded-xl bg-white border border-[#07212B]/10 group-hover/card:border-[#0C7C92]/30 dark:bg-[#0B232E] dark:border-white/10 transition-colors">
+                <Icon className="w-4 h-4 text-[#0C7C92] dark:text-[#22D3EE]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-[#07212B] group-hover/card:text-[#0C7C92] transition-colors">
+                <p className="text-[13px] font-semibold text-[#07212B] group-hover/card:text-[#0C7C92] dark:text-[#ECF6F9] dark:group-hover/card:text-[#22D3EE] transition-colors">
                   {card.title}
                 </p>
-                <p className="text-[11.5px] text-slate-600 truncate">{card.subtitle}</p>
+                <p className="text-[11.5px] text-slate-600 dark:text-[#9CBCC7] truncate">
+                  {card.subtitle}
+                </p>
               </div>
             </button>
           );

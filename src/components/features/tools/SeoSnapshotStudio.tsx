@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { BrandMentionSample, SeoSnapshotResult } from '@/lib/agent/types';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { AuthStatusNotice } from '@/components/ui/WorkspaceSurface';
 
 /** Safe inline bold parser (no dangerouslySetInnerHTML, zero XSS risk). */
 function renderBoldSegments(text: string): React.ReactNode[] {
@@ -31,14 +32,42 @@ function renderBoldSegments(text: string): React.ReactNode[] {
   });
 }
 
-function FormattedExcerpt({ text }: { text: string }) {
+function FormattedExcerpt({ text, twoColumn = false }: { text: string; twoColumn?: boolean }) {
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const bulletLines = lines.filter((line) => /^(?:[*•-]|\d+\.)\s+/.test(line));
+  const useGrid = twoColumn && bulletLines.length >= 4;
+
+  if (useGrid) {
+    const intro = lines.filter((line) => !/^(?:[*•-]|\d+\.)\s+/.test(line));
+    return (
+      <div className="space-y-3 text-xs text-[#334155] dark:text-[#B5CDD6] leading-relaxed">
+        {intro.map((line, i) => (
+          <p key={`intro-${i}`}>{renderBoldSegments(line)}</p>
+        ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {bulletLines.map((line, i) => {
+            const content = line.replace(/^(?:[*•-]|\d+\.)\s+/, '');
+            return (
+              <div
+                key={`b-${i}`}
+                className="flex items-start gap-2.5 rounded-xl border border-[#07212B]/10 bg-white p-3 dark:border-white/10 dark:bg-[#0B232E]"
+              >
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#0C7C92] dark:bg-[#22D3EE] shrink-0" />
+                <p>{renderBoldSegments(content)}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2 text-xs text-[#334155] leading-relaxed">
+    <div className="space-y-2 text-xs text-[#334155] dark:text-[#B5CDD6] leading-relaxed">
       {lines.map((line, i) => {
         const bulletMatch = line.match(/^(?:[*•-]|\d+\.)\s+(.*)$/);
         if (bulletMatch) {
@@ -86,7 +115,7 @@ function ScoreRing({ score }: { score: number }) {
 }
 
 export default function SeoSnapshotStudio() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const [url, setUrl] = useState('');
   const [loadingSeo, setLoadingSeo] = useState(false);
   const [seoError, setSeoError] = useState('');
@@ -190,6 +219,12 @@ export default function SeoSnapshotStudio() {
 
   return (
     <div className="space-y-8">
+      <AuthStatusNotice
+        loading={authLoading}
+        signedIn={Boolean(profile)}
+        nextHref="/tools/seo-snapshot"
+        description="Technical SEO is free for everyone; sign in for AI Brand Visibility checks."
+      />
       {/* Technical SEO Snapshot */}
       <section className="rounded-xl border border-[#07212B]/10 bg-white p-5 sm:p-6 space-y-5">
         <div>
@@ -400,48 +435,66 @@ export default function SeoSnapshotStudio() {
 
         {brandResult && (
           <div className="space-y-4 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl border border-slate-200 bg-slate-50">
-              <p className="text-sm text-[#1E293B]">
-                <strong className="text-[#0F172A]">{brandResult.brandName}</strong> appeared in{' '}
-                <strong className="text-cyan-700">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0F2D3A]">
+              <p className="text-sm text-[#1E293B] dark:text-[#ECF6F9]">
+                <strong className="text-[#0F172A] dark:text-white">{brandResult.brandName}</strong>{' '}
+                appeared in{' '}
+                <strong className="font-mono text-[#0C7C92] dark:text-[#22D3EE]">
                   {brandResult.mentionCount} of {brandResult.sampleCount}
                 </strong>{' '}
-                sampled AI responses.
+                sampled AI {brandResult.sampleCount === 1 ? 'response' : 'responses'}.
               </p>
+              <span
+                className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold ${
+                  brandResult.mentionCount > 0
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-400/30'
+                    : 'bg-white text-[#475569] border border-slate-200 dark:bg-[#0B232E] dark:text-[#B5CDD6] dark:border-white/15'
+                }`}
+              >
+                {brandResult.mentionCount > 0 ? 'Visible' : 'Not mentioned'}
+              </span>
             </div>
             <div
               className={`grid grid-cols-1 gap-4 ${
-                brandResult.samples.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'
+                brandResult.samples.length === 1
+                  ? 'grid-cols-1'
+                  : brandResult.samples.length === 2
+                    ? 'md:grid-cols-2'
+                    : 'md:grid-cols-3'
               }`}
             >
               {brandResult.samples.map((s) => (
                 <div
                   key={s.provider}
-                  className="p-5 rounded-2xl border border-slate-200 bg-slate-50 space-y-3"
+                  className="p-5 rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0F2D3A] space-y-3.5"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
                     <div>
-                      <span className="text-sm font-semibold text-[#0F172A] block">
+                      <span className="text-sm font-semibold text-[#0F172A] dark:text-[#ECF6F9] block">
                         {s.provider.replace(/\s+Free$/i, '')}
                       </span>
-                      <span className="text-[10px] font-mono text-[#475569]">{s.modelNote}</span>
+                      <span className="text-[10px] font-mono text-[#475569] dark:text-[#8FB0BA]">
+                        {s.modelNote}
+                      </span>
                     </div>
                     <span
                       className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
                         s.mentioned
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-50 text-[#475569] border border-slate-200'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-400/30'
+                          : 'bg-white text-[#475569] border border-slate-200 dark:bg-[#0B232E] dark:text-[#B5CDD6] dark:border-white/15'
                       }`}
                     >
                       {s.mentioned ? 'Mentioned' : 'Not listed'}
                     </span>
                   </div>
-                  <FormattedExcerpt text={s.excerpt} />
+                  <FormattedExcerpt text={s.excerpt} twoColumn={brandResult.samples.length === 1} />
                 </div>
               ))}
             </div>
             {brandResult.disclaimer && (
-              <p className="text-[11px] text-[#475569]">{brandResult.disclaimer}</p>
+              <p className="text-[11px] text-[#475569] dark:text-[#8FB0BA]">
+                {brandResult.disclaimer}
+              </p>
             )}
           </div>
         )}
