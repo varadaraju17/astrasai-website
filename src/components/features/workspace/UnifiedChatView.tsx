@@ -3,24 +3,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  BookmarkPlus,
   Brain,
   Check,
-  Copy,
   Download,
   FolderPlus,
-  Loader2,
   MessageSquare,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
-  Send,
   ShieldCheck,
-  Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { ChatComposer } from '@/components/features/intelligence/ChatComposer';
+import { ChatMemoryDrawer } from '@/components/features/intelligence/ChatMemoryDrawer';
+import { ChatMessageList } from '@/components/features/intelligence/ChatMessageList';
 import type { AgentMemoryRecord, ConversationRecord, ProjectRecord } from '@/lib/v4/foundation';
 
 export type ChatMode = 'chat' | 'brain';
@@ -172,6 +169,7 @@ export function UnifiedChatView() {
   const [memoryDraft, setMemoryDraft] = useState('');
   const [memoryConsent, setMemoryConsent] = useState(false);
   const [savingMemory, setSavingMemory] = useState(false);
+  const [showMemoryDrawer, setShowMemoryDrawer] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const newConversationRef = useRef('');
@@ -849,7 +847,7 @@ export function UnifiedChatView() {
             )}
           </div>
 
-          <div className="mt-3 max-h-56 space-y-1 overflow-y-auto pr-1">
+          <div className="mt-3 max-h-[calc(100vh-360px)] min-h-[160px] space-y-1 overflow-y-auto pr-1">
             {loadingInit ? (
               <p className="text-xs text-[#4B6470]">Loading conversations...</p>
             ) : conversations.length === 0 ? (
@@ -970,72 +968,20 @@ export function UnifiedChatView() {
             </div>
           )}
         </fieldset>
-
-        {/* Consented Memory Panel */}
-        <section className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4 shadow-sm">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#4B6470]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#0C7C92]" />
-            Consented Memory
-          </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-[#3A535E]">
-            Facts are never stored automatically. Review and consent explicitly before saving.
-          </p>
-
-          <form onSubmit={handleSaveMemory} className="mt-3 space-y-2">
-            <textarea
-              rows={2}
-              value={memoryDraft}
-              onChange={(e) => setMemoryDraft(e.target.value)}
-              placeholder="Fact to remember (4-500 chars)..."
-              maxLength={500}
-              aria-label="Memory fact to save"
-              className="w-full rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-2.5 py-1.5 text-xs text-[#07212B]"
-            />
-            <label className="flex items-start gap-2 text-[11px] text-[#3A535E]">
-              <input
-                type="checkbox"
-                checked={memoryConsent}
-                onChange={(e) => setMemoryConsent(e.target.checked)}
-                className="mt-0.5 rounded border-[#07212B]/25"
-              />
-              <span>I consent to store this fact in durable memory.</span>
-            </label>
-            <button
-              type="submit"
-              disabled={savingMemory || !memoryConsent || memoryDraft.trim().length < 4}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0C7C92] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-            >
-              {savingMemory ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <BookmarkPlus className="h-3.5 w-3.5" />
-              )}
-              Save Memory
-            </button>
-          </form>
-
-          {memories.length > 0 && (
-            <ul className="mt-3 max-h-40 space-y-1.5 overflow-y-auto pr-1">
-              {memories.map((mem) => (
-                <li
-                  key={mem.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] px-2.5 py-1.5 text-[11px] text-[#2D4652]"
-                >
-                  <span className="leading-snug">{mem.fact}</span>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteMemory(mem.id)}
-                    aria-label="Delete memory"
-                    className="shrink-0 text-[#4B6470] hover:text-rose-700"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </aside>
+
+      <ChatMemoryDrawer
+        open={showMemoryDrawer}
+        onClose={() => setShowMemoryDrawer(false)}
+        memoryDraft={memoryDraft}
+        memoryConsent={memoryConsent}
+        savingMemory={savingMemory}
+        memories={memories}
+        onDraftChange={setMemoryDraft}
+        onConsentChange={setMemoryConsent}
+        onSaveMemory={handleSaveMemory}
+        onDeleteMemory={(memoryId) => void handleDeleteMemory(memoryId)}
+      />
 
       {/* Main Conversational Canvas */}
       <section className="flex min-h-[600px] min-w-0 flex-col rounded-2xl border border-[#07212B]/10 bg-white/85 shadow-sm">
@@ -1103,6 +1049,15 @@ export function UnifiedChatView() {
 
             <button
               type="button"
+              onClick={() => setShowMemoryDrawer(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-2.5 py-1.5 text-xs font-medium text-[#07212B] hover:bg-[#EDF4F6] dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#EDF6F8]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0C7C92]" />
+              Memory{memories.length > 0 ? ` (${memories.length})` : ''}
+            </button>
+
+            <button
+              type="button"
               onClick={handleExportMarkdown}
               disabled={messages.length === 0}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-2.5 py-1.5 text-xs font-medium text-[#07212B] hover:bg-[#EDF4F6] disabled:opacity-50"
@@ -1125,151 +1080,31 @@ export function UnifiedChatView() {
           </div>
         )}
 
-        {/* Message Stream */}
-        <div aria-live="polite" className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
-          {messages.length === 0 ? (
-            <div className="flex h-full min-h-[300px] flex-col items-center justify-center text-center">
-              <div className="rounded-2xl border border-[#07212B]/10 bg-[#F7FAFB] px-6 py-5 max-w-md">
-                <p className="font-display text-sm font-semibold text-[#07212B]">
-                  {mode === 'brain' ? 'Astras Brain Ready' : 'Unified AI Chat'}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#3A535E]">
-                  {mode === 'brain'
-                    ? 'Route goals through 0-token tools, specialist templates, and grounded verification.'
-                    : 'Chat directly on free-tier models with optional consented memory context.'}
-                </p>
-              </div>
-            </div>
-          ) : (
-            messages.map((msg, idx) => {
-              const isUser = msg.role === 'user';
-              return (
-                <article
-                  key={msg.id}
-                  className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                      isUser
-                        ? 'border border-[#0C7C92]/30 bg-[#07212B] text-white'
-                        : msg.isError
-                          ? 'border border-rose-500/30 bg-rose-500/10 text-rose-700'
-                          : 'border border-[#07212B]/10 bg-[#F7FAFB] text-[#07212B]'
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-4 text-[11px] opacity-75">
-                      <span className="font-semibold">{isUser ? 'You' : 'Astras AI'}</span>
-                      {!isUser && msg.modelId && (
-                        <span className="font-mono text-[10px]">{msg.modelId}</span>
-                      )}
-                    </div>
-                    <p className="whitespace-pre-wrap break-words">{msg.content}</p>
-                  </div>
-
-                  {!isUser && (
-                    <div className="mt-1.5 flex items-center gap-2 pl-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(msg.id, msg.content)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#3A535E] hover:bg-[#EDF4F6] hover:text-[#07212B]"
-                      >
-                        {copiedId === msg.id ? (
-                          <>
-                            <Check className="h-3 w-3 text-[#0C7C92]" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            Copy
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRetry(idx)}
-                        disabled={isGenerating}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#3A535E] hover:bg-[#EDF4F6] hover:text-[#07212B] disabled:opacity-50"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        Retry
-                      </button>
-
-                      {!msg.isError && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMemoryDraft(msg.content.slice(0, 480));
-                            setMemoryConsent(false);
-                            setStatusMessage(
-                              'Drafted in Consented Memory panel. Check consent and click Save Memory.'
-                            );
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#3A535E] hover:bg-[#EDF4F6] hover:text-[#07212B]"
-                        >
-                          <BookmarkPlus className="h-3 w-3" />
-                          Save Memory
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
-              );
-            })
-          )}
-          <div ref={streamEndRef} />
-        </div>
-
-        {/* Composer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void runPrompt(input);
+        <ChatMessageList
+          messages={messages}
+          mode={mode}
+          copiedId={copiedId}
+          isGenerating={isGenerating}
+          streamEndRef={streamEndRef}
+          onCopy={(id, content) => void handleCopy(id, content)}
+          onRetry={handleRetry}
+          onDraftMemory={(snippet) => {
+            setMemoryDraft(snippet);
+            setMemoryConsent(false);
+            setShowMemoryDrawer(true);
           }}
-          className="border-t border-[#07212B]/10 p-3 sm:p-4"
-        >
-          <div className="flex items-end gap-2">
-            <textarea
-              rows={2}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void runPrompt(input);
-                }
-              }}
-              placeholder={
-                mode === 'brain'
-                  ? 'Describe a goal for Astras Brain (e.g. Audit SEO for https://astrasai.in)...'
-                  : 'Ask anything on free-tier models...'
-              }
-              aria-label="Message prompt"
-              className="min-h-[52px] min-w-0 flex-1 resize-none rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-3 py-2.5 text-sm text-[#07212B]"
-            />
+        />
 
-            {isGenerating ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="inline-flex h-[46px] items-center gap-1.5 rounded-xl bg-rose-700 px-4 text-xs font-semibold text-white hover:bg-rose-800"
-              >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim() || loadingHistory || creatingProject}
-                className="inline-flex h-[46px] items-center gap-1.5 rounded-xl bg-[#07212B] px-4 text-xs font-semibold text-white hover:bg-[#0C7C92] disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Send
-              </button>
-            )}
-          </div>
-        </form>
+        <ChatComposer
+          input={input}
+          mode={mode}
+          isGenerating={isGenerating}
+          loadingHistory={loadingHistory}
+          creatingProject={creatingProject}
+          onInputChange={setInput}
+          onSubmit={(prompt) => void runPrompt(prompt)}
+          onStop={handleStop}
+        />
       </section>
     </div>
   );

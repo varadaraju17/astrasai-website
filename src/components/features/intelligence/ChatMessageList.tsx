@@ -1,0 +1,118 @@
+'use client';
+
+import React from 'react';
+import { BookmarkPlus, Check, Copy, RotateCcw } from 'lucide-react';
+import type { ChatMode, UnifiedChatMessage } from '@/components/features/workspace/UnifiedChatView';
+
+export function ChatMessageList({
+  messages,
+  mode,
+  copiedId,
+  isGenerating,
+  streamEndRef,
+  onCopy,
+  onRetry,
+  onDraftMemory,
+}: {
+  messages: UnifiedChatMessage[];
+  mode: ChatMode;
+  copiedId: string | null;
+  isGenerating: boolean;
+  streamEndRef: React.RefObject<HTMLDivElement | null>;
+  onCopy: (id: string, content: string) => void;
+  onRetry: (index: number) => void;
+  onDraftMemory: (content: string) => void;
+}) {
+  return (
+    <div aria-live="polite" className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div className="mx-auto flex h-full max-w-3xl flex-col gap-5">
+        {messages.length === 0 ? (
+          <div className="flex flex-1 min-h-[300px] flex-col items-center justify-center text-center">
+            <div className="max-w-md rounded-2xl border border-[#07212B]/10 bg-[#F7FAFB] px-6 py-6 dark:border-white/10 dark:bg-[#0D2A36]">
+              <p className="font-display text-base font-semibold text-[#07212B] dark:text-[#EDF6F8]">
+                {mode === 'brain' ? 'Astras Brain Ready' : 'Unified AI Chat'}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#4B6470] dark:text-[#A9C2CA]">
+                {mode === 'brain'
+                  ? 'Route goals through 0-token tools, specialist templates, and grounded verification.'
+                  : 'Chat directly on free-tier models with optional consented memory context.'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          messages.map((msg, idx) => {
+            const isUser = msg.role === 'user';
+            return (
+              <article
+                key={msg.id}
+                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+              >
+                <div
+                  className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    isUser
+                      ? 'max-w-[85%] border border-[#0C7C92]/30 bg-[#07212B] text-white'
+                      : msg.isError
+                        ? 'max-w-full border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-200'
+                        : 'max-w-full border border-[#07212B]/10 bg-[#F7FAFB] text-[#07212B] dark:border-white/10 dark:bg-[#0D2A36] dark:text-[#EDF6F8]'
+                  }`}
+                >
+                  <div className="mb-1 flex items-center justify-between gap-4 text-[11px] opacity-75">
+                    <span className="font-semibold">{isUser ? 'You' : 'Astras AI'}</span>
+                    {!isUser && msg.modelId && (
+                      <span className="font-mono text-[10px]">{msg.modelId}</span>
+                    )}
+                  </div>
+                  <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                </div>
+
+                {!isUser && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-1">
+                    <button
+                      type="button"
+                      onClick={() => onCopy(msg.id, msg.content)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#4B6470] transition-colors hover:bg-[#EDF4F6] hover:text-[#07212B] dark:text-[#A9C2CA] dark:hover:bg-white/10 dark:hover:text-white"
+                    >
+                      {copiedId === msg.id ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#0C7C92]" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRetry(idx)}
+                      disabled={isGenerating}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#4B6470] transition-colors hover:bg-[#EDF4F6] hover:text-[#07212B] disabled:opacity-50 dark:text-[#A9C2CA] dark:hover:bg-white/10 dark:hover:text-white"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Retry
+                    </button>
+
+                    {!msg.isError && (
+                      <button
+                        type="button"
+                        onClick={() => onDraftMemory(msg.content.slice(0, 480))}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#4B6470] transition-colors hover:bg-[#EDF4F6] hover:text-[#07212B] dark:text-[#A9C2CA] dark:hover:bg-white/10 dark:hover:text-white"
+                      >
+                        <BookmarkPlus className="h-3 w-3" />
+                        Save Memory
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+        <div ref={streamEndRef} />
+      </div>
+    </div>
+  );
+}
