@@ -15,6 +15,7 @@ import {
 } from '@/lib/security/providerBudget';
 import { estimateShadowCostUsd, type GatewayModelSpec } from '@/lib/ai/gateway/modelRegistry';
 import { selectGatewayCandidates } from '@/lib/ai/gateway/router';
+import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 import type { ModelTier } from '@/lib/ai/tieredModels';
 
 export interface GatewayChatRequest {
@@ -241,6 +242,37 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
   const maxTokens = Math.min(4_096, Math.max(64, Math.floor(req.maxTokens ?? 1_024)));
   const jsonMode = Boolean(req.jsonMode);
 
+  // Central Shield egress guard — protects prompt & systemPrompt across ALL callers
+  const promptGuard = protectOutboundPrompt(req.prompt, {
+    destinationId: 'gateway',
+    blockHighRiskSecrets: false,
+  });
+  const sysGuard = req.systemPrompt
+    ? protectOutboundPrompt(req.systemPrompt, {
+        destinationId: 'gateway',
+        blockHighRiskSecrets: false,
+      })
+    : { allowed: true, sanitizedText: undefined as string | undefined };
+  if (!promptGuard.allowed || !sysGuard.allowed) {
+    return {
+      ok: false,
+      text: '',
+      modelId: 'none',
+      provider: 'shield',
+      latencyMs: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      shadowCostUsd: 0,
+      actualCostUsd: resolveActualCostUsd(),
+      currency: 'USD',
+      status: 400,
+      error: 'Request blocked by privacy egress policy before external dispatch.',
+    };
+  }
+  const safePrompt = promptGuard.sanitizedText;
+  const safeSystemPrompt = sysGuard.sanitizedText;
+
   const candidates = await selectGatewayCandidates({
     preferredModelId: req.preferredModelId,
     tier: req.tier,
@@ -290,8 +322,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
               url: 'https://api.groq.com/openai/v1/chat/completions',
               apiKey: process.env.GROQ_API_KEY?.trim() || '',
               spec,
-              prompt: req.prompt,
-              systemPrompt: req.systemPrompt,
+              prompt: safePrompt,
+              systemPrompt: safeSystemPrompt,
               temperature,
               topP,
               maxTokens,
@@ -303,8 +335,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                 url: 'https://openrouter.ai/api/v1/chat/completions',
                 apiKey: process.env.OPENROUTER_API_KEY?.trim() || '',
                 spec,
-                prompt: req.prompt,
-                systemPrompt: req.systemPrompt,
+                prompt: safePrompt,
+                systemPrompt: safeSystemPrompt,
                 temperature,
                 topP,
                 maxTokens,
@@ -316,8 +348,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
               ? await callGemini({
                   apiKey: process.env.GEMINI_API_KEY?.trim() || '',
                   spec,
-                  prompt: req.prompt,
-                  systemPrompt: req.systemPrompt,
+                  prompt: safePrompt,
+                  systemPrompt: safeSystemPrompt,
                   temperature,
                   topP,
                   maxTokens,
@@ -331,8 +363,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                     process.env.CLOUDFLARE_API_TOKEN?.trim() ||
                     '',
                   spec,
-                  prompt: req.prompt,
-                  systemPrompt: req.systemPrompt,
+                  prompt: safePrompt,
+                  systemPrompt: safeSystemPrompt,
                   temperature,
                   topP,
                   maxTokens,

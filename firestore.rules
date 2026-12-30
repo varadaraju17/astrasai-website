@@ -170,6 +170,33 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Astras AI Shield Wave B governance collections (consent, rights, Rule 7 incidents, privacy audit):
+    // server-only via authenticated Next.js API routes using Firebase Admin SDK.
+    match /privacy_policies/{policyId} {
+      allow read, write: if false;
+    }
+    match /privacy_purposes/{purposeId} {
+      allow read, write: if false;
+    }
+    match /privacy_consents/{consentId} {
+      allow read, write: if false;
+    }
+    match /privacy_consent_events/{eventId} {
+      allow read, write: if false;
+    }
+    match /privacy_processor_registry/{processorId} {
+      allow read, write: if false;
+    }
+    match /privacy_rights_requests/{requestId} {
+      allow read, write: if false;
+    }
+    match /privacy_incidents/{incidentId} {
+      allow read, write: if false;
+    }
+    match /privacy_audit_events/{auditId} {
+      allow read, write: if false;
+    }
+
     // Default deny catch-all
     match /{document=**} {
       allow read, write: if false;

@@ -1,0 +1,72 @@
+name: Shield Maintenance (Rule 8 Retention & Rule 7 SLA)
+
+# Runs once daily at 03:00 UTC (08:30 IST) at ₹0 on GitHub Actions.
+# Safely skips when SHIELD_CRON_URL / SHIELD_CRON_SECRET secrets are not yet configured.
+# Defaults to dryRun=true unless repo variable SHIELD_RETENTION_DRY_RUN is explicitly set to "false"
+# AND the target deployment has SHIELD_RETENTION_AUTO_DELETE=true.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run retention sweep in dry-run mode (true recommended)'
+        required: false
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+
+permissions:
+  contents: read
+
+jobs:
+  shield-maintenance:
+    name: Run Shield Retention & SLA Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHIELD_CRON_URL: ${{ secrets.SHIELD_CRON_URL }}
+      SHIELD_CRON_SECRET: ${{ secrets.SHIELD_CRON_SECRET }}
+      DRY_RUN_INPUT: ${{ github.event.inputs.dry_run || vars.SHIELD_RETENTION_DRY_RUN || 'true' }}
+
+    steps:
+      - name: Invoke secret-protected Shield cron endpoint
+        run: |
+          if [ -z "${SHIELD_CRON_URL}" ] || [ -z "${SHIELD_CRON_SECRET}" ]; then
+            echo "Shield cron secrets (SHIELD_CRON_URL / SHIELD_CRON_SECRET) not configured — skipping safely."
+            exit 0
+          fi
+
+          if [ "${DRY_RUN_INPUT}" = "false" ]; then
+            DRY_RUN_JSON="false"
+          else
+            DRY_RUN_JSON="true"
+          fi
+
+          BODY=$(printf '{"dryRun":%s,"limitPerCollection":100}' "${DRY_RUN_JSON}")
+          RESPONSE=$(curl -sS -w "\n%{http_code}" \
+            -X POST \
+            -H "Authorization: Bearer ${SHIELD_CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --max-time 30 \
+            -d "${BODY}" \
+            "${SHIELD_CRON_URL}")
+
+          HTTP_CODE=$(echo "${RESPONSE}" | tail -n1)
+          PAYLOAD=$(echo "${RESPONSE}" | sed '$d')
+          echo "HTTP ${HTTP_CODE}"
+          echo "${PAYLOAD}"
+
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            exit 1
+          fi
+
+          OVERDUE=$(echo "${PAYLOAD}" | node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            console.log(data?.rule7Alerts?.overdueCount ?? 0);
+          ' 2>/dev/null || echo "0")
+
+          if [ "${OVERDUE}" -gt 0 ]; then
+            echo "::warning::Rule 7 SLA alert: ${OVERDUE} active privacy incident(s) are overdue past 72 hours."
+          fi

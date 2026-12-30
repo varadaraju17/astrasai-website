@@ -4,6 +4,7 @@ import {
   runPolicyGuard,
   wrapWithNonceBoundary,
 } from '@/lib/agent/policyGuard';
+import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 import { extractGeminiText } from '@/lib/ai/geminiText';
 import { trimHistory } from '@/lib/ai/chatHistory';
 import { buildSystemPrompt, type AssistantMode } from '@/lib/ai/knowledgeBase';
@@ -151,7 +152,13 @@ function chatProviders(mode: AssistantMode): ChatProvider[] {
 
 function sanitizeHistoryForDispatch(history: ChatMessage[]): ChatMessage[] {
   return history.map((msg, idx) => {
-    const redacted = redactSensitivePromptText(msg.content);
+    const shieldRes = protectOutboundPrompt(msg.content, {
+      destinationId: 'gateway',
+      blockHighRiskSecrets: false,
+    });
+    const redacted = shieldRes.allowed
+      ? shieldRes.sanitizedText
+      : redactSensitivePromptText(msg.content);
     if (msg.role === 'user' && idx === history.length - 1) {
       const check = runPolicyGuard(redacted);
       if (check.flags.includes('prompt_injection_pattern')) {

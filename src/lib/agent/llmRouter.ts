@@ -14,6 +14,7 @@ import {
   reserveModelCall,
   tripModelCooldown,
 } from '@/lib/security/providerBudget';
+import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 
 const intentSchema = z.object({
   skillId: z.enum([
@@ -78,8 +79,14 @@ export async function classifyIntentWithLlm(
   message: string,
   options?: { signal?: AbortSignal; requestId?: string }
 ): Promise<SmartRouteResult | null> {
-  const snippet = message.trim().slice(0, 600);
-  if (snippet.length < 12) return null;
+  const rawSnippet = message.trim().slice(0, 600);
+  if (rawSnippet.length < 12) return null;
+  const guard = protectOutboundPrompt(rawSnippet, {
+    destinationId: 'groq',
+    blockHighRiskSecrets: false,
+  });
+  if (!guard.allowed) return null;
+  const snippet = guard.sanitizedText;
   const callerSignal = options?.signal;
   const requestId = options?.requestId || 'agent-router';
   if (callerSignal?.aborted) return null;

@@ -181,7 +181,9 @@ describe('RAG items #7, #8, #9', () => {
     expect(result.flags).toContain('special_control_token');
     expect(result.flags).toContain('override_instructions');
     expect(result.flags).toContain('prompt_exfiltration');
-    expect(result.sanitizedText).not.toMatch(/<\/?conversation_history>|<\/?system>|<\|im_start\|>/i);
+    expect(result.sanitizedText).not.toMatch(
+      /<\/?conversation_history>|<\/?system>|<\|im_start\|>/i
+    );
   });
 
   it('runGoldenEvaluation separates skipped cases from scoredCases and reports MRR/nDCG', () => {

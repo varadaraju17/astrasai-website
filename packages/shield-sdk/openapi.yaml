@@ -1,0 +1,115 @@
+openapi: 3.1.0
+info:
+  title: Astras AI Shield API
+  version: 1.0.0
+  description: >
+    DPDP-aligned privacy engineering API for local PII redaction, versioned
+    consent decisions, Rule 14 rights/erasure receipts, and Rule 7 breach
+    notification workflows. Not statutory certification or Consent Manager registration.
+servers:
+  - url: https://your-deployment.example.invalid
+    description: Customer-controlled deployment
+paths:
+  /api/shield/consent:
+    get:
+      summary: List published notices, active purposes, subject consents, and processors
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: query
+          schema:
+            type: string
+            default: personal
+      responses:
+        '200':
+          description: Consent registry snapshot
+        '401':
+          description: Unauthorized
+    post:
+      summary: Grant or withdraw affirmative consent for an active purpose
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purposeKey, noticeVersion, granted]
+              properties:
+                workspaceId: { type: string }
+                purposeKey: { type: string, pattern: '^[a-z0-9_]+$' }
+                noticeVersion: { type: string }
+                granted: { type: boolean }
+      responses:
+        '200':
+          description: Recorded consent decision and append-only event
+        '400':
+          description: Invalid payload or unpublished notice version
+  /api/shield/rights:
+    get:
+      summary: List subject (or workspace-admin) DPDP Rule 14 rights requests
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of rights requests with per-target receipts
+    post:
+      summary: Submit an idempotent access, correction, erasure, or grievance request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, reason]
+              properties:
+                workspaceId: { type: string }
+                type:
+                  type: string
+                  enum: [access, correction, erasure, grievance, withdraw_consent]
+                reason: { type: string, minLength: 4, maxLength: 500 }
+                idempotencyKey: { type: string }
+      responses:
+        '201':
+          description: Rights request submitted
+    patch:
+      summary: Execute an erasure request (admin only; respects legal holds)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated rights request with per-target erasure receipts
+        '403':
+          description: Forbidden
+  /api/shield/incidents:
+    get:
+      summary: List Rule 7 incidents with live 72-hour SLA status and SHA-256 audit verification
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Incidents and audit chain integrity report
+    post:
+      summary: Create an incident record or synthetic tabletop drill (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Incident created with +72h detailDeadlineAt
+    patch:
+      summary: Generate/approve Rule 7 draft notices or close incident (human approval required)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated incident state
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

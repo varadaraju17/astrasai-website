@@ -1,0 +1,23 @@
+{
+  "name": "@astrasai/shield",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-LLM, zero-dependency, DPDP-aligned Indian PII & secret detection/redaction SDK (local-first; client-controlled).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "src",
+    "openapi.yaml",
+    "examples",
+    "README.md"
+  ],
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {},
+  "peerDependencies": {}
+}

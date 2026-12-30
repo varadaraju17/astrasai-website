@@ -7,7 +7,6 @@ html:has(dialog:modal) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {
@@ -374,10 +373,12 @@ html:has(dialog:modal) {
   }
 
   .brass-rule {
-    background: linear-gradient(90deg,
-        rgba(201, 122, 27, 0) 0%,
-        rgba(201, 122, 27, 0.55) 50%,
-        rgba(201, 122, 27, 0) 100%);
+    background: linear-gradient(
+      90deg,
+      rgba(201, 122, 27, 0) 0%,
+      rgba(201, 122, 27, 0.55) 50%,
+      rgba(201, 122, 27, 0) 100%
+    );
   }
 
   /* Backward-compatible enterprise panel classes mapped to Teal Glass */
@@ -531,7 +532,6 @@ html:has(dialog:modal) {
 
 /* Motion Keyframes */
 @keyframes attio-sheen {
-
   0%,
   100% {
     background-position: 0% 50%;
@@ -563,7 +563,6 @@ html:has(dialog:modal) {
 }
 
 @keyframes float {
-
   0%,
   100% {
     transform: translateY(0);
@@ -708,9 +707,11 @@ summary::-webkit-details-marker {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0%),
-        rgba(20, 184, 206, 0.11),
-        transparent 62%);
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(20, 184, 206, 0.11),
+      transparent 62%
+    );
     opacity: 0;
     transition: opacity 240ms ease;
     pointer-events: none;
@@ -742,7 +743,6 @@ summary::-webkit-details-marker {
   }
 
   @keyframes astrasPulseDot {
-
     0%,
     100% {
       transform: scale(1);
@@ -1080,10 +1080,10 @@ html[data-theme='dark'] .border-\[\#07212B\]\/20 {
   border-color: rgba(130, 224, 238, 0.16);
 }
 
-html.dark .divide-slate-200> :not([hidden])~ :not([hidden]),
-html.dark .divide-\[\#07212B\]\/10> :not([hidden])~ :not([hidden]),
-html[data-theme='dark'] .divide-slate-200> :not([hidden])~ :not([hidden]),
-html[data-theme='dark'] .divide-\[\#07212B\]\/10> :not([hidden])~ :not([hidden]) {
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-\[\#07212B\]\/10 > :not([hidden]) ~ :not([hidden]),
+html[data-theme='dark'] .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html[data-theme='dark'] .divide-\[\#07212B\]\/10 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(130, 224, 238, 0.14);
 }
 
@@ -1165,8 +1165,10 @@ html[data-theme='dark'] .text-\[\#4B6470\] {
 
 html.dark .text-emerald-700,
 html.dark .text-emerald-800,
+html.dark .text-emerald-900,
 html[data-theme='dark'] .text-emerald-700,
-html[data-theme='dark'] .text-emerald-800 {
+html[data-theme='dark'] .text-emerald-800,
+html[data-theme='dark'] .text-emerald-900 {
   color: #6ee7b7;
 }
 
@@ -1198,8 +1200,10 @@ html[data-theme='dark'] .text-amber-900 {
 
 html.dark .text-rose-700,
 html.dark .text-rose-800,
+html.dark .text-rose-900,
 html[data-theme='dark'] .text-rose-700,
-html[data-theme='dark'] .text-rose-800 {
+html[data-theme='dark'] .text-rose-800,
+html[data-theme='dark'] .text-rose-900 {
   color: #fda4af;
 }
 

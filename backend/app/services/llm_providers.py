@@ -16,6 +16,7 @@ from app.core.config import (
     is_provider_disabled,
 )
 from app.core.security import get_http_client
+from app.core.shield_policy import protect_outbound_prompt
 from app.services.prompt import SYSTEM_PROMPT, extract_html_document
 
 PROVIDER_TIMEOUT_SECONDS = 18.0
@@ -130,10 +131,14 @@ async def call_gemini(api_key: str, model: str, user_prompt: str) -> Optional[Ge
         return GeneratedDemo(None, None, "maintenance")
     if not is_approved_free_model("gemini", model):
         return GeneratedDemo(None, None, "paid_model_blocked")
+    shield = protect_outbound_prompt(user_prompt)
+    if not shield.allowed:
+        return GeneratedDemo(None, None, shield.blocked_reason or "shield_guard_error")
+    safe_prompt = shield.protected_text
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model, safe='')}:generateContent"
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": safe_prompt}]}],
         "generationConfig": {"maxOutputTokens": 8192, "temperature": 0.72},
     }
     usage = None
@@ -198,12 +203,16 @@ async def call_openrouter(
         return GeneratedDemo(None, None, "maintenance")
     if not is_approved_free_model("openrouter", model):
         return GeneratedDemo(None, None, "paid_model_blocked")
+    shield = protect_outbound_prompt(user_prompt)
+    if not shield.allowed:
+        return GeneratedDemo(None, None, shield.blocked_reason or "shield_guard_error")
+    safe_prompt = shield.protected_text
     url = "https://openrouter.ai/api/v1/chat/completions"
     payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
+            {"role": "user", "content": safe_prompt},
         ],
         "max_tokens": 8192,
         "provider": {"data_collection": "deny"},

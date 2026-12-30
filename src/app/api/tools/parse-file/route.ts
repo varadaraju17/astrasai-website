@@ -1,6 +1,7 @@
 import { estimateTokenCount } from '@/lib/agent/orchestrator/compaction';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
+import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 import { extractGeminiText } from '@/lib/ai/geminiText';
 import { GEMINI_USAGE_FIELDS, readProviderUsage } from '@/lib/ai/telemetry';
 import { requireActiveUser } from '@/lib/auth/authorize';
@@ -348,6 +349,10 @@ Rules:
     );
   }
   try {
+    const safePrompt = protectOutboundPrompt(prompt, {
+      destinationId: 'gemini',
+      blockHighRiskSecrets: false,
+    }).sanitizedText;
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
       {
@@ -357,7 +362,7 @@ Rules:
           contents: [
             {
               role: 'user',
-              parts: [{ text: prompt }, { inlineData: { mimeType: imageMime, data: base64 } }],
+              parts: [{ text: safePrompt }, { inlineData: { mimeType: imageMime, data: base64 } }],
             },
           ],
           generationConfig: { maxOutputTokens, temperature: 0.1 },

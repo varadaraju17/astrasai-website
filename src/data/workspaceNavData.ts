@@ -105,7 +105,7 @@ export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
         href: '/workspace/security',
         status: 'beta',
         phase: 'Phase 5',
-        description: 'OWASP LLM Top 10 matrix, red-team suite & live injection/PII sandbox.',
+        description: 'OWASP LLM Top 10 matrix, red-team suite, AI Shield & live PII sandbox.',
       },
       {
         id: 'observability',

@@ -113,6 +113,13 @@ const STUDIO_ITEMS: StudioItem[] = [
     desc: 'Detect duplicate charges, price spikes, and recurring spend in your browser.',
     kind: 'invoice',
   },
+  {
+    name: 'Astras AI Shield (PII)',
+    category: 'Audits',
+    href: '/tools/pii-detector',
+    desc: 'Detect and redact Aadhaar, PAN, GSTIN, UPI, phones, emails, OTPs & keys locally.',
+    kind: 'evidence',
+  },
 ];
 
 const CATEGORIES: StudioCategory[] = ['All', 'Knowledge', 'Creative', 'Audits'];

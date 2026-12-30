@@ -8,6 +8,7 @@ import {
 } from '@/lib/ai/telemetry';
 import { SYSTEM_PROMPT, extractHtmlDocument } from '@/lib/demo/prompt';
 import { isApprovedFreeModel } from '@/lib/security/providerBudget';
+import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 
 export const GEMINI_FREE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
 
@@ -32,6 +33,12 @@ export async function callGemini(
     if (!policy.allowed) {
       return { html: null, failure: policy.reason ?? 'paid_blocked' };
     }
+    const guard = protectOutboundPrompt(userPrompt, {
+      destinationId: 'gemini',
+      blockHighRiskSecrets: false,
+    });
+    if (!guard.allowed) return { html: null, failure: guard.blockedReason ?? 'shield_blocked' };
+    const safePrompt = guard.sanitizedText;
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
@@ -42,7 +49,7 @@ export async function callGemini(
         },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          contents: [{ role: 'user', parts: [{ text: safePrompt }] }],
           generationConfig: { maxOutputTokens: 8192, temperature: 0.72 },
         }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
@@ -116,6 +123,12 @@ export async function callOpenRouter(
     if (!policy.allowed) {
       return { html: null, failure: policy.reason ?? 'paid_blocked' };
     }
+    const guard = protectOutboundPrompt(userPrompt, {
+      destinationId: 'openrouter',
+      blockHighRiskSecrets: false,
+    });
+    if (!guard.allowed) return { html: null, failure: guard.blockedReason ?? 'shield_blocked' };
+    const safePrompt = guard.sanitizedText;
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -128,7 +141,7 @@ export async function callOpenRouter(
         model: 'openrouter/free',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPrompt },
+          { role: 'user', content: safePrompt },
         ],
         temperature: 0.72,
         max_tokens: 8192,

@@ -182,6 +182,30 @@ describe('injectLogo', () => {
     expect(removed).not.toContain('data-astras-logo-style="true"');
   });
 
+  it('never places the logo inside a Services nav link when the brand is a span', () => {
+    const auraHtml =
+      '<!DOCTYPE html><html><head></head><body><header><div><span class="font-bold">Aura Dental</span><nav><a href="#services">Services</a><a href="#about">About</a></nav></div></header></body></html>';
+    const result = applyLogoToHtml(auraHtml, validPng, 'Aura Dental');
+    const logoIdx = result.indexOf('data-astras-logo="true"');
+    const brandIdx = result.indexOf('Aura Dental');
+    const servicesIdx = result.indexOf('Services');
+    expect(logoIdx).toBeGreaterThan(-1);
+    expect(logoIdx).toBeLessThan(brandIdx);
+    expect(brandIdx).toBeLessThan(servicesIdx);
+    expect(result).toContain('<a href="#services">Services</a>');
+  });
+
+  it('ignores commented-out headers and matches aria-label brand links', () => {
+    const commentedHtml =
+      '<!DOCTYPE html><html><head></head><body><!-- <header><a href="#old">Old</a></header> --><header><a href="/" aria-label="Aura Dental Home"><svg></svg></a><nav><a href="#services">Services</a></nav></header></body></html>';
+    const result = applyLogoToHtml(commentedHtml, validPng, 'Aura Dental');
+    const logoIdx = result.indexOf('<img data-astras-logo="true"');
+    const activeHeaderIdx = result.indexOf('<header><a href="/"');
+    const servicesIdx = result.indexOf('Services');
+    expect(logoIdx).toBeGreaterThan(activeHeaderIdx);
+    expect(logoIdx).toBeLessThan(servicesIdx);
+  });
+
   it('rejects non-raster or unsafe logo URIs', () => {
     expect(applyLogoToHtml(sampleHtml, 'javascript:alert(1)', 'Acme')).not.toContain(
       'data-astras-logo'
