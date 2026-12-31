@@ -3,11 +3,13 @@
 import React, { useEffect, useMemo } from 'react';
 import { FileText, X } from 'lucide-react';
 import { buildHighlightSegments } from '@/lib/agent/rag/citationHighlight';
+import { verifyAnswerClaimLevel } from '@/lib/agent/rag/citationVerifier';
 import type { RankedRagChunk } from '@/lib/agent/skills/ragEngine';
 
 interface RagCitationDrawerProps {
   open: boolean;
   query: string;
+  answer?: string;
   sources: RankedRagChunk[];
   selectedSourceId: number | null;
   onSelectSource: (id: number) => void;
@@ -17,6 +19,7 @@ interface RagCitationDrawerProps {
 export default function RagCitationDrawer({
   open,
   query,
+  answer,
   sources,
   selectedSourceId,
   onSelectSource,
@@ -25,6 +28,17 @@ export default function RagCitationDrawer({
   const activeChunk = useMemo(
     () => sources.find((s) => s.id === selectedSourceId) ?? sources[0] ?? null,
     [sources, selectedSourceId]
+  );
+
+  const claimReport = useMemo(
+    () =>
+      answer && sources.length > 0
+        ? verifyAnswerClaimLevel(
+            answer,
+            sources.map((s) => ({ id: s.id, text: s.text }))
+          )
+        : null,
+    [answer, sources]
   );
 
   const segments = useMemo(
@@ -135,17 +149,65 @@ export default function RagCitationDrawer({
 
           {activeChunk.matchedTerms.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#475569]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#475569] dark:text-[#9CBCC7]">
                 Retrieval Signals
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {activeChunk.matchedTerms.map((term) => (
                   <span
                     key={term}
-                    className="px-2 py-0.5 rounded-md border border-[#07212B]/10 bg-[#EFF5F7]/70 text-[10px] font-mono text-[#31525E]"
+                    className="px-2 py-0.5 rounded-md border border-[#07212B]/10 bg-[#EFF5F7]/70 dark:border-white/10 dark:bg-[#0F2D3A] text-[10px] font-mono text-[#31525E] dark:text-[#CBE0E7]"
                   >
                     {term}
                   </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {claimReport && claimReport.totalClaims > 0 && (
+            <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-cyan-700 dark:text-[#67E8F9]">
+                  Claim-Level Citation Audit
+                </p>
+                <span className="text-[10px] font-mono text-[#475569] dark:text-[#9CBCC7]">
+                  {claimReport.supportedClaims}/{claimReport.totalClaims} supported
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {claimReport.claims.slice(0, 6).map((c, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0F2D3A] space-y-1 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-mono text-[10px] font-semibold uppercase ${
+                          c.status === 'supported'
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : c.status === 'weak'
+                              ? 'text-cyan-700 dark:text-[#67E8F9]'
+                              : c.status === 'unsupported'
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : 'text-slate-500 dark:text-[#9CBCC7]'
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                      {c.citedSourceIds.length > 0 && (
+                        <span className="font-mono text-[10px] text-[#475569] dark:text-[#9CBCC7]">
+                          #{c.citedSourceIds.join(', #')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[#1E293B] dark:text-[#ECF6F9] line-clamp-2">{c.claim}</p>
+                    {c.reasons.length > 0 && (
+                      <p className="text-[10px] text-amber-800 dark:text-amber-300">
+                        {c.reasons[0]}
+                      </p>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>

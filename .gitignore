@@ -34,3 +34,13 @@ lint_output*.txt
 # Playwright artifacts
 /test-results/
 /playwright-report/
+
+# Terraform local state & caches (never commit state files)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars.local
+crash.log
+crash.*.log
+override.tf
+override.tf.json

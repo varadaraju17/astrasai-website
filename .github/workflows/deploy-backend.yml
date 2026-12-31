@@ -1,4 +1,4 @@
-name: Deploy Backend (Cloud Run)
+name: Deploy Backend (Cloud Run Canary)
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy FastAPI to Cloud Run
+    name: Canary Deploy FastAPI to Cloud Run
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -36,7 +36,7 @@ jobs:
         with:
           version: '596.0.1'
 
-      - name: Deploy to Cloud Run
+      - name: Deploy new revision with zero traffic (canary tag)
         run: |
           gcloud run deploy astrasai-backend \
             --source backend \
@@ -48,4 +48,50 @@ jobs:
             --min-instances 0 \
             --max-instances 5 \
             --concurrency 64 \
+            --no-traffic \
+            --tag canary \
+            --quiet
+
+      - name: Smoke-test canary /health before shifting traffic
+        run: |
+          CANARY_URL=$(gcloud run services describe astrasai-backend \
+            --project "${{ secrets.GCP_PROJECT_ID }}" \
+            --region "${{ secrets.CLOUD_RUN_REGION }}" \
+            --format=json | python3 -c "
+          import json, sys
+          svc = json.load(sys.stdin)
+          for t in svc.get('status', {}).get('traffic', []):
+              if t.get('tag') == 'canary' and t.get('url'):
+                  print(t['url'])
+                  break
+          ")
+
+          if [ -z "${CANARY_URL}" ]; then
+            echo "Could not resolve canary revision URL — keeping existing traffic untouched."
+            exit 1
+          fi
+
+          echo "Checking canary /health at ${CANARY_URL}/health"
+          OK=0
+          for attempt in 1 2 3; do
+            CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "${CANARY_URL}/health" || echo "000")
+            echo "Attempt ${attempt}: HTTP ${CODE}"
+            if [ "${CODE}" = "200" ]; then
+              OK=1
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "${OK}" -ne 1 ]; then
+            echo "Canary health check failed — live traffic remains on the previous healthy revision."
+            exit 1
+          fi
+
+      - name: Shift 100% traffic to verified canary revision
+        run: |
+          gcloud run services update-traffic astrasai-backend \
+            --project "${{ secrets.GCP_PROJECT_ID }}" \
+            --region "${{ secrets.CLOUD_RUN_REGION }}" \
+            --to-tags canary=100 \
             --quiet

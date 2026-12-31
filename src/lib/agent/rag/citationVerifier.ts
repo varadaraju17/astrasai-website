@@ -195,3 +195,238 @@ export function verifyAnswerCitations(
     unsupportedClaims: unsupportedClaims.slice(0, 5),
   };
 }
+
+export type ClaimSupportStatus = 'supported' | 'weak' | 'unsupported' | 'uncited';
+
+export interface ClaimVerificationItem {
+  claim: string;
+  citedSourceIds: number[];
+  invalidSourceIds: number[];
+  status: ClaimSupportStatus;
+  tokenOverlapPercent: number;
+  reasons: string[];
+}
+
+export interface ClaimVerificationReport {
+  totalClaims: number;
+  supportedClaims: number;
+  unsupportedClaimCount: number;
+  uncitedClaimCount: number;
+  supportedClaimRatio: number;
+  claims: ClaimVerificationItem[];
+}
+
+const CLAIM_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'that',
+  'this',
+  'with',
+  'from',
+  'have',
+  'has',
+  'are',
+  'was',
+  'were',
+  'will',
+  'can',
+  'may',
+  'not',
+  'but',
+  'its',
+  'our',
+  'your',
+  'their',
+  'about',
+  'into',
+  'also',
+  'only',
+  'more',
+  'than',
+  'source',
+  'sources',
+  'per',
+  'based',
+  'according',
+]);
+
+function extractContentTokens(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const clean = text.toLowerCase().replace(/[\[【]source\s*#?[\d,\s#]+[\]】]/gi, ' ');
+  for (const raw of clean.match(/[a-z0-9]{3,}/g) ?? []) {
+    if (!CLAIM_STOP_WORDS.has(raw)) tokens.add(raw);
+  }
+  return tokens;
+}
+
+function splitAnswerClaims(answer: string): string[] {
+  const withoutCode = answer.replace(/```[\s\S]*?```/g, '\n');
+  const lines = withoutCode
+    .split(/\r?\n+/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .filter((l) => l.length >= 18 && !l.startsWith('#') && !l.startsWith('|---'));
+
+  const claims: string[] = [];
+  for (const line of lines) {
+    const sentences = line
+      .split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 18);
+    if (sentences.length > 0) {
+      claims.push(...sentences);
+    } else {
+      claims.push(line);
+    }
+  }
+  return claims.slice(0, 20);
+}
+
+/**
+ * Claim-level citation verifier (deterministic, 0 LLM tokens).
+ * Checks EACH sentence/claim individually against ONLY the `[Source #N]` chunk(s)
+ * attached to that claim — catching cross-source citation mismatches where both
+ * Source #1 and #2 are valid, but a fact from #2 is misattributed to #1.
+ */
+export function verifyAnswerClaimLevel(
+  answer: string,
+  sources: Array<{ id: number; text: string }>
+): ClaimVerificationReport {
+  const sourceMap = new Map(sources.map((s) => [s.id, s.text]));
+  const rawClaims = splitAnswerClaims(answer);
+  if (rawClaims.length === 0) {
+    return {
+      totalClaims: 0,
+      supportedClaims: 0,
+      unsupportedClaimCount: 0,
+      uncitedClaimCount: 0,
+      supportedClaimRatio: 0,
+      claims: [],
+    };
+  }
+
+  const citeRe = /[\[【]Source\s*#?(\d+(?:\s*,\s*#?\d+)*)[\]】]/gi;
+  const claims: ClaimVerificationItem[] = rawClaims.map((claim) => {
+    const citedValid = new Set<number>();
+    const citedInvalid = new Set<number>();
+    let match: RegExpExecArray | null;
+    citeRe.lastIndex = 0;
+    while ((match = citeRe.exec(claim)) !== null) {
+      const ids = match[1]
+        .split(',')
+        .map((part) => Number(part.replace(/[^0-9]/g, '')))
+        .filter(Number.isInteger);
+      for (const id of ids) {
+        if (Number.isSafeInteger(id) && id > 0 && sourceMap.has(id)) citedValid.add(id);
+        else citedInvalid.add(id);
+      }
+    }
+
+    const claimTokens = extractContentTokens(claim);
+    const scopeText =
+      citedValid.size > 0
+        ? Array.from(citedValid)
+            .map((id) => sourceMap.get(id) ?? '')
+            .join('\n')
+        : '';
+    const scopeLower = scopeText.toLowerCase();
+
+    if (citedValid.size === 0 && citedInvalid.size === 0) {
+      return {
+        claim,
+        citedSourceIds: [],
+        invalidSourceIds: [],
+        status: 'uncited',
+        tokenOverlapPercent: 0,
+        reasons: ['No inline [Source #N] citation attached to this claim.'],
+      };
+    }
+
+    if (citedInvalid.size > 0 && citedValid.size === 0) {
+      return {
+        claim,
+        citedSourceIds: [],
+        invalidSourceIds: Array.from(citedInvalid).sort((a, b) => a - b),
+        status: 'unsupported',
+        tokenOverlapPercent: 0,
+        reasons: [`References non-existent source(s): #${Array.from(citedInvalid).join(', #')}`],
+      };
+    }
+
+    const reasons: string[] = [];
+    if (citedInvalid.size > 0) {
+      reasons.push(`Invalid citation ID(s): #${Array.from(citedInvalid).join(', #')}`);
+    }
+
+    // Strict factual token check scoped strictly to THIS claim's cited source(s)
+    const claimAmounts = extractAmounts(claim);
+    const scopeAmounts = extractAmounts(scopeLower);
+    let factMismatch = false;
+    for (const [key, rawToken] of claimAmounts) {
+      if (!scopeAmounts.has(key)) {
+        factMismatch = true;
+        reasons.push(`Amount/percent missing from cited source: ${rawToken}`);
+      }
+    }
+
+    const claimQuantities = extractQuantities(claim);
+    const scopeQuantities = extractQuantities(scopeLower);
+    for (const [key, rawToken] of claimQuantities) {
+      if (!scopeQuantities.has(key)) {
+        factMismatch = true;
+        reasons.push(`Quantity missing from cited source: ${rawToken}`);
+      }
+    }
+
+    const claimDates = Array.from(new Set(claim.match(DATE_RE) ?? []));
+    const scopeCompact = scopeLower.replace(/\s+/g, ' ');
+    for (const rawDate of claimDates) {
+      if (!scopeCompact.includes(rawDate.toLowerCase().replace(/\s+/g, ' ').trim())) {
+        factMismatch = true;
+        reasons.push(`Date missing from cited source: ${rawDate}`);
+      }
+    }
+
+    const sourceTokens = extractContentTokens(scopeText);
+    let overlapCount = 0;
+    for (const tok of claimTokens) {
+      if (sourceTokens.has(tok)) overlapCount += 1;
+    }
+    const overlapPct =
+      claimTokens.size > 0 ? Math.round((overlapCount / claimTokens.size) * 100) : 100;
+
+    let status: ClaimSupportStatus = 'supported';
+    if (factMismatch || citedInvalid.size > 0) {
+      status = 'unsupported';
+    } else if (overlapPct < 25) {
+      status = 'unsupported';
+      reasons.push(`Low lexical support in cited source (${overlapPct}% token overlap).`);
+    } else if (overlapPct < 45) {
+      status = 'weak';
+      reasons.push(`Partial lexical support in cited source (${overlapPct}% token overlap).`);
+    }
+
+    return {
+      claim,
+      citedSourceIds: Array.from(citedValid).sort((a, b) => a - b),
+      invalidSourceIds: Array.from(citedInvalid).sort((a, b) => a - b),
+      status,
+      tokenOverlapPercent: overlapPct,
+      reasons,
+    };
+  });
+
+  const supportedClaims = claims.filter((c) => c.status === 'supported').length;
+  const unsupportedClaimCount = claims.filter((c) => c.status === 'unsupported').length;
+  const uncitedClaimCount = claims.filter((c) => c.status === 'uncited').length;
+  const citedCount = claims.length - uncitedClaimCount;
+
+  return {
+    totalClaims: claims.length,
+    supportedClaims,
+    unsupportedClaimCount,
+    uncitedClaimCount,
+    supportedClaimRatio: citedCount > 0 ? Math.round((supportedClaims / citedCount) * 100) : 0,
+    claims,
+  };
+}

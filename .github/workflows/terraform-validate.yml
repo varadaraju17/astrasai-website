@@ -1,0 +1,44 @@
+name: Terraform Validate (Read-Only)
+
+on:
+  push:
+    branches: [main, staging]
+    paths:
+      - 'infra/terraform/**'
+  pull_request:
+    branches: [main, staging]
+    paths:
+      - 'infra/terraform/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format & Validate Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.11.x'
+
+      - name: Check formatting
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive
+
+      - name: Init (no backend, no credentials)
+        working-directory: infra/terraform
+        run: terraform init -backend=false
+
+      - name: Validate configuration
+        working-directory: infra/terraform
+        run: terraform validate

@@ -110,6 +110,59 @@ export interface RagChatThread {
 }
 
 const THREADS_KEY = 'astras-rag-threads-v1';
+const EVAL_CASES_KEY = 'astras-rag-eval-cases-v1';
+
+export interface StoredEvalCase {
+  id: string;
+  question: string;
+  expectedTerms: string[];
+  createdAt?: number;
+}
+
+export const DEFAULT_EVAL_CASES: StoredEvalCase[] = [
+  { id: 'c1', question: 'Summarize the key points', expectedTerms: [] },
+  { id: 'c2', question: 'What contact emails are listed?', expectedTerms: ['@'] },
+];
+
+export function loadRagEvalCases(): StoredEvalCase[] {
+  if (typeof window === 'undefined') return [...DEFAULT_EVAL_CASES];
+  try {
+    const raw = window.localStorage.getItem(EVAL_CASES_KEY);
+    if (!raw) return [...DEFAULT_EVAL_CASES];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [...DEFAULT_EVAL_CASES];
+    const valid = parsed.filter(
+      (c): c is StoredEvalCase =>
+        Boolean(c) &&
+        typeof c === 'object' &&
+        typeof (c as StoredEvalCase).id === 'string' &&
+        typeof (c as StoredEvalCase).question === 'string' &&
+        Array.isArray((c as StoredEvalCase).expectedTerms)
+    );
+    return valid.length > 0 ? valid.slice(0, 100) : [...DEFAULT_EVAL_CASES];
+  } catch {
+    return [...DEFAULT_EVAL_CASES];
+  }
+}
+
+export function saveRagEvalCases(cases: StoredEvalCase[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      EVAL_CASES_KEY,
+      JSON.stringify(
+        cases.slice(0, 100).map((c) => ({
+          id: c.id.slice(0, 80),
+          question: c.question.slice(0, 300),
+          expectedTerms: c.expectedTerms.slice(0, 12).map((t) => t.slice(0, 60)),
+          createdAt: c.createdAt ?? Date.now(),
+        }))
+      )
+    );
+  } catch {
+    // Gracefully skip if localStorage quota is full
+  }
+}
 
 export function loadRagThreads(): RagChatThread[] {
   if (typeof window === 'undefined') return [];

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { AlertCircle, Bot, Calendar, Check, Copy, MessageCircle, RefreshCw } from 'lucide-react';
 import type { ChatMessage } from '@/types';
+import { extractA2UiSegments } from '@/lib/ai/a2uiParser';
 import { shouldShowBookingCta } from '@/lib/ai/quoteIntent';
+import A2UiArtifactCard from '@/components/features/chat/A2UiArtifactCard';
 import MarkdownRenderer from '@/components/features/chat/MarkdownRenderer';
 
 export type ChatMessageItemModel = ChatMessage & {
@@ -96,7 +98,13 @@ export default function ChatMessageItem({
       </div>
       <div className="flex-1 min-w-0">
         {msg.content ? (
-          <MarkdownRenderer content={msg.content} />
+          extractA2UiSegments(msg.content).map((seg, segIdx) =>
+            seg.type === 'a2ui' ? (
+              <A2UiArtifactCard key={`a2ui-${segIdx}`} block={seg.block} />
+            ) : (
+              <MarkdownRenderer key={`md-${segIdx}`} content={seg.content} />
+            )
+          )
         ) : (
           <div className="flex items-center gap-1.5 py-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#18C4D8] animate-bounce [animation-delay:0ms]" />

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Astras AI Shield — Paste Guard",
+  "version": "1.0.0",
+  "description": "100% local zero-LLM Indian PII & secret redaction before pasting into AI chat tools. Zero network calls.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*"
+  ],
+  "action": {
+    "default_title": "Astras AI Shield Paste Guard",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

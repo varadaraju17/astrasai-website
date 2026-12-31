@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "astras-ai-main"
+    "default": "astras-ai-main",
+    "staging": "astras-ai-staging"
   }
 }

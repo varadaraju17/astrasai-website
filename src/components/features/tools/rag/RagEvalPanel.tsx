@@ -3,18 +3,34 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Play, Plus, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { runGoldenEvaluation, type GoldenEvalCase } from '@/lib/agent/rag/evalRunner';
+import { DEFAULT_EVAL_CASES, loadRagEvalCases, saveRagEvalCases } from '@/lib/agent/rag/localStore';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import type { RagChunk } from '@/lib/agent/skills/ragEngine';
 
 interface RagEvalPanelProps {
   chunks: RagChunk[];
+  cases?: GoldenEvalCase[];
+  onCasesChange?: (next: GoldenEvalCase[]) => void;
 }
 
-export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
-  const [cases, setCases] = useState<GoldenEvalCase[]>([
-    { id: 'c1', question: 'Summarize the key points', expectedTerms: [] },
-    { id: 'c2', question: 'What contact emails are listed?', expectedTerms: ['@'] },
-  ]);
+export default function RagEvalPanel({
+  chunks,
+  cases: externalCases,
+  onCasesChange,
+}: RagEvalPanelProps) {
+  const [internalCases, setInternalCases] = useState<GoldenEvalCase[]>(() =>
+    typeof window !== 'undefined' ? loadRagEvalCases() : [...DEFAULT_EVAL_CASES]
+  );
+  const cases = externalCases ?? internalCases;
+  const updateCases = (updater: (prev: GoldenEvalCase[]) => GoldenEvalCase[]) => {
+    const next = updater(cases);
+    if (onCasesChange) {
+      onCasesChange(next);
+    } else {
+      setInternalCases(next);
+      saveRagEvalCases(next);
+    }
+  };
   const [qDraft, setQDraft] = useState('');
   const [termsDraft, setTermsDraft] = useState('');
   const [report, setReport] = useState<ReturnType<typeof runGoldenEvaluation> | null>(null);
@@ -28,7 +44,7 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
 
   const addCase = () => {
     if (!qDraft.trim()) return;
-    setCases((prev) => [
+    updateCases((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
@@ -158,7 +174,7 @@ export default function RagEvalPanel({ chunks }: RagEvalPanelProps) {
               <button
                 type="button"
                 aria-label={`Delete test case ${tc.question}`}
-                onClick={() => setCases((prev) => prev.filter((c) => c.id !== tc.id))}
+                onClick={() => updateCases((prev) => prev.filter((c) => c.id !== tc.id))}
                 className="p-1 text-[#475569] hover:text-rose-700 dark:text-[#9CBCC7] dark:hover:text-rose-300"
               >
                 <Trash2 className="w-3.5 h-3.5" />

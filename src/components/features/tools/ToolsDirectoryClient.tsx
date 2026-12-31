@@ -120,6 +120,13 @@ const STUDIO_ITEMS: StudioItem[] = [
     desc: 'Detect and redact Aadhaar, PAN, GSTIN, UPI, phones, emails, OTPs & keys locally.',
     kind: 'evidence',
   },
+  {
+    name: 'DPDP Readiness Check',
+    category: 'Audits',
+    href: '/tools/dpdp-readiness',
+    desc: 'Browser-local DPDP Rules 2025 checklist ahead of the May 13, 2027 deadline.',
+    kind: 'evidence',
+  },
 ];
 
 const CATEGORIES: StudioCategory[] = ['All', 'Knowledge', 'Creative', 'Audits'];

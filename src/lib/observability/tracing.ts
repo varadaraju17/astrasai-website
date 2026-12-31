@@ -46,6 +46,8 @@ export interface ActiveSpan {
 const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i;
 const SENSITIVE_ATTR_RE =
   /(?:key|secret|token|password|passwd|auth|cookie|email|phone|prompt|content|body|message|credential)/i;
+const SAFE_NUMERIC_METRIC_RE =
+  /^(?:promptTokens|completionTokens|totalTokens|inputTokens|outputTokens|llm\.token_count\.(?:prompt|completion|total))$/;
 
 const MAX_RECENT_SPANS = 200;
 const recentSpans: TraceSpanRecord[] = [];
@@ -69,7 +71,9 @@ function redactAttributes(
   if (!input) return {};
   const clean: Record<string, SpanAttributeValue> = {};
   for (const [k, v] of Object.entries(input)) {
-    if (SENSITIVE_ATTR_RE.test(k)) {
+    if (SAFE_NUMERIC_METRIC_RE.test(k) && typeof v === 'number' && Number.isFinite(v)) {
+      clean[k] = v;
+    } else if (SENSITIVE_ATTR_RE.test(k)) {
       clean[k] = '[REDACTED]';
     } else if (typeof v === 'string' && v.length > 160) {
       clean[k] = `${v.slice(0, 157)}...`;

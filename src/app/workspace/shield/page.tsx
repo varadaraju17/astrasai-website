@@ -85,6 +85,12 @@ export default function WorkspaceShieldPage() {
             Open Local PII Playground <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
+            href="/tools/dpdp-readiness"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-[#07212B] dark:border-white/15 dark:bg-[#0B232E] dark:text-[#ECF6F9] text-sm font-semibold"
+          >
+            DPDP Readiness Check
+          </Link>
+          <Link
             href="/workspace/shield/governance"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-[#07212B] dark:border-white/15 dark:bg-[#0B232E] dark:text-[#ECF6F9] text-sm font-semibold"
           >

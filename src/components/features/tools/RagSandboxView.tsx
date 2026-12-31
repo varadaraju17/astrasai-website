@@ -31,13 +31,18 @@ import {
 } from '@/lib/agent/rag/citationVerifier';
 import {
   clearLocalLibrary,
+  DEFAULT_EVAL_CASES,
   loadLocalLibrary,
+  loadRagEvalCases,
   loadRagThreads,
   saveLocalLibrary,
+  saveRagEvalCases,
   saveRagThreads,
   type RagChatThread,
   type RagLibraryDoc,
 } from '@/lib/agent/rag/localStore';
+import type { GoldenEvalCase } from '@/lib/agent/rag/evalRunner';
+import { runAgenticRetrieval } from '@/lib/agent/rag/agenticRag';
 import { buildParentChildChunks } from '@/lib/agent/rag/parentChild';
 import { redactPiiText, scanForPromptInjection } from '@/lib/agent/rag/piiGuard';
 import { rewriteFollowUpQuery } from '@/lib/agent/rag/queryRewriter';
@@ -51,7 +56,6 @@ import {
 import { ensureChunkVectors, rankByVectorSimilarity } from '@/lib/agent/rag/vectorClient';
 import {
   chunkKnowledgeText,
-  retrieveChunksForQuery,
   sampleRepresentativeChunks,
   type RagChunk,
   type RankedRagChunk,
@@ -122,6 +126,38 @@ export default function RagSandboxView() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<RagMessage[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [savedEvalId, setSavedEvalId] = useState<string | null>(null);
+  const [evalCases, setEvalCases] = useState<GoldenEvalCase[]>(() =>
+    typeof window !== 'undefined' ? loadRagEvalCases() : [...DEFAULT_EVAL_CASES]
+  );
+
+  const handleEvalCasesChange = (next: GoldenEvalCase[]) => {
+    setEvalCases(next);
+    saveRagEvalCases(next);
+  };
+
+  const handleSaveMessageToEval = (m: RagMessage) => {
+    const question = (m.queryContext || '').trim();
+    if (!question) return;
+    const extractedTerms = Array.from(
+      new Set(
+        (m.sources ?? [])
+          .flatMap((s) => s.matchedTerms ?? [])
+          .map((t) => t.trim().toLowerCase())
+          .filter((t) => t.length >= 2)
+      )
+    ).slice(0, 6);
+    handleEvalCasesChange([
+      {
+        id: crypto.randomUUID(),
+        question,
+        expectedTerms: extractedTerms,
+      },
+      ...evalCases.filter((c) => c.question.toLowerCase() !== question.toLowerCase()),
+    ]);
+    setSavedEvalId(m.id);
+    window.setTimeout(() => setSavedEvalId((prev) => (prev === m.id ? null : prev)), 2000);
+  };
 
   const [pendingImage, setPendingImage] = useState<File | null>(null);
   const [pendingImageUrl, setPendingImageUrl] = useState('');
@@ -130,9 +166,10 @@ export default function RagSandboxView() {
   const [drawerState, setDrawerState] = useState<{
     open: boolean;
     query: string;
+    answer?: string;
     sources: RankedRagChunk[];
     sourceId: number | null;
-  }>({ open: false, query: '', sources: [], sourceId: null });
+  }>({ open: false, query: '', answer: undefined, sources: [], sourceId: null });
 
   // Hydrate saved local IndexedDB library & chat history once on mount
   useEffect(() => {
@@ -488,8 +525,19 @@ export default function RagSandboxView() {
     }
   };
 
-  const openCitation = (query: string, sources: RankedRagChunk[], sourceId: number | null) => {
-    setDrawerState({ open: true, query, sources, sourceId: sourceId ?? sources[0]?.id ?? null });
+  const openCitation = (
+    query: string,
+    sources: RankedRagChunk[],
+    sourceId: number | null,
+    answer?: string
+  ) => {
+    setDrawerState({
+      open: true,
+      query,
+      answer,
+      sources,
+      sourceId: sourceId ?? sources[0]?.id ?? null,
+    });
   };
 
   const stopGenerating = () => {
@@ -574,7 +622,11 @@ export default function RagSandboxView() {
       }
     }
 
-    const retrieval = retrieveChunksForQuery(chunks, rewritten, 8);
+    const retrieval = runAgenticRetrieval(chunks, rewritten, {
+      topK: 8,
+      maxHops: 3,
+      useContextual: true,
+    });
     let rrfUsed = false;
     let fusedCandidates: RankedRagChunk[] = retrieval.chunks.slice(0, 5);
 
@@ -1140,7 +1192,11 @@ export default function RagSandboxView() {
 
             {activeTab === 'eval' ? (
               <div className="flex-1 overflow-y-auto">
-                <RagEvalPanel chunks={chunks} />
+                <RagEvalPanel
+                  chunks={chunks}
+                  cases={evalCases}
+                  onCasesChange={handleEvalCasesChange}
+                />
               </div>
             ) : activeTab === 'deploy' ? (
               <div className="flex-1 overflow-y-auto">
@@ -1308,7 +1364,12 @@ export default function RagSandboxView() {
                                 <RagAnswerContent
                                   content={m.content}
                                   onCitationClick={(srcId) =>
-                                    openCitation(m.queryContext || '', m.sources || [], srcId)
+                                    openCitation(
+                                      m.queryContext || '',
+                                      m.sources || [],
+                                      srcId,
+                                      m.content
+                                    )
                                   }
                                 />
                               ) : (
@@ -1341,7 +1402,7 @@ export default function RagSandboxView() {
                                     m.verification.status === 'verified'
                                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200'
                                       : m.verification.status === 'partial'
-                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/30 dark:bg-[#22D3EE]/12 dark:text-[#67E8F9]'
+                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/30 dark:bg-[#22D3EE]/15 dark:text-[#67E8F9]'
                                         : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200'
                                   }`}
                                 >
@@ -1357,13 +1418,34 @@ export default function RagSandboxView() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    openCitation(m.queryContext || '', m.sources || [], null)
+                                    openCitation(
+                                      m.queryContext || '',
+                                      m.sources || [],
+                                      null,
+                                      m.content
+                                    )
                                   }
                                   className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 dark:text-[#9CBCC7] dark:hover:text-[#67E8F9] transition-colors"
                                 >
                                   <FileText className="w-3 h-3 text-cyan-700 dark:text-[#22D3EE]" />
                                   Inspect {m.sources.length} source
                                   {m.sources.length === 1 ? '' : 's'}
+                                </button>
+                              )}
+                              {m.queryContext && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveMessageToEval(m)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border border-slate-200 bg-slate-50 text-[#475569] hover:border-cyan-300 hover:text-cyan-800 dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#9CBCC7] dark:hover:border-[#22D3EE]/40 dark:hover:text-[#67E8F9] transition-colors"
+                                >
+                                  {savedEvalId === m.id ? (
+                                    <>
+                                      <Check className="w-3 h-3 text-emerald-500" />
+                                      Saved to Eval
+                                    </>
+                                  ) : (
+                                    'Save to Eval'
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -1464,6 +1546,7 @@ export default function RagSandboxView() {
       <RagCitationDrawer
         open={drawerState.open}
         query={drawerState.query}
+        answer={drawerState.answer}
         sources={drawerState.sources}
         selectedSourceId={drawerState.sourceId}
         onSelectSource={(id) => setDrawerState((prev) => ({ ...prev, sourceId: id }))}

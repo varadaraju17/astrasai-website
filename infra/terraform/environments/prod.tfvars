@@ -1,0 +1,13 @@
+project_id            = "astras-ai-main"
+region                = "asia-south1"
+environment           = "prod"
+service_name          = "astrasai-backend"
+artifact_repo_id      = "cloud-run-source-deploy"
+deployer_sa_id        = "astrasai-ci-deployer"
+memory                = "512Mi"
+cpu                   = "1"
+min_instances         = 0
+max_instances         = 5
+concurrency           = 64
+timeout_seconds       = 60
+allow_unauthenticated = true

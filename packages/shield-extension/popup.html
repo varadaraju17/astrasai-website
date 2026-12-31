@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Astras AI Shield</title>
+    <style>
+      body {
+        width: 280px;
+        margin: 0;
+        padding: 14px;
+        background: #06161d;
+        color: #ecf6f9;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .title { font-size: 14px; font-weight: 700; margin: 0 0 4px; color: #22d3ee; }
+      .sub { font-size: 11px; color: #9cbcc7; margin: 0 0 12px; line-height: 1.4; }
+      .modes { display: flex; gap: 6px; margin-bottom: 12px; }
+      button {
+        flex: 1;
+        padding: 7px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #0b232e;
+        color: #cbe0e7;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.active {
+        background: #22d3ee;
+        color: #06161d;
+        border-color: #22d3ee;
+      }
+      .stat {
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #0b232e;
+        font-size: 11px;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .note { font-size: 10px; color: #8fb0bc; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <p class="title">Astras AI Shield</p>
+    <p class="sub">Local paste guard for ChatGPT, Claude &amp; Gemini.</p>
+    <div class="modes" role="group" aria-label="Protection mode">
+      <button type="button" data-mode="redact">Auto-Redact</button>
+      <button type="button" data-mode="warn">Warn Only</button>
+      <button type="button" data-mode="off">Off</button>
+    </div>
+    <div class="stat">
+      <span>Items redacted (counts only)</span>
+      <strong id="count">0</strong>
+    </div>
+    <p class="note">
+      100% local in your browser. Zero network calls, zero LLM tokens, no clipboard text stored.
+    </p>
+    <script src="popup.js"></script>
+  </body>
+</html>
