@@ -15,8 +15,10 @@ import { checkRateLimit } from '@/lib/security/rateLimit';
 import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { getSystemSettings, isFeatureEnabled } from '@/lib/system/settings';
 
+import { qualityEvalCaseSchema, runQualityEvaluationSuite } from '@/lib/v5/evalQuality';
+
 const evalRunSchema = z.object({
-  mode: z.enum(['rag', 'security', 'both']).default('both'),
+  mode: z.enum(['rag', 'security', 'both', 'quality']).default('both'),
   documentText: z.string().max(50_000).optional(),
   cases: z
     .array(
@@ -27,6 +29,17 @@ const evalRunSchema = z.object({
       })
     )
     .max(20)
+    .optional(),
+  qualityCases: z.array(qualityEvalCaseSchema).max(25).optional(),
+  candidateAnswers: z
+    .record(
+      z.string().min(1).max(60),
+      z.object({
+        answer: z.string().max(4_000),
+        citedSourceIds: z.array(z.string().max(120)).max(10).optional(),
+        abstained: z.boolean().optional(),
+      })
+    )
     .optional(),
 });
 
@@ -80,11 +93,17 @@ export async function POST(req: Request) {
   const securityReport =
     parsed.data.mode === 'security' || parsed.data.mode === 'both' ? runRedTeamSuite() : undefined;
 
+  const qualityReport =
+    parsed.data.qualityCases && parsed.data.qualityCases.length > 0
+      ? runQualityEvaluationSuite(parsed.data.qualityCases, parsed.data.candidateAnswers ?? {})
+      : undefined;
+
   return NextResponse.json(
     {
       tokensUsed: 0,
       ragReport,
       securityReport,
+      qualityReport,
       evaluatedAt: new Date().toISOString(),
     },
     { headers: { 'Cache-Control': 'no-store' } }

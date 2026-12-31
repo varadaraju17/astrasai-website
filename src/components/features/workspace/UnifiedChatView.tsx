@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Archive,
   Brain,
@@ -9,6 +9,7 @@ import {
   FolderPlus,
   MessageSquare,
   Pencil,
+  Pin,
   Plus,
   Search,
   ShieldCheck,
@@ -120,6 +121,53 @@ export function filterConversationsByQuery(
   });
 }
 
+export function sortPinnedConversations(
+  conversations: readonly ConversationRecord[],
+  pinnedIds: readonly string[]
+): ConversationRecord[] {
+  if (pinnedIds.length === 0) return [...conversations];
+  const pinnedSet = new Set(pinnedIds);
+  const pinned: ConversationRecord[] = [];
+  const rest: ConversationRecord[] = [];
+  for (const conv of conversations) {
+    if (pinnedSet.has(conv.id)) pinned.push(conv);
+    else rest.push(conv);
+  }
+  return [...pinned, ...rest];
+}
+
+const PINNED_KEY = 'astras-pinned-conversations';
+const pinnedListeners = new Set<() => void>();
+
+function subscribePinned(listener: () => void): () => void {
+  pinnedListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PINNED_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    pinnedListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getPinnedSnapshotRaw(): string {
+  try {
+    return window.localStorage.getItem(PINNED_KEY) || '[]';
+  } catch {
+    return '[]';
+  }
+}
+
+function parsePinnedIds(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function createLocalMessage(
   params: Omit<UnifiedChatMessage, 'id' | 'createdAt'>
 ): UnifiedChatMessage {
@@ -165,6 +213,10 @@ export function UnifiedChatView() {
   const [archivedConvIds, setArchivedConvIds] = useState<string[]>([]);
   const [renamingConvId, setRenamingConvId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
+  const [messageSearch, setMessageSearch] = useState('');
+  const pinnedRaw = useSyncExternalStore(subscribePinned, getPinnedSnapshotRaw, () => '[]');
+  const pinnedConvIds = useMemo(() => parsePinnedIds(pinnedRaw), [pinnedRaw]);
 
   const [memoryDraft, setMemoryDraft] = useState('');
   const [memoryConsent, setMemoryConsent] = useState(false);
@@ -190,8 +242,12 @@ export function UnifiedChatView() {
     [conversations, activeConvId]
   );
   const visibleConversations = useMemo(
-    () => filterConversationsByQuery(conversations, conversationSearch, archivedConvIds),
-    [conversations, conversationSearch, archivedConvIds]
+    () =>
+      sortPinnedConversations(
+        filterConversationsByQuery(conversations, conversationSearch, archivedConvIds),
+        pinnedConvIds
+      ),
+    [conversations, conversationSearch, archivedConvIds, pinnedConvIds]
   );
 
   useEffect(() => {
@@ -521,6 +577,28 @@ export function UnifiedChatView() {
         return;
       }
     }
+  }
+
+  function handleTogglePin(convId: string) {
+    const current = parsePinnedIds(getPinnedSnapshotRaw());
+    const next = current.includes(convId)
+      ? current.filter((id) => id !== convId)
+      : [convId, ...current].slice(0, 20);
+    try {
+      window.localStorage.setItem(PINNED_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
+    pinnedListeners.forEach((listener) => listener());
+  }
+
+  function handleEditAndResend(userIndex: number, newContent: string) {
+    if (isGenerating) return;
+    const trimmed = newContent.trim();
+    if (!trimmed) return;
+    setMessages((prev) => prev.slice(0, userIndex));
+    setMessageSearch('');
+    void runPrompt(trimmed);
   }
 
   async function handleCopy(id: string, text: string) {
@@ -858,6 +936,7 @@ export function UnifiedChatView() {
               visibleConversations.map((conv) => {
                 const selected = conv.id === activeConvId;
                 const isRenaming = renamingConvId === conv.id;
+                const isPinned = pinnedConvIds.includes(conv.id);
                 return (
                   <div
                     key={conv.id}
@@ -914,11 +993,26 @@ export function UnifiedChatView() {
                         <button
                           type="button"
                           onClick={() => selectConversation(conv.id)}
-                          className="min-w-0 flex-1 truncate text-left"
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                         >
-                          {conv.title}
+                          {isPinned && (
+                            <Pin aria-label="Pinned" className="h-3 w-3 shrink-0 text-[#0C7C92]" />
+                          )}
+                          <span className="truncate">{conv.title}</span>
                         </button>
                         <div className="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(conv.id)}
+                            aria-pressed={isPinned}
+                            aria-label={`${isPinned ? 'Unpin' : 'Pin'} conversation ${conv.title}`}
+                            title={isPinned ? 'Unpin' : 'Pin'}
+                            className={`rounded p-1 hover:text-[#0C7C92] ${
+                              isPinned ? 'text-[#0C7C92]' : 'text-[#4B6470]'
+                            }`}
+                          >
+                            <Pin className="h-3 w-3" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleStartRename(conv)}
@@ -1049,6 +1143,21 @@ export function UnifiedChatView() {
 
             <button
               type="button"
+              onClick={() => {
+                setShowMessageSearch((v) => !v);
+                if (showMessageSearch) setMessageSearch('');
+              }}
+              disabled={messages.length === 0}
+              aria-expanded={showMessageSearch}
+              aria-label="Search messages in conversation"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-2.5 py-1.5 text-xs font-medium text-[#07212B] hover:bg-[#EDF4F6] disabled:opacity-50 dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#EDF6F8]"
+            >
+              <Search className="h-3.5 w-3.5 text-[#0C7C92]" />
+              Find
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowMemoryDrawer(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#07212B]/15 bg-[#F7FAFB] px-2.5 py-1.5 text-xs font-medium text-[#07212B] hover:bg-[#EDF4F6] dark:border-white/15 dark:bg-[#0D2A36] dark:text-[#EDF6F8]"
             >
@@ -1068,6 +1177,47 @@ export function UnifiedChatView() {
           </div>
         </header>
 
+        {showMessageSearch && (
+          <div className="flex items-center gap-2 border-b border-[#07212B]/10 bg-[#F7FAFB] px-4 py-2 dark:border-white/10 dark:bg-[#0B222C]">
+            <Search className="h-3.5 w-3.5 shrink-0 text-[#0C7C92]" />
+            <input
+              type="search"
+              value={messageSearch}
+              onChange={(e) => setMessageSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setMessageSearch('');
+                  setShowMessageSearch(false);
+                }
+              }}
+              placeholder="Search messages in this thread…"
+              aria-label="Search messages in this thread"
+              autoFocus
+              className="min-w-0 flex-1 bg-transparent text-xs text-[#07212B] placeholder:text-[#4B6470] focus:outline-none dark:text-white dark:placeholder:text-[#A9C2CA]"
+            />
+            {messageSearch && (
+              <button
+                type="button"
+                onClick={() => setMessageSearch('')}
+                className="rounded px-2 py-0.5 text-[11px] font-medium text-[#4B6470] hover:bg-[#EDF4F6] dark:text-[#A9C2CA]"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMessageSearch('');
+                setShowMessageSearch(false);
+              }}
+              aria-label="Close message search"
+              className="rounded p-1 text-[#4B6470] hover:text-[#07212B] dark:text-[#A9C2CA]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {authNotice && (
           <div className="border-b border-[#C97A1B]/25 bg-[#C97A1B]/10 px-4 py-2 text-xs text-[#9A5B10]">
             {authNotice}
@@ -1085,9 +1235,11 @@ export function UnifiedChatView() {
           mode={mode}
           copiedId={copiedId}
           isGenerating={isGenerating}
+          searchQuery={messageSearch}
           streamEndRef={streamEndRef}
           onCopy={(id, content) => void handleCopy(id, content)}
           onRetry={handleRetry}
+          onEditAndResend={handleEditAndResend}
           onDraftMemory={(snippet) => {
             setMemoryDraft(snippet);
             setMemoryConsent(false);

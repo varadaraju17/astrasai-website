@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Database, MessageSquare, Workflow } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
+import { WorkspaceHomeDashboard } from '@/components/features/workspace/WorkspaceHomeDashboard';
 import { WORKSPACE_NAV_GROUPS } from '@/data/workspaceNavData';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
 
@@ -68,6 +69,8 @@ export default function WorkspacePage() {
           </li>
         ))}
       </ul>
+
+      <WorkspaceHomeDashboard />
 
       <section
         id="module-status"

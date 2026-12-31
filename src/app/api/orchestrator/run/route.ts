@@ -101,6 +101,44 @@ export async function POST(req: Request) {
     signal: req.signal,
   });
 
+  // Index standalone orchestrator runs into the unified Activity Center feed (best-effort).
+  try {
+    const { createWorkflowRun } = await import('@/lib/v4/workflowStore');
+    const slug = parsed.data.agent.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+    const mappedStatus =
+      result.status === 'completed' ||
+      result.status === 'awaiting_approval' ||
+      result.status === 'cancelled' ||
+      result.status === 'failed'
+        ? result.status
+        : 'failed';
+    await createWorkflowRun({
+      workflowId: `agent-${slug || 'custom'}`,
+      ownerUid: auth.user.uid,
+      workspaceId: parsed.data.workspaceId,
+      status: mappedStatus,
+      completedNodeIds: result.steps.map((s) => `${s.role}-${s.step}`),
+      currentStep: result.steps.length,
+      checkpointState: {
+        kind: 'agent',
+        agentName: parsed.data.agent.name,
+        mode: parsed.data.mode,
+        orchestratorRunId: result.runId,
+        originalStatus: result.status,
+        provider: result.provider,
+        modelId: result.modelId,
+        totalTokensUsed: result.totalTokensUsed,
+        actualCostUsd: 0,
+      },
+    });
+  } catch {
+    // Never fail an agent execution solely because activity indexing is unavailable.
+  }
+
   const httpStatus = result.status === 'failed' ? 503 : 200;
   return NextResponse.json(result, {
     status: httpStatus,

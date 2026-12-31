@@ -427,6 +427,20 @@ export async function POST(req: Request) {
         ? 'I want to make sure you get accurate details rather than guessing. Please share your email or WhatsApp and a team member will verify and reply directly.'
         : rawAnswer;
 
+    if (verification.status !== 'verified') {
+      void db
+        .collection('rag_unanswered')
+        .add({
+          widgetId: parsed.data.widgetId,
+          workspaceId,
+          userId: ownerUid,
+          question: sanitizedQuestion.slice(0, 400),
+          verificationStatus: verification.status,
+          createdAt: FieldValue.serverTimestamp(),
+        })
+        .catch(() => {});
+    }
+
     return NextResponse.json(
       {
         answer: safeAnswer,
