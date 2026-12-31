@@ -98,4 +98,41 @@ export const WORKSPACE_QUICK_LINKS: readonly {
     href: '/workspace/support',
     hint: 'Widgets & FAQ gaps',
   },
+  { id: 'prompts', label: 'Prompt Library', href: '/workspace/prompts', hint: 'Shared templates' },
+  {
+    id: 'multilingual',
+    label: 'Multilingual',
+    href: '/workspace/multilingual',
+    hint: 'EN/HI/KN/TE/TA',
+  },
+  {
+    id: 'spreadsheet',
+    label: 'Spreadsheet Analyst',
+    href: '/workspace/spreadsheet',
+    hint: '0-token CSV math',
+  },
+  {
+    id: 'canvas',
+    label: 'Artifact Canvas',
+    href: '/workspace/canvas',
+    hint: 'Undo & versions',
+  },
+  {
+    id: 'research',
+    label: 'Deep Research',
+    href: '/workspace/research',
+    hint: 'Conflict check',
+  },
+  {
+    id: 'automations',
+    label: 'Automations & Sync',
+    href: '/workspace/automations',
+    hint: 'Cron & connectors',
+  },
+  {
+    id: 'portal-billing',
+    label: 'Portal & Plans',
+    href: '/workspace/portal-billing',
+    hint: 'White-label preview',
+  },
 ];
