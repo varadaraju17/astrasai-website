@@ -71,11 +71,12 @@ Target: `https://astrasai-website-git-staging-varadaraju-n-ys-projects.vercel.ap
   - `[200] GET /api/observability/snapshot`
   - `[405] GET /api/mcp (expect 405)`
   - `[200] POST /api/mcp tools/list`
-- **Firestore Composite Indexes:** Deployed to both `astras-ai-staging` and `astras-ai-main` (`6/7` `READY`; `rag_workspaces` `['enterpriseWorkspaceId', 'updatedAt', '__name__']` was `CREATING` — confirm `READY` before merging `staging` → `main`).
+- **Firestore Composite Indexes:** **7/7 `READY`** on both `astras-ai-staging` and `astras-ai-main` (re-verified via `gcloud firestore indexes composite list` on 2026-12-31, including `rag_workspaces` `['enterpriseWorkspaceId', 'updatedAt', '__name__']`).
 
 ### D. Remaining Operator / Live Checks Before Any `main` Merge
 
-1. **Multi-role RBAC & cross-tenant acceptance** (`editor` / `viewer` / `non-member` negative checks) — the `38/38` authenticated smoke above passed with one signed-in account. Verify separate non-admin/non-member accounts cannot read/mutate another workspace's chats, RAG docs, or approvals.
-2. **Confirm `rag_workspaces` composite index is `READY`** on both `astras-ai-staging` and `astras-ai-main`.
-3. **Low-token reasoning note:** Ensure reasoning models (`openai/gpt-oss-20b`, `openrouter/free`) receive sufficient `max_tokens` headroom, or prefer Cloudflare `llama-3.1-8b` / Gemini `3.1-flash-lite` for short responses.
-4. **Production release order** (`main` untouched): review `deploy-firestore.yml` & `deploy-backend.yml` (add `--no-traffic` canary option if desired), confirm Pillow `13.0.0` `CVE-2026-137940` exception, and verify CI passes on the final pushed `staging` SHA.
+1. **Multi-role RBAC & cross-tenant acceptance:**
+   - **Verified live (`editor`):** Recorded in `docs/v4.2/STAGING_EDITOR_RBAC_RESULT.json` (`2026-12-29T15:44:45Z`, `astras-ai-staging`): `POST /api/workflows/defs` → `201`, `POST /api/approvals/{runId}/decision` (with `workflow_studio` temporarily enabled and restored) → `403` (`"Admin or owner role required to approve gated actions."`).
+   - **Still pending (`owner` / `admin` / `viewer` / `non-member`):** `.env.staging.local` contains email addresses for those accounts but only `STAGING_EDITOR_PASSWORD` is configured, so negative/positive live runs for `viewer`, `non-member`, `owner`, and `admin` still require interactive browser sign-in via `node scripts/staging-smoke.mjs` or isolated staging-only credentials.
+2. **Low-token reasoning note:** Ensure reasoning models (`openai/gpt-oss-20b`, `openrouter/free`) receive sufficient `max_tokens` headroom, or prefer Cloudflare `llama-3.1-8b` / Gemini `3.1-flash-lite` for short responses.
+3. **Production release order** (`main` untouched): review `deploy-firestore.yml` & `deploy-backend.yml` (zero-traffic canary configured), confirm Pillow `13.0.0` `CVE-2026-137940` exception, and verify CI passes on the final pushed `staging` SHA.

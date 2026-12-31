@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { runOrchestratedTask } from '@/lib/agent/orchestrator/engine';
+import { runOrchestratedReactTask } from '@/lib/agent/orchestrator/reactMode';
 import { orchestratorRunRequestSchema } from '@/lib/agent/orchestrator/types';
 import {
   forbiddenOriginResponse,
@@ -83,7 +84,8 @@ export async function POST(req: Request) {
     forceConfidential = summary.workspace.quota.confidentialOnly;
   }
 
-  const result = await runOrchestratedTask({
+  const runner = parsed.data.mode === 'react' ? runOrchestratedReactTask : runOrchestratedTask;
+  const result = await runner({
     requestId: getRequestId(req),
     userId: auth.user.uid,
     workspaceId: parsed.data.workspaceId,

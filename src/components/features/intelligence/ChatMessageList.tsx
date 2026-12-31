@@ -2,7 +2,9 @@
 
 import React from 'react';
 import { BookmarkPlus, Check, Copy, RotateCcw } from 'lucide-react';
+import A2UiArtifactCard from '@/components/features/chat/A2UiArtifactCard';
 import type { ChatMode, UnifiedChatMessage } from '@/components/features/workspace/UnifiedChatView';
+import { extractA2UiSegments } from '@/lib/ai/a2uiParser';
 
 export function ChatMessageList({
   messages,
@@ -62,7 +64,22 @@ export function ChatMessageList({
                       <span className="font-mono text-[10px]">{msg.modelId}</span>
                     )}
                   </div>
-                  <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                  {isUser || msg.isError ? (
+                    <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                  ) : (
+                    extractA2UiSegments(msg.content).map((seg, segIdx) =>
+                      seg.type === 'a2ui' ? (
+                        <A2UiArtifactCard key={`${msg.id}-a2ui-${segIdx}`} block={seg.block} />
+                      ) : (
+                        <p
+                          key={`${msg.id}-txt-${segIdx}`}
+                          className="whitespace-pre-wrap break-words"
+                        >
+                          {seg.content}
+                        </p>
+                      )
+                    )
+                  )}
                 </div>
 
                 {!isUser && (

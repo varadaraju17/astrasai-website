@@ -82,4 +82,5 @@ export const orchestratorRunRequestSchema = z.object({
   suppliedCsv: z.string().max(60_000).optional(),
   resumeRunId: z.string().uuid().optional(),
   approvalDecision: z.enum(['approved', 'rejected']).optional(),
+  mode: z.enum(['pipeline', 'react']).optional().default('pipeline'),
 });

@@ -1,5 +1,16 @@
-import { executeRegisteredTool, getRegisteredTool } from '@/lib/agent/tools/registry';
+import {
+  executeRegisteredTool,
+  getRegisteredTool,
+  listRegisteredTools,
+} from '@/lib/agent/tools/registry';
 import type { ToolExecutionContext } from '@/lib/agent/tools/types';
+import {
+  buildGeminiFunctionDeclarations,
+  buildOpenAiTools,
+  parseToolCallsFromResponse,
+  type GeminiFunctionDeclaration,
+  type OpenAiToolSpec,
+} from '@/lib/ai/nativeToolCalling';
 
 export interface ReactStepDecision {
   thought: string;
@@ -38,6 +49,49 @@ export interface ReactLoopResult {
 
 const MAX_ALLOWED_STEPS = 6;
 const MAX_ALLOWED_HANDOFFS = 2;
+
+/**
+ * Returns provider-compatible native function/tool declarations strictly filtered
+ * to the agent's server-enforced allowlist.
+ */
+export function buildReactToolDeclarations(allowedTools: readonly string[]): {
+  openAiTools: OpenAiToolSpec[];
+  geminiDeclarations: GeminiFunctionDeclaration[];
+} {
+  const allowed = new Set(allowedTools);
+  const filtered = listRegisteredTools({ zeroCostOnly: true }).filter((t) => allowed.has(t.id));
+  return {
+    openAiTools: buildOpenAiTools(filtered),
+    geminiDeclarations: buildGeminiFunctionDeclarations(filtered),
+  };
+}
+
+/**
+ * Converts a native OpenAI/Groq/OpenRouter or Gemini model response (with JSON fallback)
+ * into a validated `ReactStepDecision` for `runBoundedReactLoop`.
+ */
+export function toReactStepDecisionFromModelResponse(payload: {
+  openAiToolCalls?: Array<{ id?: string; function?: { name?: string; arguments?: unknown } }>;
+  geminiParts?: Array<{ functionCall?: { name?: string; args?: unknown } }>;
+  text?: string;
+  thought?: string;
+  tokensUsed?: number;
+}): ReactStepDecision {
+  const calls = parseToolCallsFromResponse(payload);
+  if (calls.length > 0) {
+    const first = calls[0];
+    return {
+      thought: payload.thought || `Selected tool ${first.name} (${first.source}).`,
+      action: { toolId: first.name, input: first.arguments },
+      tokensUsed: payload.tokensUsed,
+    };
+  }
+  return {
+    thought: payload.thought || 'No tool call proposed; returning final response.',
+    finalAnswer: (payload.text ?? '').trim() || 'No response generated.',
+    tokensUsed: payload.tokensUsed,
+  };
+}
 
 /**
  * Bounded ReAct + Reflection + Agent Teams handoff loop.

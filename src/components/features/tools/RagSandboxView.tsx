@@ -6,11 +6,9 @@ import {
   Check,
   Copy,
   Cpu,
-  FileText,
   Loader2,
   RotateCcw,
   Send,
-  ShieldCheck,
   Sparkles,
   Square,
   ThumbsDown,
@@ -24,6 +22,7 @@ import RagCitationDrawer from '@/components/features/tools/rag/RagCitationDrawer
 import RagDeployPanel from '@/components/features/tools/rag/RagDeployPanel';
 import RagEvalPanel from '@/components/features/tools/rag/RagEvalPanel';
 import RagFeedbackExportBar from '@/components/features/tools/rag/RagFeedbackExportBar';
+import RagMessageFooter from '@/components/features/tools/rag/RagMessageFooter';
 import RagSourceLibrary from '@/components/features/tools/rag/RagSourceLibrary';
 import {
   verifyAnswerCitations,
@@ -1395,60 +1394,16 @@ export default function RagSandboxView() {
                               )}
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              {m.verification && (
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
-                                    m.verification.status === 'verified'
-                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200'
-                                      : m.verification.status === 'partial'
-                                        ? 'border-cyan-200 bg-cyan-50 text-cyan-800 dark:border-[#22D3EE]/30 dark:bg-[#22D3EE]/15 dark:text-[#67E8F9]'
-                                        : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200'
-                                  }`}
-                                >
-                                  <ShieldCheck className="w-3 h-3" />
-                                  {m.verification.status === 'verified'
-                                    ? `Verified (${m.verification.faithfulnessScore}%)`
-                                    : m.verification.status === 'partial'
-                                      ? `Partial (${m.verification.faithfulnessScore}%)`
-                                      : `Review (${m.verification.faithfulnessScore}%)`}
-                                </span>
-                              )}
-                              {m.sources && m.sources.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openCitation(
-                                      m.queryContext || '',
-                                      m.sources || [],
-                                      null,
-                                      m.content
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] hover:text-cyan-800 dark:text-[#9CBCC7] dark:hover:text-[#67E8F9] transition-colors"
-                                >
-                                  <FileText className="w-3 h-3 text-cyan-700 dark:text-[#22D3EE]" />
-                                  Inspect {m.sources.length} source
-                                  {m.sources.length === 1 ? '' : 's'}
-                                </button>
-                              )}
-                              {m.queryContext && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveMessageToEval(m)}
-                                  className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border border-slate-200 bg-slate-50 text-[#475569] hover:border-cyan-300 hover:text-cyan-800 dark:border-white/10 dark:bg-[#0F2D3A] dark:text-[#9CBCC7] dark:hover:border-[#22D3EE]/40 dark:hover:text-[#67E8F9] transition-colors"
-                                >
-                                  {savedEvalId === m.id ? (
-                                    <>
-                                      <Check className="w-3 h-3 text-emerald-500" />
-                                      Saved to Eval
-                                    </>
-                                  ) : (
-                                    'Save to Eval'
-                                  )}
-                                </button>
-                              )}
-                            </div>
+                            <RagMessageFooter
+                              verification={m.verification}
+                              sources={m.sources}
+                              canSaveToEval={Boolean(m.queryContext)}
+                              savedToEval={savedEvalId === m.id}
+                              onInspectSources={() =>
+                                openCitation(m.queryContext || '', m.sources || [], null, m.content)
+                              }
+                              onSaveToEval={() => handleSaveMessageToEval(m)}
+                            />
                           </div>
                         </div>
                       )

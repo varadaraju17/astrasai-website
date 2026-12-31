@@ -8,6 +8,11 @@ import {
   parseToolCallsFromResponse,
 } from '@/lib/ai/nativeToolCalling';
 import {
+  buildReactToolDeclarations,
+  runBoundedReactLoop,
+  toReactStepDecisionFromModelResponse,
+} from '@/lib/v4/reactLoop';
+import {
   classifyOpenInferenceKind,
   exportOpenInferenceSpans,
 } from '@/lib/observability/openInference';
@@ -54,6 +59,26 @@ describe('Track 4 — Native Tool Calling, OpenInference Tracing, A2A Card & A2U
     );
     expect(results[0].ok).toBe(false);
     expect(results[0].error).toContain('not registered');
+
+    // Verify reactLoop native tool declaration filtering & step conversion
+    const decls = buildReactToolDeclarations([oai[0].function.name]);
+    expect(decls.openAiTools).toHaveLength(1);
+    expect(decls.geminiDeclarations).toHaveLength(1);
+    const loopRes = await runBoundedReactLoop({
+      goal: 'Answer with native tool adapter',
+      allowedTools: [oai[0].function.name],
+      maxSteps: 2,
+      ctx: { requestId: 'req-loop' },
+      decideStep: async ({ step }) =>
+        step === 1
+          ? toReactStepDecisionFromModelResponse({
+              openAiToolCalls: [{ id: 'c1', function: { name: 'unlisted_tool', arguments: '{}' } }],
+            })
+          : toReactStepDecisionFromModelResponse({ text: 'Done cleanly.' }),
+    });
+    expect(loopRes.status).toBe('completed');
+    expect(loopRes.answer).toBe('Done cleanly.');
+    expect(loopRes.trace.some((t) => t.summary.includes('not allowlisted'))).toBe(true);
   });
 
   it('exports OpenInference spans with semantic kinds and strictly redacted secret/prompt fields', () => {

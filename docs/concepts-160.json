@@ -1,6 +1,6 @@
 {
   "generatedFrom": "docs/ENTERPRISE_PRODUCTION_READINESS_AUDIT.md",
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-31",
   "concepts": [
     {
       "id": 1,
@@ -209,8 +209,8 @@
       "id": 30,
       "domain": "LLM Engineering",
       "concept": "Function Calling",
-      "status": "PLANNED",
-      "evidence": "Deterministic tool pre-planning only; no native LLM tool-call loop"
+      "status": "UNVERIFIED",
+      "evidence": "src/lib/ai/nativeToolCalling.ts + src/lib/v4/reactLoop.ts (buildReactToolDeclarations, toReactStepDecisionFromModelResponse) + tests/track4-platform.test.ts; live free-tier LLM tool-call check pending"
     },
     {
       "id": 31,
@@ -370,8 +370,8 @@
       "id": 53,
       "domain": "RAG Engineering",
       "concept": "Contextual Retrieval",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "src/lib/agent/rag/contextualRetrieval.ts (Markdown heading-path breadcrumbs, 0 LLM tokens, live in RagSandboxView) + tests/rag-track2-quality.test.ts (baseline rank -1 -> enriched rank 1)"
     },
     {
       "id": 54,
@@ -405,8 +405,8 @@
       "id": 58,
       "domain": "RAG Engineering",
       "concept": "Agentic RAG",
-      "status": "PLANNED",
-      "evidence": "No multi-hop iterative retrieval loop"
+      "status": "VERIFIED",
+      "evidence": "src/lib/agent/rag/agenticRag.ts (bounded 3-hop contextual + comparison split + multi-query + abstention, live in RagSandboxView) + tests/rag-track2-quality.test.ts"
     },
     {
       "id": 59,
@@ -552,8 +552,8 @@
       "id": 79,
       "domain": "AI Agents",
       "concept": "A2A Protocol",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "VERIFIED",
+      "evidence": "src/app/.well-known/agent.json/route.ts derived live from capabilityRegistry (zero secrets, public metadata) + tests/track4-platform.test.ts + green CI on f8ee772"
     },
     {
       "id": 80,
@@ -1077,8 +1077,8 @@
       "id": 154,
       "domain": "AI Deployment",
       "concept": "Canary Releases",
-      "status": "PLANNED",
-      "evidence": "Not implemented"
+      "status": "UNVERIFIED",
+      "evidence": ".github/workflows/deploy-backend.yml zero-traffic --no-traffic --tag canary + /health smoke check before traffic shift; pending first live main push"
     },
     {
       "id": 155,
@@ -1126,11 +1126,11 @@
   "summary": {
     "total": 160,
     "counts": {
-      "VERIFIED": 90,
-      "UNVERIFIED": 24,
+      "VERIFIED": 93,
+      "UNVERIFIED": 26,
       "LAB": 11,
       "SIM": 3,
-      "PLANNED": 29,
+      "PLANNED": 24,
       "BLOCKED": 3
     }
   }

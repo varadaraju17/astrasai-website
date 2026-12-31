@@ -15,8 +15,20 @@ import {
 } from '@/lib/security/providerBudget';
 import { estimateShadowCostUsd, type GatewayModelSpec } from '@/lib/ai/gateway/modelRegistry';
 import { selectGatewayCandidates } from '@/lib/ai/gateway/router';
+import type { GeminiFunctionDeclaration, OpenAiToolSpec } from '@/lib/ai/nativeToolCalling';
 import { protectOutboundPrompt } from '@/lib/shield/egressGuard';
 import type { ModelTier } from '@/lib/ai/tieredModels';
+
+export interface OpenAiToolCallPayload {
+  id?: string;
+  function?: { name?: string; arguments?: unknown };
+}
+
+export interface GeminiPartPayload {
+  text?: string;
+  thought?: boolean;
+  functionCall?: { name?: string; args?: unknown };
+}
 
 export interface GatewayChatRequest {
   prompt: string;
@@ -28,6 +40,8 @@ export interface GatewayChatRequest {
   maxTokens?: number;
   jsonMode?: boolean;
   isConfidential?: boolean;
+  openAiTools?: OpenAiToolSpec[];
+  geminiDeclarations?: GeminiFunctionDeclaration[];
   requestId?: string;
   signal?: AbortSignal;
 }
@@ -44,6 +58,8 @@ export interface GatewayChatResponse {
   shadowCostUsd: number;
   actualCostUsd: number | null;
   currency?: 'USD';
+  openAiToolCalls?: OpenAiToolCallPayload[];
+  geminiParts?: GeminiPartPayload[];
   error?: string;
   status?: number;
 }
@@ -63,6 +79,7 @@ async function callOpenAiCompatible(params: {
   topP: number;
   maxTokens: number;
   jsonMode: boolean;
+  openAiTools?: OpenAiToolSpec[];
   extraBody?: Record<string, unknown>;
   signal: AbortSignal;
 }): Promise<{
@@ -70,6 +87,8 @@ async function callOpenAiCompatible(params: {
   status: number;
   text: string;
   truncated?: boolean;
+  openAiToolCalls?: OpenAiToolCallPayload[];
+  geminiParts?: GeminiPartPayload[];
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
@@ -77,6 +96,7 @@ async function callOpenAiCompatible(params: {
     ...(params.systemPrompt ? [{ role: 'system', content: params.systemPrompt }] : []),
     { role: 'user', content: params.prompt },
   ];
+  const hasTools = Boolean(params.openAiTools && params.openAiTools.length > 0);
   const res = await fetch(params.url, {
     method: 'POST',
     headers: {
@@ -89,6 +109,7 @@ async function callOpenAiCompatible(params: {
       temperature: params.temperature,
       top_p: params.topP,
       max_tokens: Math.min(params.maxTokens, params.spec.maxOutputTokens),
+      ...(hasTools ? { tools: params.openAiTools, tool_choice: 'auto' } : {}),
       ...(params.jsonMode && params.spec.supportsJsonMode
         ? { response_format: { type: 'json_object' } }
         : {}),
@@ -101,16 +122,22 @@ async function callOpenAiCompatible(params: {
     return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
   }
   const data = (await res.json().catch(() => null)) as {
-    choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }>;
+    choices?: Array<{
+      message?: { content?: string; tool_calls?: OpenAiToolCallPayload[] };
+      finish_reason?: string | null;
+    }>;
     usage?: unknown;
   } | null;
   const text = data?.choices?.[0]?.message?.content?.trim() ?? '';
+  const openAiToolCalls = data?.choices?.[0]?.message?.tool_calls;
+  const hasToolCalls = Array.isArray(openAiToolCalls) && openAiToolCalls.length > 0;
   const truncated = data?.choices?.[0]?.finish_reason === 'length';
   return {
-    ok: Boolean(text),
-    status: text ? 200 : 502,
+    ok: Boolean(text || hasToolCalls),
+    status: text || hasToolCalls ? 200 : 502,
     text,
     truncated,
+    ...(hasToolCalls ? { openAiToolCalls } : {}),
     usage: readProviderUsage(data?.usage, COMPLETION_USAGE_FIELDS),
   };
 }
@@ -124,16 +151,20 @@ async function callGemini(params: {
   topP: number;
   maxTokens: number;
   jsonMode: boolean;
+  geminiDeclarations?: GeminiFunctionDeclaration[];
   signal: AbortSignal;
 }): Promise<{
   ok: boolean;
   status: number;
   text: string;
   truncated?: boolean;
+  openAiToolCalls?: OpenAiToolCallPayload[];
+  geminiParts?: GeminiPartPayload[];
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.spec.model)}:generateContent`;
+  const hasDecls = Boolean(params.geminiDeclarations && params.geminiDeclarations.length > 0);
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -145,6 +176,7 @@ async function callGemini(params: {
         ? { systemInstruction: { parts: [{ text: params.systemPrompt }] } }
         : {}),
       contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+      ...(hasDecls ? { tools: [{ functionDeclarations: params.geminiDeclarations }] } : {}),
       generationConfig: {
         temperature: params.temperature,
         topP: params.topP,
@@ -159,14 +191,17 @@ async function callGemini(params: {
     return { ok: false, status: res.status, text: '', retryAfter: res.headers.get('retry-after') };
   }
   const data = (await res.json().catch(() => null)) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+    candidates?: Array<{ content?: { parts?: GeminiPartPayload[] } }>;
     usageMetadata?: unknown;
   } | null;
+  const geminiParts = data?.candidates?.[0]?.content?.parts;
+  const hasFunctionCall = Boolean(geminiParts?.some((p) => p.functionCall?.name));
   const text = extractGeminiText(data).trim();
   return {
-    ok: Boolean(text),
-    status: text ? 200 : 502,
+    ok: Boolean(text || hasFunctionCall),
+    status: text || hasFunctionCall ? 200 : 502,
     text,
+    ...(hasFunctionCall && geminiParts ? { geminiParts } : {}),
     usage: readProviderUsage(data?.usageMetadata, GEMINI_USAGE_FIELDS),
   };
 }
@@ -186,6 +221,8 @@ async function callCloudflareText(params: {
   status: number;
   text: string;
   truncated?: boolean;
+  openAiToolCalls?: OpenAiToolCallPayload[];
+  geminiParts?: GeminiPartPayload[];
   usage?: ReturnType<typeof readProviderUsage>;
   retryAfter?: string | null;
 }> {
@@ -328,6 +365,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
               topP,
               maxTokens,
               jsonMode,
+              openAiTools: req.openAiTools,
               signal: attemptSignal,
             })
           : spec.provider === 'openrouter'
@@ -341,6 +379,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                 topP,
                 maxTokens,
                 jsonMode,
+                openAiTools: req.openAiTools,
                 extraBody: { provider: { data_collection: 'deny' } },
                 signal: attemptSignal,
               })
@@ -354,6 +393,7 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
                   topP,
                   maxTokens,
                   jsonMode,
+                  geminiDeclarations: req.geminiDeclarations,
                   signal: attemptSignal,
                 })
               : await callCloudflareText({
@@ -411,6 +451,8 @@ export async function executeGatewayChat(req: GatewayChatRequest): Promise<Gatew
           shadowCostUsd: estimateShadowCostUsd(spec, promptTokens, completionTokens),
           actualCostUsd: resolveActualCostUsd(),
           currency: 'USD',
+          ...(outcome.openAiToolCalls ? { openAiToolCalls: outcome.openAiToolCalls } : {}),
+          ...(outcome.geminiParts ? { geminiParts: outcome.geminiParts } : {}),
           status: 200,
         };
       }
