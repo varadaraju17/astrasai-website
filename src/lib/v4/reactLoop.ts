@@ -44,6 +44,8 @@ export interface ReactLoopResult {
   handoffsUsed: number;
   tokensUsed: number;
   pendingToolId?: string;
+  pendingToolInput?: unknown;
+  observations?: string[];
   trace: ReactTraceEntry[];
 }
 
@@ -104,22 +106,87 @@ export async function runBoundedReactLoop(params: {
   maxSteps?: number;
   tokenBudget?: number;
   approvedToolIds?: readonly string[];
+  initialStep?: number;
+  initialObservations?: readonly string[];
+  initialTokensUsed?: number;
+  initialHandoffsUsed?: number;
+  initialTrace?: readonly ReactTraceEntry[];
+  pendingAction?: {
+    toolId: string;
+    input: unknown;
+    approved: boolean;
+  };
   ctx: ToolExecutionContext;
   decideStep: (state: {
     step: number;
     goal: string;
     observations: string[];
     handoffsUsed: number;
+    tokensUsed: number;
+    remainingTokenBudget: number;
   }) => Promise<ReactStepDecision>;
 }): Promise<ReactLoopResult> {
   const stepCap = Math.min(MAX_ALLOWED_STEPS, Math.max(1, params.maxSteps ?? 4));
   const tokenBudget = Math.min(6_000, Math.max(256, params.tokenBudget ?? 2_500));
-  const observations: string[] = [];
-  const trace: ReactTraceEntry[] = [];
-  let tokensUsed = 0;
-  let handoffsUsed = 0;
+  const observations: string[] = [...(params.initialObservations ?? [])];
+  const trace: ReactTraceEntry[] = [...(params.initialTrace ?? [])];
+  let tokensUsed = Math.max(0, params.initialTokensUsed ?? 0);
+  let handoffsUsed = Math.max(0, params.initialHandoffsUsed ?? 0);
+  let startStep = Math.max(1, params.initialStep ?? 1);
 
-  for (let step = 1; step <= stepCap; step++) {
+  // Resume path: execute a previously gated tool exactly once after server-verified approval.
+  if (params.pendingAction) {
+    const { toolId, input, approved } = params.pendingAction;
+    if (!params.allowedTools.includes(toolId)) {
+      observations.push(`Blocked tool ${toolId}: not in agent allowlist.`);
+      trace.push({
+        step: startStep,
+        phase: 'observation',
+        toolId,
+        summary: `Blocked ${toolId} (not allowlisted).`,
+        tokensUsed: 0,
+      });
+    } else if (!approved) {
+      return {
+        status: 'awaiting_approval',
+        answer: `Approval required to execute tool "${toolId}".`,
+        stepsUsed: startStep,
+        handoffsUsed,
+        tokensUsed,
+        pendingToolId: toolId,
+        pendingToolInput: input,
+        observations: observations.slice(),
+        trace,
+      };
+    } else {
+      trace.push({
+        step: startStep,
+        phase: 'tool_call',
+        toolId,
+        summary: `Calling approved ${toolId}`,
+        tokensUsed: 0,
+      });
+      const toolResult = await executeRegisteredTool(toolId, input, params.ctx, {
+        approved: true,
+        allowlist: params.allowedTools,
+      });
+      tokensUsed += toolResult.tokensUsed;
+      const obs = toolResult.ok
+        ? `Tool ${toolId} succeeded: ${JSON.stringify(toolResult.data).slice(0, 400)}`
+        : `Tool ${toolId} failed: ${toolResult.error ?? 'unknown error'}`;
+      observations.push(obs);
+      trace.push({
+        step: startStep,
+        phase: 'observation',
+        toolId,
+        summary: obs.slice(0, 240),
+        tokensUsed: toolResult.tokensUsed,
+      });
+    }
+    startStep += 1;
+  }
+
+  for (let step = startStep; step <= stepCap; step++) {
     if (params.ctx.signal?.aborted) {
       return {
         status: 'cancelled',
@@ -127,17 +194,20 @@ export async function runBoundedReactLoop(params: {
         stepsUsed: step - 1,
         handoffsUsed,
         tokensUsed,
+        observations: observations.slice(),
         trace,
       };
     }
 
-    if (tokensUsed >= tokenBudget) {
+    const remainingTokenBudget = tokenBudget - tokensUsed;
+    if (remainingTokenBudget <= 0) {
       return {
         status: 'budget_exhausted',
         answer: observations.slice(-1)[0] ?? 'Token budget exhausted before completion.',
         stepsUsed: step - 1,
         handoffsUsed,
         tokensUsed,
+        observations: observations.slice(),
         trace,
       };
     }
@@ -147,6 +217,8 @@ export async function runBoundedReactLoop(params: {
       goal: params.goal,
       observations: observations.slice(),
       handoffsUsed,
+      tokensUsed,
+      remainingTokenBudget,
     });
     const stepTokens = Math.max(0, decision.tokensUsed ?? 0);
     tokensUsed += stepTokens;
@@ -239,6 +311,8 @@ export async function runBoundedReactLoop(params: {
           handoffsUsed,
           tokensUsed,
           pendingToolId: toolId,
+          pendingToolInput: input,
+          observations: observations.slice(),
           trace,
         };
       }

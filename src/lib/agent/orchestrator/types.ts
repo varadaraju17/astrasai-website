@@ -32,13 +32,22 @@ export interface OrchestratorStep {
 export interface OrchestratorCheckpoint {
   runId: string;
   agentName: string;
-  status: 'completed' | 'awaiting_approval' | 'rejected' | 'budget_exhausted' | 'failed';
+  mode?: 'pipeline' | 'react';
+  status:
+    | 'completed'
+    | 'max_steps_reached'
+    | 'awaiting_approval'
+    | 'rejected'
+    | 'budget_exhausted'
+    | 'cancelled'
+    | 'failed';
   stepsCompleted: number;
   totalTokensUsed: number;
   tokenBudget: number;
   compactedEvidence: string;
   draftAnswer?: string;
   pendingApprovalReason?: string;
+  pendingToolId?: string;
   createdAt: string;
 }
 

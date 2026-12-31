@@ -423,14 +423,14 @@ export async function POST(req: Request) {
     );
 
     const safeAnswer =
-      verification.status === 'warning'
+      verification.status === 'warning' || verification.status === 'unverified'
         ? 'I want to make sure you get accurate details rather than guessing. Please share your email or WhatsApp and a team member will verify and reply directly.'
         : rawAnswer;
 
     return NextResponse.json(
       {
         answer: safeAnswer,
-        lowConfidence: verification.status === 'warning',
+        lowConfidence: verification.status !== 'verified',
         verification,
         sources: cleanHits.map((h) => ({ id: h.id, label: h.label, score: h.score })),
       },

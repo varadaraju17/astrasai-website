@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
-import { runOrchestratedTask } from '@/lib/agent/orchestrator/engine';
+import {
+  readPersistedOrchestratorMode,
+  runOrchestratedTask,
+} from '@/lib/agent/orchestrator/engine';
+import { runOrchestratedReactTask } from '@/lib/agent/orchestrator/reactMode';
 import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
 import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';
 import { executeWorkflow } from '@/lib/workflows/engine';
@@ -30,6 +34,7 @@ const approvalDecisionSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('orchestrator'),
+    mode: z.enum(['pipeline', 'react']).optional(),
     decision: z.enum(['approved', 'rejected']),
     workspaceId: z.string().trim().min(1).max(80).optional(),
     task: z.string().trim().min(3).max(4_000),
@@ -140,7 +145,12 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
     });
   }
 
-  const result = await runOrchestratedTask({
+  const resolvedMode =
+    parsed.data.mode ??
+    (await readPersistedOrchestratorMode(auth.user.uid, parsed.data.workspaceId, runId)) ??
+    'pipeline';
+  const runner = resolvedMode === 'react' ? runOrchestratedReactTask : runOrchestratedTask;
+  const result = await runner({
     requestId: getRequestId(req),
     userId: auth.user.uid,
     workspaceId: parsed.data.workspaceId,

@@ -260,6 +260,41 @@ function extractContentTokens(text: string): Set<string> {
   return tokens;
 }
 
+const NEGATION_CUE_RE =
+  /\b(?:not|never|no|none|neither|without|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|unavailable|non-refundable|nonrefundable|excluded|unsupported|prohibited|denied|disabled)\b/i;
+
+function splitSourceSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+}
+
+/**
+ * Lightweight zero-token contradiction heuristic: flags cited claims whose lexical
+ * content strongly matches a source sentence (>= 50% overlap) while disagreeing on
+ * explicit negation / unavailability cues.
+ */
+export function hasNegationContradiction(claim: string, sourceText: string): boolean {
+  const claimTokens = extractContentTokens(claim);
+  if (claimTokens.size < 2) return false;
+  const claimNegated = NEGATION_CUE_RE.test(claim);
+
+  for (const sentence of splitSourceSentences(sourceText)) {
+    const sentTokens = extractContentTokens(sentence);
+    if (sentTokens.size < 2) continue;
+    let shared = 0;
+    for (const tok of claimTokens) {
+      if (sentTokens.has(tok)) shared += 1;
+    }
+    const overlap = shared / claimTokens.size;
+    if (overlap >= 0.5 && NEGATION_CUE_RE.test(sentence) !== claimNegated) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function splitAnswerClaims(answer: string): string[] {
   const withoutCode = answer.replace(/```[\s\S]*?```/g, '\n');
   const lines = withoutCode
@@ -395,8 +430,13 @@ export function verifyAnswerClaimLevel(
     const overlapPct =
       claimTokens.size > 0 ? Math.round((overlapCount / claimTokens.size) * 100) : 100;
 
+    const contradictionDetected = hasNegationContradiction(claim, scopeText);
+    if (contradictionDetected) {
+      reasons.push('Possible contradiction: negation/availability mismatch with cited source.');
+    }
+
     let status: ClaimSupportStatus = 'supported';
-    if (factMismatch || citedInvalid.size > 0) {
+    if (factMismatch || citedInvalid.size > 0 || contradictionDetected) {
       status = 'unsupported';
     } else if (overlapPct < 25) {
       status = 'unsupported';

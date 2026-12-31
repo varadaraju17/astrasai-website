@@ -41,12 +41,13 @@ export interface OrchestratorInput {
   signal?: AbortSignal;
 }
 
-const ORCH_CHECKPOINT_TTL_SECONDS = 3_600;
+export const ORCH_CHECKPOINT_TTL_SECONDS = 3_600;
 
 interface PersistedOrchestratorCheckpoint {
   runId: string;
   userId: string;
   workspaceId: string;
+  mode?: 'pipeline' | 'react';
   task: string;
   agentName: string;
   agentInstructions: string;
@@ -68,11 +69,26 @@ function hashScope(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24);
 }
 
-function orchCheckpointKey(userId: string, workspaceId: string, runId: string): string {
+export function orchCheckpointKey(userId: string, workspaceId: string, runId: string): string {
   if (workspaceId !== 'personal') {
     return `orch:ckpt:ws:${hashScope(workspaceId)}:${runId}`;
   }
   return `orch:ckpt:${hashScope(userId)}:${hashScope(workspaceId)}:${runId}`;
+}
+
+export async function readPersistedOrchestratorMode(
+  userId: string | undefined,
+  workspaceId: string | undefined,
+  runId: string
+): Promise<'pipeline' | 'react' | null> {
+  const actorId = userId?.trim() || 'anonymous';
+  const workspaceScope = workspaceId?.trim() || 'personal';
+  const ckpt = await readPersistentJson<{ mode?: 'pipeline' | 'react' }>(
+    orchCheckpointKey(actorId, workspaceScope, runId),
+    { failClosedInProd: false }
+  );
+  if (!ckpt.ok || !ckpt.value) return null;
+  return ckpt.value.mode === 'react' ? 'react' : 'pipeline';
 }
 
 const ACTION_INTENT_RE =
