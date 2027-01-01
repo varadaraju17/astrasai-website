@@ -480,4 +480,226 @@ describe('Phase 1 Release Blockers (A–D)', () => {
     expect(cancelledRes!.status).toBe(409);
     expect(executeWorkflow).toHaveBeenCalledTimes(2);
   });
+
+  it('1A recovery: resumes interrupted queued runs, reconciles post-execution persistence failure once, and preserves active locks', async () => {
+    vi.mocked(getWorkflowDefById).mockResolvedValue({
+      ...TWO_NODE_WF,
+      workspaceId: 'ws-1',
+      ownerUid: 'u-admin',
+      triggerType: 'manual',
+      status: 'active',
+      createdAt: '2027-01-01T00:00:00Z',
+      updatedAt: '2027-01-01T00:00:00Z',
+    });
+
+    // Case 1: Request died after creating 'queued' doc; replay with same key resumes & completes.
+    vi.mocked(createWorkflowRun).mockResolvedValueOnce({
+      id: 'run-interrupted',
+      workflowId: TWO_NODE_WF.id,
+      workspaceId: 'ws-1',
+      ownerUid: 'u-admin',
+      status: 'queued',
+      completedNodeIds: [],
+      currentStep: 0,
+      checkpointState: {},
+      createdAt: '2027-01-01T00:00:00Z',
+      updatedAt: '2027-01-01T00:00:00Z',
+      deduplicated: true,
+    });
+    vi.mocked(executeWorkflow).mockResolvedValueOnce({
+      runId: 'run-interrupted',
+      workflowId: TWO_NODE_WF.id,
+      workflowVersion: 1,
+      status: 'completed',
+      actualCostUsd: 0,
+      currency: 'USD',
+      costStatus: 'policy_free_only',
+      totalTokensUsed: 0,
+      finalOutput: 'ok',
+      nodeLogs: [
+        {
+          nodeId: 'n1',
+          type: 'start',
+          label: 'Start',
+          status: 'ok',
+          attempts: 1,
+          tokensUsed: 0,
+          latencyMs: 0,
+          outputPreview: '',
+        },
+      ],
+      createdAt: '2027-01-01T00:00:00Z',
+    });
+    vi.mocked(finalizeWorkflowRunRecord).mockResolvedValueOnce({
+      ok: true,
+      run: {
+        id: 'run-interrupted',
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        ownerUid: 'u-admin',
+        status: 'completed',
+        completedNodeIds: ['n1'],
+        currentStep: 1,
+        checkpointState: { engineRunId: 'run-interrupted' },
+        createdAt: '2027-01-01T00:00:00Z',
+        updatedAt: '2027-01-01T00:00:01Z',
+      },
+    });
+
+    const resumed = await startRunPost(
+      jsonPost('https://astrasai.in/api/workflows/runs', {
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        idempotencyKey: 'idem-interrupted',
+      })
+    );
+    expect(resumed!.status).toBe(200);
+    const resumedBody = (await resumed!.json()) as {
+      run: { status: string };
+      reconciled?: boolean;
+    };
+    expect(resumedBody.run.status).toBe('completed');
+    expect(resumedBody.reconciled).toBe(true);
+
+    // Case 2: Execution succeeds, final Firestore write throws (503); replay reconciles via cached receipt (deduplicated).
+    const cachedResult = {
+      runId: 'run-persist-fail',
+      workflowId: TWO_NODE_WF.id,
+      workflowVersion: 1,
+      status: 'completed' as const,
+      actualCostUsd: 0,
+      currency: 'USD' as const,
+      costStatus: 'policy_free_only' as const,
+      totalTokensUsed: 0,
+      finalOutput: 'ok',
+      nodeLogs: [
+        {
+          nodeId: 'n1',
+          type: 'start' as const,
+          label: 'Start',
+          status: 'ok' as const,
+          attempts: 1,
+          tokensUsed: 0,
+          latencyMs: 0,
+          outputPreview: '',
+        },
+      ],
+      createdAt: '2027-01-01T00:00:00Z',
+    };
+    vi.mocked(createWorkflowRun)
+      .mockResolvedValueOnce({
+        id: 'run-persist-fail',
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        ownerUid: 'u-admin',
+        status: 'queued',
+        completedNodeIds: [],
+        currentStep: 0,
+        checkpointState: {},
+        createdAt: '2027-01-01T00:00:00Z',
+        updatedAt: '2027-01-01T00:00:00Z',
+        deduplicated: false,
+      })
+      .mockResolvedValueOnce({
+        id: 'run-persist-fail',
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        ownerUid: 'u-admin',
+        status: 'queued',
+        completedNodeIds: [],
+        currentStep: 0,
+        checkpointState: {},
+        createdAt: '2027-01-01T00:00:00Z',
+        updatedAt: '2027-01-01T00:00:00Z',
+        deduplicated: true,
+      });
+    vi.mocked(executeWorkflow)
+      .mockResolvedValueOnce(cachedResult)
+      .mockResolvedValueOnce({ ...cachedResult, deduplicated: true });
+    vi.mocked(finalizeWorkflowRunRecord)
+      .mockRejectedValueOnce(new Error('firestore write timeout'))
+      .mockResolvedValueOnce({
+        ok: true,
+        run: {
+          id: 'run-persist-fail',
+          workflowId: TWO_NODE_WF.id,
+          workspaceId: 'ws-1',
+          ownerUid: 'u-admin',
+          status: 'completed',
+          completedNodeIds: ['n1'],
+          currentStep: 1,
+          checkpointState: { engineRunId: 'run-persist-fail' },
+          createdAt: '2027-01-01T00:00:00Z',
+          updatedAt: '2027-01-01T00:00:02Z',
+        },
+      });
+
+    const firstAttempt = await startRunPost(
+      jsonPost('https://astrasai.in/api/workflows/runs', {
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        idempotencyKey: 'idem-persist-fail',
+      })
+    );
+    expect(firstAttempt!.status).toBe(503);
+    expect(
+      ((await firstAttempt!.json()) as { reconciliationRequired: boolean }).reconciliationRequired
+    ).toBe(true);
+
+    const replayAttempt = await startRunPost(
+      jsonPost('https://astrasai.in/api/workflows/runs', {
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        idempotencyKey: 'idem-persist-fail',
+      })
+    );
+    expect(replayAttempt!.status).toBe(200);
+    const replayBody = (await replayAttempt!.json()) as {
+      run: { status: string };
+      execution?: { deduplicated?: boolean };
+      reconciled?: boolean;
+    };
+    expect(replayBody.run.status).toBe('completed');
+    expect(replayBody.execution?.deduplicated).toBe(true);
+    expect(replayBody.reconciled).toBe(true);
+
+    // Case 3: Concurrent active lock returns 409 without overwriting the run as failed.
+    vi.mocked(createWorkflowRun).mockResolvedValueOnce({
+      id: 'run-locked',
+      workflowId: TWO_NODE_WF.id,
+      workspaceId: 'ws-1',
+      ownerUid: 'u-admin',
+      status: 'running',
+      completedNodeIds: [],
+      currentStep: 0,
+      checkpointState: {},
+      createdAt: '2027-01-01T00:00:00Z',
+      updatedAt: '2027-01-01T00:00:00Z',
+      deduplicated: true,
+    });
+    vi.mocked(executeWorkflow).mockResolvedValueOnce({
+      runId: 'run-locked',
+      workflowId: TWO_NODE_WF.id,
+      workflowVersion: 1,
+      status: 'failed',
+      conflict: true,
+      failureReason: 'conflict',
+      actualCostUsd: 0,
+      currency: 'USD',
+      costStatus: 'policy_free_only',
+      totalTokensUsed: 0,
+      finalOutput: 'in progress',
+      nodeLogs: [],
+      createdAt: '2027-01-01T00:00:00Z',
+    });
+    const conflictRes = await startRunPost(
+      jsonPost('https://astrasai.in/api/workflows/runs', {
+        workflowId: TWO_NODE_WF.id,
+        workspaceId: 'ws-1',
+        idempotencyKey: 'idem-locked',
+      })
+    );
+    expect(conflictRes!.status).toBe(409);
+    expect(finalizeWorkflowRunRecord).toHaveBeenCalledTimes(3); // NOT called for conflict
+  });
 });

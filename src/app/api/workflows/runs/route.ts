@@ -176,13 +176,16 @@ export async function POST(req: Request) {
     },
   });
 
-  // Duplicate request or already-terminal/cancelled run: return existing logical run without re-running.
-  if (
-    initialRun.deduplicated ||
+  // Only short-circuit when already terminal/gated, or for duplicate enqueue-only requests.
+  // Replays of 'queued' / 'running' runs with execute !== false continue into executeWorkflow,
+  // which enforces single-execution via its distributed lock + idempotency receipt so interrupted
+  // requests and post-execution persistence failures both converge safely.
+  const isTerminalOrGated =
     initialRun.status === 'cancelled' ||
     initialRun.status === 'completed' ||
-    initialRun.status === 'awaiting_approval'
-  ) {
+    initialRun.status === 'awaiting_approval' ||
+    initialRun.status === 'failed';
+  if (isTerminalOrGated || (initialRun.deduplicated && parsed.data.execute === false)) {
     return NextResponse.json(
       { run: initialRun, waves: plan.batches, deduplicated: true },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
@@ -213,6 +216,18 @@ export async function POST(req: Request) {
       signal: req.signal,
     });
 
+    // If another live worker currently holds the execution lock, do not overwrite the run as failed.
+    if (executionResult.failureReason === 'conflict') {
+      return NextResponse.json(
+        {
+          error: 'A workflow run with this idempotency key is already in progress.',
+          run: initialRun,
+          waves: plan.batches,
+        },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
     const nextStatus =
       executionResult.status === 'awaiting_approval'
         ? 'awaiting_approval'
@@ -223,23 +238,37 @@ export async function POST(req: Request) {
       .filter((n) => n.status === 'ok')
       .map((n) => n.nodeId);
 
-    const finalized = await finalizeWorkflowRunRecord({
-      runId: initialRun.id,
-      status: nextStatus,
-      completedNodeIds,
-      currentStep: completedNodeIds.length,
-      checkpointPatch: {
-        waves: plan.batches,
-        version: def.version,
-        engineRunId: executionResult.runId,
-        checkpointNodeId: executionResult.checkpointNodeId ?? null,
-        executionMode: parsed.data.dryRunNoLlm ? 'simulation' : 'live',
-        simulated: parsed.data.dryRunNoLlm,
-        totalTokensUsed: executionResult.totalTokensUsed ?? 0,
-        failureReason: executionResult.failureReason ?? null,
-        actualCostUsd: executionResult.actualCostUsd ?? 0,
-      },
-    });
+    let finalized: Awaited<ReturnType<typeof finalizeWorkflowRunRecord>>;
+    try {
+      finalized = await finalizeWorkflowRunRecord({
+        runId: initialRun.id,
+        status: nextStatus,
+        completedNodeIds,
+        currentStep: completedNodeIds.length,
+        checkpointPatch: {
+          waves: plan.batches,
+          version: def.version,
+          engineRunId: executionResult.runId,
+          checkpointNodeId: executionResult.checkpointNodeId ?? null,
+          executionMode: parsed.data.dryRunNoLlm ? 'simulation' : 'live',
+          simulated: parsed.data.dryRunNoLlm,
+          totalTokensUsed: executionResult.totalTokensUsed ?? 0,
+          failureReason: executionResult.failureReason ?? null,
+          actualCostUsd: executionResult.actualCostUsd ?? 0,
+        },
+      });
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            'Workflow executed, but durable run persistence failed. Retry with the same idempotencyKey to reconcile.',
+          reconciliationRequired: true,
+          runId: initialRun.id,
+          execution: executionResult,
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
 
     if (finalized.ok) {
       finalRun = finalized.run;
@@ -284,13 +313,15 @@ export async function POST(req: Request) {
     });
   }
 
+  const isReconciled = Boolean(initialRun.deduplicated);
   return NextResponse.json(
     {
       run: finalRun,
       waves: plan.batches,
+      ...(isReconciled ? { deduplicated: true, reconciled: true } : {}),
       ...(executionResult ? { execution: executionResult } : {}),
     },
-    { status: 201, headers: { 'Cache-Control': 'no-store' } }
+    { status: isReconciled ? 200 : 201, headers: { 'Cache-Control': 'no-store' } }
   );
 }
 
