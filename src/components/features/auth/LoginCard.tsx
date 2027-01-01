@@ -200,19 +200,33 @@ export default function LoginCard() {
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold text-[#0F172A]">Reset your password</h1>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signin');
-                setError('');
-                setNotice('');
-              }}
-              className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 rounded px-1"
-            >
-              ← Back to Sign In
-            </button>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#0C7C92]/25 bg-[#0C7C92]/10 dark:border-[#22D3EE]/30 dark:bg-[#102F3D]">
+                <Lock className="h-5 w-5 text-[#0C7C92] dark:text-[#22D3EE]" aria-hidden="true" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setError('');
+                  setNotice('');
+                }}
+                className="rounded px-1.5 py-1 text-xs font-semibold text-[#0C7C92] hover:text-[#07212B] dark:text-[#22D3EE] dark:hover:text-[#ECF6F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7C92]/50"
+              >
+                ← Back to Sign In
+              </button>
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-[#07212B] dark:text-[#ECF6F9]">
+                Reset your password
+              </h1>
+              <p className="text-xs leading-relaxed text-[#4A6B78] dark:text-[#B4CED7]">
+                Enter the email linked to your Astras AI account. We&apos;ll send a secure reset
+                link — check your spam or promotions folder if it doesn&apos;t arrive within 2
+                minutes.
+              </p>
+            </div>
           </div>
         )}
 

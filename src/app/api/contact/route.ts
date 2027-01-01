@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { buildContactEmailContent } from '@/lib/email/contactTemplate';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -16,6 +17,7 @@ import { contactRequestSchema } from '@/lib/security/schemas';
 export const runtime = 'nodejs';
 const MAX_BODY_BYTES = 32 * 1024;
 const GLOBAL_DAILY_CONTACT_CAP = 100;
+const DEFAULT_CONTACT_RECIPIENT = 'varada883@gmail.com';
 
 let cachedTransporter: { user: string; pass: string; transporter: Transporter } | null = null;
 
@@ -40,15 +42,6 @@ function getTransporter(user: string, pass: string): Transporter {
 function withRequestId(res: NextResponse, requestId: string): NextResponse {
   res.headers.set('X-Request-Id', requestId);
   return res;
-}
-
-function escapeHtml(input: string): string {
-  return input
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 export async function POST(request: Request) {
@@ -125,37 +118,25 @@ export async function POST(request: Request) {
 
     const { name, email, phone, companyName, company, service, message } = parsed.data;
     const org = companyName || company || '';
-    const safeSubject = service.replace(/[\r\n]/g, ' ');
+    const recipient = (process.env.EMAIL_TO?.trim() || DEFAULT_CONTACT_RECIPIENT).trim();
+    const content = buildContactEmailContent({
+      name,
+      email,
+      phone,
+      company: org,
+      service,
+      message,
+      requestId,
+    });
     const transporter = getTransporter(emailUser, emailPass);
 
     await transporter.sendMail({
-      from: emailUser,
-      to: emailUser,
-      replyTo: email,
-      subject: `New Inquiry — ${safeSubject} (${name.replace(/[\r\n]/g, ' ')})`,
-      text: [
-        `Name: ${name}`,
-        `Email: ${email}`,
-        phone ? `Phone: ${phone}` : null,
-        org ? `Company: ${org}` : null,
-        `Service: ${safeSubject}`,
-        '',
-        'Message:',
-        message,
-      ]
-        .filter((line) => line !== null)
-        .join('\n'),
-      html: `
-        <div style="font-family: Inter, system-ui, sans-serif; line-height: 1.6; color: #0f172a;">
-          <h3 style="margin: 0 0 12px;">New Contact Form Submission</h3>
-          <p><strong>Name:</strong> ${escapeHtml(name)}</p>
-          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-          ${phone ? `<p><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
-          ${org ? `<p><strong>Company:</strong> ${escapeHtml(org)}</p>` : ''}
-          <p><strong>Service:</strong> ${escapeHtml(safeSubject)}</p>
-          <p><strong>Message:</strong><br/>${escapeHtml(message).replaceAll('\n', '<br/>')}</p>
-        </div>
-      `,
+      from: `"Astras AI Website" <${emailUser}>`,
+      to: recipient,
+      replyTo: content.replyTo,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
 
     return withRequestId(NextResponse.json({ success: true }), requestId);
