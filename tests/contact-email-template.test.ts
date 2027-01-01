@@ -57,7 +57,9 @@ describe('Contact email template & EMAIL_TO routing', () => {
     expect(content.html).toContain('#07212B');
     expect(content.html).toContain('#0C7C92');
     expect(content.html).toContain('role="presentation"');
+    expect(content.html).toContain('alt="Astras AI"');
     expect(content.html).toContain('Reply to ');
+    expect(content.html).toContain('Open Admin');
     expect(content.html).toContain('req-abc-123');
     expect(content.html).not.toContain('<script>');
     expect(content.html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
@@ -107,11 +109,15 @@ describe('Contact email template & EMAIL_TO routing', () => {
       subject: string;
       html: string;
       text: string;
+      attachments?: Array<{ cid: string; contentDisposition: string }>;
     };
     expect(mail.from).toBe('"Astras AI Website" <sender@astrasai.test>');
     expect(mail.to).toBe('inbox@astrasai.test');
     expect(mail.replyTo).toBe('priya@example.com');
     expect(mail.html).toContain('Astras <span style="color:#18C4D8;">AI</span>');
+    expect(mail.html).toContain('src="cid:astras-logo"');
+    expect(mail.attachments?.[0]?.cid).toBe('astras-logo');
+    expect(mail.attachments?.[0]?.contentDisposition).toBe('inline');
   });
 
   it('falls back to varada883@gmail.com when EMAIL_TO is unset', async () => {

@@ -1,7 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import nodemailer, { type Transporter } from 'nodemailer';
-import { buildContactEmailContent } from '@/lib/email/contactTemplate';
+import {
+  buildContactEmailContent,
+  DEFAULT_EMAIL_LOGO_URL,
+  EMAIL_LOGO_CID,
+} from '@/lib/email/contactTemplate';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -119,6 +125,8 @@ export async function POST(request: Request) {
     const { name, email, phone, companyName, company, service, message } = parsed.data;
     const org = companyName || company || '';
     const recipient = (process.env.EMAIL_TO?.trim() || DEFAULT_CONTACT_RECIPIENT).trim();
+    const logoPath = path.join(process.cwd(), 'public', 'icons', 'icon-192.png');
+    const hasInlineLogo = fs.existsSync(logoPath);
     const content = buildContactEmailContent({
       name,
       email,
@@ -127,6 +135,7 @@ export async function POST(request: Request) {
       service,
       message,
       requestId,
+      logoSrc: hasInlineLogo ? `cid:${EMAIL_LOGO_CID}` : DEFAULT_EMAIL_LOGO_URL,
     });
     const transporter = getTransporter(emailUser, emailPass);
 
@@ -137,6 +146,18 @@ export async function POST(request: Request) {
       subject: content.subject,
       text: content.text,
       html: content.html,
+      ...(hasInlineLogo
+        ? {
+            attachments: [
+              {
+                filename: 'astras-ai-logo.png',
+                path: logoPath,
+                cid: EMAIL_LOGO_CID,
+                contentDisposition: 'inline',
+              },
+            ],
+          }
+        : {}),
     });
 
     return withRequestId(NextResponse.json({ success: true }), requestId);
