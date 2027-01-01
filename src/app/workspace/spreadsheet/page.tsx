@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function SpreadsheetPage() {
   return (
     <WorkspaceShell
-      activeId="document-intelligence"
+      activeId="spreadsheet"
       title="AI Spreadsheet Analyst"
       subtitle="Deterministic numeric math, duplicate detection, and overdue invoice flags computed locally with 0 LLM tokens."
     >

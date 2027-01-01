@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function PromptsPage() {
   return (
     <WorkspaceShell
-      activeId="ai-chat"
+      activeId="prompts"
       title="Shared Prompt Library"
       subtitle="Reusable team prompts with {{variable}} interpolation and tenant-isolated storage."
     >

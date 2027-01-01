@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function CanvasPage() {
   return (
     <WorkspaceShell
-      activeId="document-intelligence"
+      activeId="canvas"
       title="AI Artifact Canvas"
       subtitle="Versioned editing workspace with undo/redo, restore snapshots, diff summary, and instant export."
     >

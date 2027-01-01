@@ -10,9 +10,35 @@ import {
 import type { AgentMemoryRecord } from '@/lib/v4/foundation';
 
 describe('V4.0 Phase 6 — Premium UX & Unified Chat', () => {
-  it('keeps WorkspaceShell sidebar navigation <= 12 items and includes AI Chat (/workspace/chat)', () => {
+  it('links every static /workspace/* page in WorkspaceShell sidebar navigation and keeps groups focused', () => {
     const items = WORKSPACE_NAV_GROUPS.flatMap((group) => group.items);
-    expect(items.length).toBeLessThanOrEqual(12);
+    const navHrefs = new Set(items.map((item) => item.href));
+
+    // Ensure every group stays scannable and every nav item ID is unique
+    expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
+    for (const group of WORKSPACE_NAV_GROUPS) {
+      expect(group.items.length).toBeLessThanOrEqual(8);
+    }
+
+    // Automatically verify no static src/app/workspace/**/page.tsx route is orphaned from the sidebar
+    const workspaceRoot = path.join(process.cwd(), 'src/app/workspace');
+    const discoveredRoutes: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (entry.name.startsWith('[')) continue;
+          walk(path.join(dir, entry.name));
+        } else if (entry.name === 'page.tsx') {
+          const rel = path.relative(workspaceRoot, dir).split(path.sep).filter(Boolean).join('/');
+          discoveredRoutes.push(rel ? `/workspace/${rel}` : '/workspace');
+        }
+      }
+    };
+    walk(workspaceRoot);
+
+    for (const route of discoveredRoutes) {
+      expect(navHrefs.has(route), `Missing sidebar link for ${route}`).toBe(true);
+    }
 
     const chatItem = items.find((item) => item.href === '/workspace/chat');
     expect(chatItem).toBeDefined();

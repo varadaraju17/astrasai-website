@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function AutomationsPage() {
   return (
     <WorkspaceShell
-      activeId="workflow-studio"
+      activeId="automations"
       title="Scheduled Automations & Auto-Sync"
       subtitle="Plan cron-triggered workflows and inspect zero-cost vs OAuth-gated knowledge sync connectors."
     >

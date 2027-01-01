@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function ProjectsPage() {
   return (
     <WorkspaceShell
-      activeId="overview"
+      activeId="projects"
       title="Connected Projects"
       subtitle="Group conversations, knowledge, agents, workflows, and document tools into persistent project workspaces."
     >

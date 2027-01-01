@@ -4,19 +4,31 @@ import React, { useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  BookOpen,
   Bot,
   ChevronRight,
+  Clock,
+  CreditCard,
   Database,
   FileSearch,
+  FileText,
   FlaskConical,
+  FolderKanban,
   Gauge,
+  Languages,
   LayoutDashboard,
+  LifeBuoy,
   Menu,
   MessageSquare,
   Moon,
+  PenTool,
+  PlayCircle,
+  Shield,
   ShieldCheck,
+  ShieldEllipsis,
   Sparkles,
   Sun,
+  Table2,
   Users,
   Workflow,
   X,
@@ -25,17 +37,29 @@ import { WORKSPACE_NAV_GROUPS } from '@/data/workspaceNavData';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   overview: LayoutDashboard,
+  projects: FolderKanban,
   'ai-chat': MessageSquare,
-  playground: Sparkles,
+  'knowledge-hub': Database,
   'agent-studio': Bot,
   'workflow-studio': Workflow,
-  'knowledge-hub': Database,
   'document-intelligence': FileSearch,
+  automations: Clock,
+  runs: PlayCircle,
+  prompts: FileText,
+  canvas: PenTool,
+  research: BookOpen,
+  spreadsheet: Table2,
+  multilingual: Languages,
+  shield: Shield,
+  'shield-governance': ShieldEllipsis,
+  'security-lab': ShieldCheck,
+  playground: Sparkles,
   'evaluation-studio': Gauge,
   'model-lab': FlaskConical,
-  'security-lab': ShieldCheck,
   observability: Activity,
   'team-management': Users,
+  support: LifeBuoy,
+  'portal-billing': CreditCard,
 };
 
 interface WorkspaceShellProps {
@@ -112,7 +136,7 @@ export function WorkspaceShell({ activeId, title, subtitle, children }: Workspac
           </ul>
         );
 
-        if (group.id === 'developer') {
+        if (group.id === 'studios' || group.id === 'developer') {
           return (
             <details
               key={group.id}

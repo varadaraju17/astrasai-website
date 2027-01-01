@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function MultilingualPage() {
   return (
     <WorkspaceShell
-      activeId="ai-chat"
+      activeId="multilingual"
       title="Multilingual AI Assistant"
       subtitle="Configure regional language routing and mixed-language replies for English, Hindi, Kannada, Telugu, and Tamil."
     >

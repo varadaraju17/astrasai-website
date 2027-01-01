@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function SupportIntelligencePage() {
   return (
     <WorkspaceShell
-      activeId="knowledge-hub"
+      activeId="support"
       title="Astras Support Intelligence"
       subtitle="Deployed support widgets, unanswered & lead follow-up inbox, and deterministic FAQ gap suggestions with Markdown export."
     >

@@ -17,7 +17,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   return (
     <WorkspaceShell
-      activeId="overview"
+      activeId="projects"
       title="Project Workspace"
       subtitle="Connected conversations, workspace memories, AI agents, workflows, and document studio artifacts."
     >

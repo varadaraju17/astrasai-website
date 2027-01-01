@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function PortalBillingPage() {
   return (
     <WorkspaceShell
-      activeId="team-management"
+      activeId="portal-billing"
       title="White-Label Portal & SaaS Plans"
       subtitle="Strict hex-validated tenant branding preview and illustrative SaaS tier entitlements (no live charges enabled)."
     >

@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function ResearchPage() {
   return (
     <WorkspaceShell
-      activeId="knowledge-hub"
+      activeId="research"
       title="AI Deep Research"
       subtitle="Structured research plan, source conflict detector, and cited Markdown report builder (zero paid search APIs)."
     >

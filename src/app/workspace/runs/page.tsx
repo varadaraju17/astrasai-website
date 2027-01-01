@@ -12,7 +12,7 @@ export const metadata = generatePageMetadata({
 export default function AgentRunsPage() {
   return (
     <WorkspaceShell
-      activeId="agent-studio"
+      activeId="runs"
       title="AI Agent Activity Center"
       subtitle="Live execution history, checkpoints, free-tier provider/token tracking, and approve, cancel, resume, or retry controls."
     >
