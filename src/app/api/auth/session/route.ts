@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { TIER_QUOTAS } from '@/data/quotas';
+import { MFA_COOKIE_NAME } from '@/lib/auth/mfaStore';
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_MS,
@@ -235,6 +236,15 @@ export async function DELETE(req: Request) {
   const res = NextResponse.json({ ok: true }, { headers: { 'X-Request-Id': requestId } });
   res.cookies.set({
     name: SESSION_COOKIE_NAME,
+    value: '',
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  res.cookies.set({
+    name: MFA_COOKIE_NAME,
     value: '',
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

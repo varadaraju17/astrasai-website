@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, KeyRound, Loader2, Save, UserX } from 'lucide-react';
+import MfaSettingsCard from '@/components/features/dashboard/MfaSettingsCard';
 import type { SessionUserProfile } from '@/components/features/auth/AuthContext';
 
 const USE_CASES = [
@@ -239,6 +240,8 @@ export default function ProfileSettingsTab({
           </button>
         </div>
       </form>
+
+      <MfaSettingsCard />
 
       <div className="rounded-xl border border-rose-200 bg-rose-50/60 dark:border-rose-400/30 dark:bg-rose-500/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

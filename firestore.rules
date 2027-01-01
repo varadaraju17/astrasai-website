@@ -94,6 +94,9 @@ service cloud.firestore {
     }
 
     // Internal logs, quotas, tool runs, kill switches & admin audit trail: server-only.
+    match /user_mfa/{uid} {
+      allow read, write: if false;
+    }
     match /usage_events/{eventId} {
       allow read, write: if false;
     }

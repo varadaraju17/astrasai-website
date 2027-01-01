@@ -10,6 +10,7 @@ const serverEnvSchema = z.object({
   EMAIL_USER: z.string().optional().default(''),
   EMAIL_PASS: z.string().optional().default(''),
   EMAIL_TO: z.string().optional().default(''),
+  MFA_ENCRYPTION_KEY: z.string().optional().default(''),
   UPSTASH_REDIS_REST_URL: z.string().optional().default(''),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional().default(''),
   REDIS_KEY_PREFIX: z.string().optional().default(''),

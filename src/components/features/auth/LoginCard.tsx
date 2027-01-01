@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Loader2, Lock } from 'lucide-react';
 import AuthShowcasePanel from '@/components/features/auth/AuthShowcasePanel';
 import AuthSignedInCard from '@/components/features/auth/AuthSignedInCard';
+import MfaChallengePanel from '@/components/features/auth/MfaChallengePanel';
 import PasswordFields from '@/components/features/auth/PasswordFields';
 import SignUpDetailsFields, { GoogleMark } from '@/components/features/auth/SignUpDetailsFields';
 import {
@@ -36,9 +37,11 @@ export default function LoginCard() {
     signInWithEmail,
     signUpWithEmail,
     sendPasswordReset,
+    signOut,
   } = useAuth();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [company, setCompany] = useState('');
@@ -63,13 +66,29 @@ export default function LoginCard() {
     }
   };
 
+  const completeSignInOrChallenge = async () => {
+    try {
+      const mfaRes = await fetch('/api/auth/mfa/status', { cache: 'no-store' });
+      if (mfaRes.ok) {
+        const mfaData = (await mfaRes.json()) as { enabled?: boolean; mfaVerified?: boolean };
+        if (mfaData.enabled && !mfaData.mfaVerified) {
+          setMfaRequired(true);
+          return;
+        }
+      }
+    } catch {
+      // Proceed if status check fails transiently; protected MFA routes enforce server-side.
+    }
+    navigateAfterSignIn();
+  };
+
   const handleGoogle = async () => {
     setError('');
     setNotice('');
     setSubmitting(true);
     try {
       await signInWithGoogle();
-      navigateAfterSignIn();
+      await completeSignInOrChallenge();
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
@@ -129,13 +148,30 @@ export default function LoginCard() {
       } else {
         await signInWithEmail(email.trim(), password);
       }
-      navigateAfterSignIn();
+      await completeSignInOrChallenge();
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (mfaRequired) {
+    return (
+      <div className="max-w-md mx-auto porcelain-sky rounded-3xl p-7 sm:p-9 shadow-[0_22px_54px_-22px_rgba(15,23,42,0.14)]">
+        <MfaChallengePanel
+          onVerified={() => {
+            setMfaRequired(false);
+            navigateAfterSignIn();
+          }}
+          onCancel={async () => {
+            setMfaRequired(false);
+            await signOut().catch(() => {});
+          }}
+        />
+      </div>
+    );
+  }
 
   if (!loading && profile) {
     return (
