@@ -72,8 +72,60 @@ export const SYNC_SOURCE_CATALOG: readonly SyncSourceCatalogItem[] = [
   },
 ];
 
-const CRON_FIELD_RE =
-  /^(\*|[0-9]{1,2}(-[0-9]{1,2})?(\/[0-9]{1,2})?|\*\/[0-9]{1,2})(,([0-9]{1,2}))*$/;
+const CRON_FIELD_BOUNDS: readonly [string, number, number][] = [
+  ['minute', 0, 59],
+  ['hour', 0, 23],
+  ['day-of-month', 1, 31],
+  ['month', 1, 12],
+  ['day-of-week', 0, 7],
+];
+
+export function isValidTimeZone(tz: string): boolean {
+  const trimmed = tz.trim();
+  if (!trimmed) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseCronFieldValues(field: string, min: number, max: number): Set<number> | null {
+  const values = new Set<number>();
+  const segments = field.split(',');
+
+  for (const segment of segments) {
+    if (!segment) return null;
+    const stepParts = segment.split('/');
+    if (stepParts.length > 2) return null;
+
+    const rangeExpr = stepParts[0];
+    const step = stepParts.length === 2 ? Number(stepParts[1]) : 1;
+    if (!Number.isInteger(step) || step < 1 || step > max - min + 1) return null;
+
+    let start = min;
+    let end = max;
+    if (rangeExpr === '*') {
+      // keep full range
+    } else if (/^\d+$/.test(rangeExpr)) {
+      start = Number(rangeExpr);
+      end = stepParts.length === 2 ? max : start;
+    } else {
+      const m = rangeExpr.match(/^(\d+)-(\d+)$/);
+      if (!m) return null;
+      start = Number(m[1]);
+      end = Number(m[2]);
+    }
+
+    if (start < min || end > max || start > end) return null;
+    for (let v = start; v <= end; v += step) {
+      values.add(v);
+    }
+  }
+
+  return values.size > 0 ? values : null;
+}
 
 export const scheduleRuleSchema = z.object({
   id: z.string().trim().min(1).max(60),
@@ -98,10 +150,112 @@ export function validateCronExpression(expr: string): { valid: boolean; reason?:
   if (parts.some((p) => p.includes('?'))) {
     return { valid: false, reason: 'Question mark (?) wildcards are not supported.' };
   }
-  if (!parts.every((p) => CRON_FIELD_RE.test(p))) {
-    return { valid: false, reason: 'One or more cron fields contain unsupported syntax.' };
+  for (let i = 0; i < 5; i += 1) {
+    const [label, min, max] = CRON_FIELD_BOUNDS[i];
+    if (!parseCronFieldValues(parts[i], min, max)) {
+      return { valid: false, reason: `Invalid ${label} field: "${parts[i]}".` };
+    }
   }
   return { valid: true };
+}
+
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function getZonedDateParts(
+  date: Date,
+  timezone: string
+): { minute: number; hour: number; day: number; month: number; dow: number } | null {
+  if (!isValidTimeZone(timezone)) return null;
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hour12: false,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    weekday: 'short',
+  });
+  const parts = formatter.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const part of parts) map[part.type] = part.value;
+
+  const minute = Number(map.minute);
+  const hour = Number(map.hour) % 24;
+  const day = Number(map.day);
+  const month = Number(map.month);
+  const dow = WEEKDAY_MAP[map.weekday ?? ''];
+
+  if (
+    !Number.isFinite(minute) ||
+    !Number.isFinite(hour) ||
+    !Number.isFinite(day) ||
+    !Number.isFinite(month) ||
+    dow === undefined
+  ) {
+    return null;
+  }
+  return { minute, hour, day, month, dow };
+}
+
+/**
+ * Evaluates whether a 5-field cron expression matches `now` in the schedule's configured IANA time zone.
+ * Handles Sunday as both 0 and 7, comma lists, ranges, and step values.
+ */
+export function isCronDue(expr: string, timezone: string, now: Date = new Date()): boolean {
+  const parts = expr.trim().split(/\s+/);
+  if (parts.length !== 5) return false;
+
+  const zoned = getZonedDateParts(now, timezone);
+  if (!zoned) return false;
+
+  const minutes = parseCronFieldValues(parts[0], 0, 59);
+  const hours = parseCronFieldValues(parts[1], 0, 23);
+  const doms = parseCronFieldValues(parts[2], 1, 31);
+  const months = parseCronFieldValues(parts[3], 1, 12);
+  const dows = parseCronFieldValues(parts[4], 0, 7);
+  if (!minutes || !hours || !doms || !months || !dows) return false;
+
+  // Normalize 7 -> 0 for Sunday
+  const dowMatch = dows.has(zoned.dow) || (zoned.dow === 0 && dows.has(7));
+  return (
+    minutes.has(zoned.minute) &&
+    hours.has(zoned.hour) &&
+    doms.has(zoned.day) &&
+    months.has(zoned.month) &&
+    dowMatch
+  );
+}
+
+/**
+ * Checks whether a cron schedule matched at any minute within `(since, now]` (bounded lookback to prevent runaway catch-ups).
+ * Useful for missed-tick recovery when an external cron fires slightly late.
+ */
+export function isCronDueSince(
+  expr: string,
+  timezone: string,
+  now: Date,
+  lookbackMinutes = 0
+): { due: boolean; matchedBucket: string | null } {
+  const boundedLookback = Math.min(15, Math.max(0, Math.floor(lookbackMinutes)));
+  const nowUtcMinute = Math.floor(now.getTime() / 60_000) * 60_000;
+
+  for (let offset = 0; offset <= boundedLookback; offset += 1) {
+    const candidate = new Date(nowUtcMinute - offset * 60_000);
+    if (isCronDue(expr, timezone, candidate)) {
+      return { due: true, matchedBucket: candidate.toISOString().slice(0, 16) };
+    }
+  }
+  return { due: false, matchedBucket: null };
 }
 
 export function describeCronSchedule(expr: string): string {

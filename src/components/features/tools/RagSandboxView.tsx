@@ -138,19 +138,13 @@ export default function RagSandboxView() {
   const handleSaveMessageToEval = (m: RagMessage) => {
     const question = (m.queryContext || '').trim();
     if (!question) return;
-    const extractedTerms = Array.from(
-      new Set(
-        (m.sources ?? [])
-          .flatMap((s) => s.matchedTerms ?? [])
-          .map((t) => t.trim().toLowerCase())
-          .filter((t) => t.length >= 2)
-      )
-    ).slice(0, 6);
+    // Do NOT seed expectedTerms from retrieved chunks — an incorrect retrieval would reinforce itself.
+    // Evaluators should enter human-reviewed expected terms in the Eval panel.
     handleEvalCasesChange([
       {
         id: crypto.randomUUID(),
         question,
-        expectedTerms: extractedTerms,
+        expectedTerms: [],
       },
       ...evalCases.filter((c) => c.question.toLowerCase() !== question.toLowerCase()),
     ]);
@@ -835,7 +829,7 @@ export default function RagSandboxView() {
           setThreadMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, verification, lowConfidence: verification.status === 'warning' }
+                ? { ...m, verification, lowConfidence: verification.status !== 'verified' }
                 : m
             )
           );
@@ -881,7 +875,7 @@ export default function RagSandboxView() {
           badge: aiBadge,
           sources: candidates,
           verification,
-          lowConfidence: verification.status === 'warning',
+          lowConfidence: verification.status !== 'verified',
         },
       ]);
     } catch (err) {

@@ -11,10 +11,12 @@ import {
 } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import {
+  isValidTimeZone,
   scheduleRuleSchema,
   validateCronExpression,
   type ScheduleRule,
 } from '@/lib/v51/automations';
+import { authorizeScheduleWorkflow } from '@/lib/v51/scheduleDispatch';
 import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
@@ -115,17 +117,18 @@ export async function POST(req: Request) {
   if (!cronCheck.valid) {
     return NextResponse.json({ error: cronCheck.reason ?? 'Invalid cron.' }, { status: 400 });
   }
+  if (!isValidTimeZone(parsed.data.timezone)) {
+    return NextResponse.json({ error: 'Invalid IANA time zone.' }, { status: 400 });
+  }
 
-  if (workspaceId) {
-    const member = await getWorkspaceForMember(
-      workspaceId,
-      auth.user.uid,
-      auth.user.role === 'admin'
-    );
-    if (!member) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
-    if (!isRoleAtLeast(member.role, 'editor')) {
-      return NextResponse.json({ error: 'Viewers cannot manage schedules.' }, { status: 403 });
-    }
+  const wfAuth = await authorizeScheduleWorkflow({
+    workflowId: parsed.data.workflowId,
+    workspaceId: workspaceId ?? null,
+    actorUid: auth.user.uid,
+    isPlatformAdmin: auth.user.role === 'admin',
+  });
+  if (!wfAuth.ok) {
+    return NextResponse.json({ error: wfAuth.error }, { status: wfAuth.status });
   }
 
   const db = getAdminDb();
