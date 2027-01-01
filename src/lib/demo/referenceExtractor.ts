@@ -140,7 +140,30 @@ interface PinnedResponse {
   status: number;
   location: string;
   contentType: string;
+  headers: Record<string, string>;
   body: string;
+}
+
+const CAPTURED_HEADERS = [
+  'strict-transport-security',
+  'content-security-policy',
+  'x-content-type-options',
+  'referrer-policy',
+  'x-frame-options',
+  'permissions-policy',
+] as const;
+
+function pickSafeHeaders(raw: http.IncomingHttpHeaders): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of CAPTURED_HEADERS) {
+    const val = raw[name];
+    if (typeof val === 'string' && val.trim()) {
+      out[name] = val.trim().slice(0, 500);
+    } else if (Array.isArray(val) && val.length > 0) {
+      out[name] = val.join(', ').trim().slice(0, 500);
+    }
+  }
+  return out;
 }
 
 /**
@@ -185,9 +208,10 @@ function fetchPinnedHtml(
           typeof res.headers['content-type'] === 'string'
             ? res.headers['content-type'].toLowerCase()
             : '';
+        const safeHeaders = pickSafeHeaders(res.headers);
 
         if (status >= 300 && status < 400) {
-          resolve({ status, location, contentType, body: '' });
+          resolve({ status, location, contentType, headers: safeHeaders, body: '' });
           res.destroy();
           return;
         }
@@ -195,7 +219,7 @@ function fetchPinnedHtml(
           status >= 400 ||
           (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml'))
         ) {
-          resolve({ status, location, contentType, body: '' });
+          resolve({ status, location, contentType, headers: safeHeaders, body: '' });
           res.destroy();
           return;
         }
@@ -236,7 +260,7 @@ function fetchPinnedHtml(
               : rawBuffer;
             const charset = detectCharset(contentType);
             const body = new TextDecoder(charset).decode(decodedBuffer);
-            resolve({ status, location, contentType, body });
+            resolve({ status, location, contentType, headers: safeHeaders, body });
           } catch (err) {
             reject(err);
           }
@@ -254,6 +278,157 @@ function fetchPinnedHtml(
     req.on('error', reject);
     req.end();
   });
+}
+
+export interface PublicHtmlWithHeadersResult {
+  html: string | null;
+  finalUrl: string;
+  statusCode: number;
+  headers: Record<string, string>;
+  note?: string;
+}
+
+/**
+ * SSRF-safe public HTML fetcher that also returns a strict allowlist of
+ * security-relevant response headers (without using cache so headers stay fresh).
+ */
+export async function fetchPublicHtmlWithHeaders(
+  startUrl: URL,
+  upstreamSignal?: AbortSignal
+): Promise<PublicHtmlWithHeadersResult> {
+  const signal = AbortSignal.any([
+    ...(upstreamSignal ? [upstreamSignal] : []),
+    AbortSignal.timeout(8_000),
+  ]);
+  if (
+    (startUrl.protocol !== 'https:' && startUrl.protocol !== 'http:') ||
+    startUrl.username ||
+    startUrl.password
+  ) {
+    return {
+      html: null,
+      finalUrl: startUrl.toString(),
+      statusCode: 0,
+      headers: {},
+      note: 'URL must point to a public HTTP/HTTPS website.',
+    };
+  }
+
+  let currentUrl = startUrl;
+  for (let hop = 0; hop <= MAX_REF_REDIRECTS; hop++) {
+    if (!ALLOWED_PORTS.has(currentUrl.port)) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        statusCode: 0,
+        headers: {},
+        note: 'URL must use standard HTTP/HTTPS ports (80 or 443).',
+      };
+    }
+
+    const resolved = await withinDeadline(resolvePublicHost(currentUrl.hostname), signal).catch(
+      () => ({ ok: false as const })
+    );
+    if (!resolved.ok) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        statusCode: 0,
+        headers: {},
+        note: 'URL must point to a public website (private or local addresses are blocked).',
+      };
+    }
+
+    let res: PinnedResponse;
+    try {
+      res = await fetchPinnedHtml(currentUrl, resolved.address, resolved.family, signal);
+    } catch {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        statusCode: 0,
+        headers: {},
+        note: 'Could not reach the website (timed out or blocked).',
+      };
+    }
+
+    if (res.status >= 300 && res.status < 400) {
+      if (!res.location || hop === MAX_REF_REDIRECTS) {
+        return {
+          html: null,
+          finalUrl: currentUrl.toString(),
+          statusCode: res.status,
+          headers: res.headers,
+          note: 'Too many redirects.',
+        };
+      }
+      try {
+        const nextUrl = new URL(res.location, currentUrl);
+        if (
+          (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') ||
+          nextUrl.username ||
+          nextUrl.password ||
+          !ALLOWED_PORTS.has(nextUrl.port)
+        ) {
+          return {
+            html: null,
+            finalUrl: currentUrl.toString(),
+            statusCode: res.status,
+            headers: res.headers,
+            note: 'Redirected to an unsupported URL.',
+          };
+        }
+        currentUrl = nextUrl;
+        continue;
+      } catch {
+        return {
+          html: null,
+          finalUrl: currentUrl.toString(),
+          statusCode: res.status,
+          headers: res.headers,
+          note: 'Invalid redirect URL.',
+        };
+      }
+    }
+
+    if (res.status >= 400 || res.status === 0) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        statusCode: res.status,
+        headers: res.headers,
+        note: `Website returned HTTP ${res.status}.`,
+      };
+    }
+
+    if (
+      !res.contentType.includes('text/html') &&
+      !res.contentType.includes('application/xhtml+xml')
+    ) {
+      return {
+        html: null,
+        finalUrl: currentUrl.toString(),
+        statusCode: res.status,
+        headers: res.headers,
+        note: 'URL did not return an HTML webpage.',
+      };
+    }
+
+    return {
+      html: res.body,
+      finalUrl: currentUrl.toString(),
+      statusCode: res.status,
+      headers: res.headers,
+    };
+  }
+
+  return {
+    html: null,
+    finalUrl: currentUrl.toString(),
+    statusCode: 0,
+    headers: {},
+    note: 'Could not read website.',
+  };
 }
 
 export async function fetchPublicHtml(

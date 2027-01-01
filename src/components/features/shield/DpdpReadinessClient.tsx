@@ -1,20 +1,110 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Circle, Download, Lock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Circle, Download, Lock, RotateCcw } from 'lucide-react';
 import {
   computeDpdpReadiness,
   DPDP_READINESS_QUESTIONS,
   exportReadinessMarkdown,
 } from '@/lib/shield/dpdpReadiness';
+import DpdpWebsiteScanner from '@/components/features/shield/DpdpWebsiteScanner';
+
+const STORAGE_KEY = 'astras_dpdp_readiness_v1';
+
+interface StoredReadinessState {
+  answers: Record<string, boolean>;
+  fromScanIds: Record<string, boolean>;
+}
+
+const EMPTY_STATE: StoredReadinessState = { answers: {}, fromScanIds: {} };
+let cachedRaw: string | null = null;
+let cachedParsed: StoredReadinessState = EMPTY_STATE;
+const listeners = new Set<() => void>();
+
+function subscribeReadiness(listener: () => void): () => void {
+  listeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getReadinessSnapshot(): StoredReadinessState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === cachedRaw) return cachedParsed;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedParsed = EMPTY_STATE;
+      return cachedParsed;
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredReadinessState>;
+    cachedParsed = {
+      answers: parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {},
+      fromScanIds:
+        parsed.fromScanIds && typeof parsed.fromScanIds === 'object' ? parsed.fromScanIds : {},
+    };
+    return cachedParsed;
+  } catch {
+    return EMPTY_STATE;
+  }
+}
+
+function getServerSnapshot(): StoredReadinessState {
+  return EMPTY_STATE;
+}
+
+function writeReadinessState(next: StoredReadinessState): void {
+  try {
+    const raw = JSON.stringify(next);
+    window.localStorage.setItem(STORAGE_KEY, raw);
+    cachedRaw = raw;
+    cachedParsed = next;
+  } catch {
+    cachedParsed = next;
+  }
+  listeners.forEach((fn) => fn());
+}
 
 export default function DpdpReadinessClient() {
-  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const { answers, fromScanIds } = useSyncExternalStore(
+    subscribeReadiness,
+    getReadinessSnapshot,
+    getServerSnapshot
+  );
+
   const report = useMemo(() => computeDpdpReadiness(answers), [answers]);
 
   const toggle = (id: string) => {
-    setAnswers((prev) => ({ ...prev, [id]: !prev[id] }));
+    const nextAnswers = { ...answers, [id]: !answers[id] };
+    const nextFromScan = { ...fromScanIds };
+    delete nextFromScan[id];
+    writeReadinessState({ answers: nextAnswers, fromScanIds: nextFromScan });
+  };
+
+  const applySuggestions = (suggestions: Record<string, boolean>) => {
+    const nextAnswers = { ...answers, ...suggestions };
+    const nextFromScan = { ...fromScanIds };
+    for (const [id, val] of Object.entries(suggestions)) {
+      if (val) nextFromScan[id] = true;
+    }
+    writeReadinessState({ answers: nextAnswers, fromScanIds: nextFromScan });
+  };
+
+  const resetChecklist = () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+    cachedRaw = null;
+    cachedParsed = EMPTY_STATE;
+    listeners.forEach((fn) => fn());
   };
 
   const handleDownload = () => {
@@ -37,6 +127,15 @@ export default function DpdpReadinessClient() {
         ? 'text-cyan-700 dark:text-[#67E8F9]'
         : 'text-amber-800 dark:text-amber-300';
 
+  const barColor =
+    report.band === 'strong'
+      ? 'bg-emerald-600 dark:bg-emerald-400'
+      : report.band === 'moderate'
+        ? 'bg-cyan-600 dark:bg-[#22D3EE]'
+        : 'bg-amber-500 dark:bg-amber-400';
+
+  const hasAnyChecked = report.answeredYes > 0;
+
   return (
     <div className="space-y-5">
       <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -44,8 +143,10 @@ export default function DpdpReadinessClient() {
           <Lock className="w-3.5 h-3.5 shrink-0" />
           {report.disclaimer}
         </span>
-        <span className="font-mono font-semibold">100% browser-local</span>
+        <span className="font-mono font-semibold">Saved locally in browser</span>
       </div>
+
+      <DpdpWebsiteScanner currentAnswers={answers} onApplySuggestions={applySuggestions} />
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -54,7 +155,20 @@ export default function DpdpReadinessClient() {
             Readiness Score
           </p>
           <p className={`text-3xl font-bold mt-1 tabular-nums ${bandColor}`}>{report.score}%</p>
-          <p className="text-xs text-[#475569] dark:text-[#9CBCC7] mt-1">
+          <div
+            className="mt-2.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#071A23] overflow-hidden"
+            role="progressbar"
+            aria-valuenow={report.score}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="DPDP readiness score"
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+              style={{ width: `${report.score}%` }}
+            />
+          </div>
+          <p className="text-xs text-[#475569] dark:text-[#9CBCC7] mt-1.5">
             {report.answeredYes} of {report.totalQuestions} controls checked
           </p>
         </div>
@@ -84,10 +198,28 @@ export default function DpdpReadinessClient() {
         </div>
       </div>
 
+      {/* Checklist Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <p className="text-xs text-[#475569] dark:text-[#9CBCC7]">
+          Check each control your team has implemented (saved in this browser only).
+        </p>
+        {hasAnyChecked && (
+          <button
+            type="button"
+            onClick={resetChecklist}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-rose-700 dark:text-[#9CBCC7] dark:hover:text-rose-300 transition-colors"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset Checklist
+          </button>
+        )}
+      </div>
+
       {/* Interactive Checklist */}
       <div className="space-y-2.5">
         {DPDP_READINESS_QUESTIONS.map((q) => {
           const checked = Boolean(answers[q.id]);
+          const isFromScan = Boolean(fromScanIds[q.id]) && checked;
           return (
             <div
               key={q.id}
@@ -109,9 +241,17 @@ export default function DpdpReadinessClient() {
                     <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-cyan-700 dark:text-[#67E8F9]">
                       {q.rule}
                     </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-[#071A23] dark:text-[#9CBCC7]">
+                      +{q.weight}%
+                    </span>
                     {q.critical && (
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-200">
                         Critical
+                      </span>
+                    )}
+                    {isFromScan && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
+                        From scan
                       </span>
                     )}
                   </div>
