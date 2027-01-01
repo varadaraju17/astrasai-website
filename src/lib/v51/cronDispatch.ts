@@ -16,7 +16,8 @@ export const CRON_LEASE_DURATION_MS = 120_000;
 export const CRON_RETRY_BACKOFF_BASE_MS = 30_000;
 export const CRON_MAX_RETRY_AGE_MS = 24 * 60 * 60 * 1_000;
 
-export type CronScheduleDoc = ScheduleRule & {
+export type CronScheduleDoc = Omit<ScheduleRule, 'executionMode'> & {
+  executionMode?: ScheduleRule['executionMode'];
   ownerUid?: string;
   workspaceId?: string | null;
   lastTriggeredBucket?: string;
@@ -28,6 +29,8 @@ export interface CronRunCheckpoint {
   triggeredBy: 'cron';
   scheduleId: string;
   matchedBucket: string;
+  executionMode: 'simulation' | 'live';
+  simulated: boolean;
   attempts: number;
   maxAttempts: number;
   retryable: boolean;
@@ -56,6 +59,8 @@ export interface DispatchOutcome {
   runId: string;
   outcome: 'triggered' | 'skipped' | 'denied' | 'error';
   status?: WorkflowRunStatus;
+  executionMode?: 'simulation' | 'live';
+  simulated?: boolean;
   reason?: string;
 }
 
@@ -93,6 +98,8 @@ export async function claimCronRun(params: {
   const leaseToken = crypto.randomUUID();
   const leaseExpiresAtMs = nowMs + leaseMs;
   const leaseExpiresAt = new Date(leaseExpiresAtMs).toISOString();
+  const executionMode = schedule.executionMode === 'live' ? 'live' : 'simulation';
+  const simulated = executionMode === 'simulation';
 
   return db.runTransaction(async (tx) => {
     const existing = await tx.get(runRef);
@@ -213,6 +220,8 @@ export async function claimCronRun(params: {
           triggeredBy: 'cron',
           scheduleId,
           matchedBucket,
+          executionMode,
+          simulated,
           attempts: nextAttempt,
           maxAttempts: effectiveMax,
           retryable: false,
@@ -241,6 +250,8 @@ export async function claimCronRun(params: {
         triggeredBy: 'cron',
         scheduleId,
         matchedBucket,
+        executionMode,
+        simulated,
         attempts: 1,
         maxAttempts,
         retryable: false,
@@ -282,7 +293,13 @@ export async function finalizeCronRun(params: {
   return params.db.runTransaction(async (tx) => {
     const snap = await tx.get(runRef);
     if (!snap.exists) return false;
-    const current = snap.data() as { checkpointState?: Partial<CronRunCheckpoint> };
+    const current = snap.data() as {
+      status?: WorkflowRunStatus;
+      checkpointState?: Partial<CronRunCheckpoint>;
+    };
+    if (current.status === 'cancelled') {
+      return false; // Cancellation is strictly terminal — never overwrite
+    }
     if (current.checkpointState?.leaseToken !== params.claim.leaseToken) {
       return false; // Lost lease to a newer worker — refuse stale overwrite
     }
@@ -322,6 +339,8 @@ export async function dispatchSingleCronRun(params: {
 }): Promise<DispatchOutcome> {
   const { db, scheduleRef, scheduleId, schedule, matchedBucket, nowMs } = params;
   const runId = params.runIdOverride ?? buildDeterministicCronRunId(scheduleId, matchedBucket);
+  const executionMode = schedule.executionMode === 'live' ? 'live' : 'simulation';
+  const simulated = executionMode === 'simulation';
 
   const claim = await claimCronRun({
     db,
@@ -333,7 +352,45 @@ export async function dispatchSingleCronRun(params: {
   });
 
   if (!claim.claimed) {
-    return { scheduleId, runId, outcome: 'skipped', reason: claim.reason };
+    return {
+      scheduleId,
+      runId,
+      outcome: 'skipped',
+      executionMode,
+      simulated,
+      reason: claim.reason,
+    };
+  }
+
+  if (
+    executionMode === 'live' &&
+    (process.env.ALLOW_LIVE_SCHEDULED_AI !== 'true' || process.env.ALLOW_PAID_INFERENCE === 'true')
+  ) {
+    await finalizeCronRun({
+      db,
+      runId,
+      claim,
+      status: 'failed',
+      cronRecoverable: false,
+      nowMs,
+      checkpointPatch: {
+        executionMode,
+        simulated: false,
+        retryable: false,
+        nextRetryAfterMs: null,
+        failureReason: 'live_scheduling_disabled',
+        error:
+          'Live scheduled AI execution is disabled on this environment (₹0 / simulation-only policy).',
+      },
+    });
+    return {
+      scheduleId,
+      runId,
+      outcome: 'denied',
+      executionMode,
+      simulated: false,
+      reason: 'live_scheduling_disabled',
+    };
   }
 
   const wfAuth = await authorizeScheduleWorkflow({
@@ -352,13 +409,22 @@ export async function dispatchSingleCronRun(params: {
       cronRecoverable: false,
       nowMs,
       checkpointPatch: {
+        executionMode,
+        simulated,
         retryable: false,
         nextRetryAfterMs: null,
         failureReason: wfAuth.reason,
         error: wfAuth.error,
       },
     });
-    return { scheduleId, runId, outcome: 'denied', reason: wfAuth.reason };
+    return {
+      scheduleId,
+      runId,
+      outcome: 'denied',
+      executionMode,
+      simulated,
+      reason: wfAuth.reason,
+    };
   }
 
   try {
@@ -367,7 +433,7 @@ export async function dispatchSingleCronRun(params: {
       inputText: `Scheduled execution for "${schedule.name}" (${matchedBucket})`,
       workspaceId: wfAuth.workspaceId ?? undefined,
       userId: schedule.ownerUid,
-      dryRunNoLlm: true,
+      dryRunNoLlm: simulated,
       preferredRunId: runId,
       idempotencyKey: runId,
       requestId: runId,
@@ -398,6 +464,8 @@ export async function dispatchSingleCronRun(params: {
       cronRecoverable: canRetry,
       nowMs,
       checkpointPatch: {
+        executionMode,
+        simulated,
         retryable: canRetry,
         nextRetryAfterMs,
         engineRunId: result.runId,
@@ -416,6 +484,7 @@ export async function dispatchSingleCronRun(params: {
             lastTriggeredAt: new Date(nowMs).toISOString(),
             lastRunId: result.runId,
             lastRunStatus: finalStatus,
+            lastExecutionMode: executionMode,
           })
           .catch(() => {});
       }
@@ -426,6 +495,8 @@ export async function dispatchSingleCronRun(params: {
       runId: result.runId,
       outcome: committed ? 'triggered' : 'skipped',
       status: finalStatus,
+      executionMode,
+      simulated,
     };
   } catch {
     const canRetry = claim.attempt < claim.maxAttempts;
@@ -440,12 +511,21 @@ export async function dispatchSingleCronRun(params: {
       cronRecoverable: canRetry,
       nowMs,
       checkpointPatch: {
+        executionMode,
+        simulated,
         retryable: canRetry,
         nextRetryAfterMs,
         failureReason: 'dispatch_error',
       },
     }).catch(() => {});
-    return { scheduleId, runId, outcome: 'error', reason: 'dispatch_error' };
+    return {
+      scheduleId,
+      runId,
+      outcome: 'error',
+      executionMode,
+      simulated,
+      reason: 'dispatch_error',
+    };
   }
 }
 
@@ -459,11 +539,13 @@ export async function scanEnabledSchedulesWithCursor(params: {
   pageSize?: number;
   maxPages?: number;
   nowMs: number;
+  deferCommit?: boolean;
 }): Promise<{
   docs: FirebaseFirestore.QueryDocumentSnapshot[];
   pagesScanned: number;
   startCursor: string | null;
   nextCursor: string | null;
+  commitCursor: () => Promise<void>;
 }> {
   const { db, nowMs } = params;
   const pageSize = params.pageSize ?? CRON_PAGE_SIZE;
@@ -510,13 +592,19 @@ export async function scanEnabledSchedulesWithCursor(params: {
     }
   }
 
-  await cursorRef.set(
-    {
-      lastScheduleId: nextCursor,
-      updatedAt: new Date(nowMs).toISOString(),
-    },
-    { merge: true }
-  );
+  const commitCursor = async () => {
+    await cursorRef.set(
+      {
+        lastScheduleId: nextCursor,
+        updatedAt: new Date(nowMs).toISOString(),
+      },
+      { merge: true }
+    );
+  };
 
-  return { docs, pagesScanned, startCursor, nextCursor };
+  if (!params.deferCommit) {
+    await commitCursor();
+  }
+
+  return { docs, pagesScanned, startCursor, nextCursor, commitCursor };
 }

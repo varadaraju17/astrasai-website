@@ -7,6 +7,7 @@ import {
   describeCronSchedule,
   SYNC_SOURCE_CATALOG,
   validateCronExpression,
+  type ScheduleExecutionMode,
   type ScheduleRule,
 } from '@/lib/v51/automations';
 
@@ -19,6 +20,7 @@ const INITIAL_RULES: ScheduleRule[] = [
     workflowId: 'tpl-technical-seo-audit',
     enabled: true,
     maxRetries: 2,
+    executionMode: 'simulation',
   },
 ];
 
@@ -28,6 +30,7 @@ export function AutomationsSyncView() {
   const [name, setName] = useState('');
   const [cron, setCron] = useState('0 8 * * *');
   const [workflowId, setWorkflowId] = useState('tpl-technical-seo-audit');
+  const [executionMode] = useState<ScheduleExecutionMode>('simulation');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -73,10 +76,11 @@ export function AutomationsSyncView() {
           workflowId: workflowId.trim(),
           enabled: true,
           maxRetries: 2,
+          executionMode,
         },
       ]);
       setName('');
-      setNotice('Added locally. Sign in to persist schedules to Firestore.');
+      setNotice('Added locally in simulation mode. Sign in to persist schedules to Firestore.');
       return;
     }
 
@@ -92,6 +96,7 @@ export function AutomationsSyncView() {
           workflowId: workflowId.trim(),
           enabled: true,
           maxRetries: 2,
+          executionMode,
         }),
       });
       const data = (await res.json()) as { error?: string; schedule?: ScheduleRule };
@@ -144,7 +149,20 @@ export function AutomationsSyncView() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#07212B]/10 bg-white/80 p-4"
             >
               <div>
-                <p className="text-sm font-semibold text-[#07212B]">{r.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-[#07212B]">{r.name}</p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      r.executionMode === 'live'
+                        ? 'bg-sky-50 text-sky-800'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {r.executionMode === 'live'
+                      ? 'Live (free-tier only)'
+                      : 'Simulation (₹0 · no AI calls)'}
+                  </span>
+                </div>
                 <p className="text-xs text-[#4A6B78]">
                   {describeCronSchedule(r.cron)} · {r.timezone} · Workflow:{' '}
                   <span className="font-mono text-[11px]">{r.workflowId}</span>

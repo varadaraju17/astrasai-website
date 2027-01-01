@@ -15,6 +15,7 @@ export const WORKFLOW_RUNS_COLLECTION = 'workflow_runs';
 export const WORKFLOW_TRIGGER_TYPES = ['manual', 'webhook', 'schedule'] as const;
 export const WORKFLOW_DEF_STATUSES = ['active', 'archived'] as const;
 export const WORKFLOW_RUN_STATUSES = [
+  'queued',
   'running',
   'awaiting_approval',
   'completed',
@@ -550,23 +551,49 @@ export async function getWorkflowDefById(workflowId: string): Promise<WorkflowDe
   return snap.exists ? (snap.data() as WorkflowDefRecord) : null;
 }
 
+export function buildDeterministicWorkflowRunId(params: {
+  ownerUid: string;
+  workspaceId?: string;
+  workflowId: string;
+  idempotencyKey: string;
+}): string {
+  const hash = crypto
+    .createHash('sha256')
+    .update(
+      `astras:wfrun:${params.ownerUid}:${params.workspaceId ?? 'personal'}:${params.workflowId}:${params.idempotencyKey}`
+    )
+    .digest('hex');
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
+
 export async function createWorkflowRun(params: {
   workflowId: string;
   ownerUid: string;
   workspaceId?: string;
+  id?: string;
+  idempotencyKey?: string;
   status?: WorkflowRunStatus;
   completedNodeIds?: string[];
   currentStep?: number;
   checkpointState?: Record<string, unknown> | null;
-}): Promise<WorkflowRunRecord> {
+}): Promise<WorkflowRunRecord & { deduplicated?: boolean }> {
   const nowIso = new Date().toISOString();
-  const id = crypto.randomUUID();
+  const id =
+    params.id ??
+    (params.idempotencyKey
+      ? buildDeterministicWorkflowRunId({
+          ownerUid: params.ownerUid,
+          workspaceId: params.workspaceId,
+          workflowId: params.workflowId,
+          idempotencyKey: params.idempotencyKey,
+        })
+      : crypto.randomUUID());
   const record: WorkflowRunRecord = {
     id,
     workflowId: params.workflowId,
     workspaceId: params.workspaceId ?? null,
     ownerUid: params.ownerUid,
-    status: params.status ?? 'running',
+    status: params.status ?? 'queued',
     completedNodeIds: params.completedNodeIds ?? [],
     currentStep: params.currentStep ?? 0,
     checkpointState: params.checkpointState ?? null,
@@ -576,16 +603,83 @@ export async function createWorkflowRun(params: {
 
   const db = getAdminDb();
   if (db) {
-    await db
-      .collection(WORKFLOW_RUNS_COLLECTION)
-      .doc(id)
-      .set({
-        ...record,
-        createdAtServer: FieldValue.serverTimestamp(),
-        updatedAtServer: FieldValue.serverTimestamp(),
+    const ref = db.collection(WORKFLOW_RUNS_COLLECTION).doc(id);
+    if (params.idempotencyKey || params.id) {
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (snap.exists) {
+          return { ...(snap.data() as WorkflowRunRecord), deduplicated: true };
+        }
+        tx.set(ref, {
+          ...record,
+          createdAtServer: FieldValue.serverTimestamp(),
+          updatedAtServer: FieldValue.serverTimestamp(),
+        });
+        return { ...record, deduplicated: false };
       });
+    }
+    await ref.set({
+      ...record,
+      createdAtServer: FieldValue.serverTimestamp(),
+      updatedAtServer: FieldValue.serverTimestamp(),
+    });
   }
-  return record;
+  return { ...record, deduplicated: false };
+}
+
+export type FinalizeWorkflowRunResult =
+  | { ok: true; run: WorkflowRunRecord; conflict?: false }
+  | { ok: false; reason: 'not_found' | 'cancelled' | 'unavailable'; run?: WorkflowRunRecord };
+
+/**
+ * Atomically persists an authoritative worker execution or approval outcome onto `workflow_runs/{runId}`.
+ * Never overwrites a `cancelled` run so cancellation stays strictly terminal against late workers/approvals.
+ */
+export async function finalizeWorkflowRunRecord(params: {
+  runId: string;
+  status: WorkflowRunStatus;
+  completedNodeIds: string[];
+  currentStep: number;
+  checkpointPatch: Record<string, unknown>;
+  cronRecoverable?: boolean;
+  refuseIfTerminal?: boolean;
+}): Promise<FinalizeWorkflowRunResult> {
+  const db = getAdminDb();
+  if (!db) return { ok: false, reason: 'unavailable' };
+
+  const ref = db.collection(WORKFLOW_RUNS_COLLECTION).doc(params.runId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { ok: false, reason: 'not_found' } as const;
+    const current = snap.data() as WorkflowRunRecord;
+    if (current.status === 'cancelled') {
+      return { ok: false, reason: 'cancelled', run: current } as const;
+    }
+    const nowIso = new Date().toISOString();
+    const updated: WorkflowRunRecord = {
+      ...current,
+      status: params.status,
+      completedNodeIds: params.completedNodeIds,
+      currentStep: params.currentStep,
+      checkpointState: {
+        ...(current.checkpointState ?? {}),
+        ...params.checkpointPatch,
+      },
+      updatedAt: nowIso,
+    };
+    tx.update(ref, {
+      status: updated.status,
+      completedNodeIds: updated.completedNodeIds,
+      currentStep: updated.currentStep,
+      checkpointState: updated.checkpointState,
+      ...(typeof params.cronRecoverable === 'boolean'
+        ? { cronRecoverable: params.cronRecoverable }
+        : {}),
+      updatedAt: updated.updatedAt,
+      updatedAtServer: FieldValue.serverTimestamp(),
+    });
+    return { ok: true, run: updated } as const;
+  });
 }
 
 export async function listWorkflowRuns(params: {
@@ -654,7 +748,11 @@ export async function updateWorkflowRunStatus(params: {
     const nowIso = new Date().toISOString();
 
     if (params.action === 'cancel') {
-      if (current.status !== 'running' && current.status !== 'awaiting_approval') {
+      if (
+        current.status !== 'queued' &&
+        current.status !== 'running' &&
+        current.status !== 'awaiting_approval'
+      ) {
         return { ok: false, reason: 'invalid_transition' } as const;
       }
       const nextCheckpoint: Record<string, unknown> = {

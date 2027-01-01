@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/workflows/runs/route';
 import { requireActiveUser } from '@/lib/auth/authorize';
 import { checkRateLimit } from '@/lib/security/rateLimit';
-import { createWorkflowRun, getWorkflowDefById } from '@/lib/v4/workflowStore';
+import {
+  createWorkflowRun,
+  finalizeWorkflowRunRecord,
+  getWorkflowDefById,
+} from '@/lib/v4/workflowStore';
+import { executeWorkflow } from '@/lib/workflows/engine';
 import { appendWorkspaceAuditLog } from '@/lib/workspace/auditLog';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
 
@@ -10,12 +15,14 @@ vi.mock('@/lib/auth/authorize', () => ({ requireActiveUser: vi.fn() }));
 vi.mock('@/lib/security/rateLimit', () => ({ checkRateLimit: vi.fn() }));
 vi.mock('@/lib/workspace/store', () => ({ getWorkspaceForMember: vi.fn() }));
 vi.mock('@/lib/workspace/auditLog', () => ({ appendWorkspaceAuditLog: vi.fn() }));
+vi.mock('@/lib/workflows/engine', () => ({ executeWorkflow: vi.fn() }));
 vi.mock('@/lib/v4/workflowStore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/v4/workflowStore')>();
   return {
     ...actual,
     getWorkflowDefById: vi.fn(),
     createWorkflowRun: vi.fn(),
+    finalizeWorkflowRunRecord: vi.fn(),
   };
 });
 
@@ -86,19 +93,48 @@ describe('P2: POST /api/workflows/runs (workflow_defs -> workflow_runs linkage)'
     vi.mocked(checkRateLimit).mockResolvedValue({ ok: true, retryAfter: 0 });
     vi.mocked(getWorkspaceForMember).mockResolvedValue({
       role: 'editor',
-      workspace: { id: 'ws-1', orgId: 'org-1', name: 'Team 1' },
+      workspace: { id: 'ws-1', orgId: 'org-1', name: 'Team 1', quota: { confidentialOnly: false } },
     } as never);
     vi.mocked(createWorkflowRun).mockResolvedValue({
       id: 'run-123',
       workflowId: 'tpl-technical-seo-audit',
       workspaceId: 'ws-1',
       ownerUid: 'u-editor',
-      status: 'running',
+      status: 'queued',
       completedNodeIds: [],
       currentStep: 0,
       checkpointState: {},
       createdAt: '2026-12-29T00:00:00Z',
       updatedAt: '2026-12-29T00:00:00Z',
+      deduplicated: false,
+    });
+    vi.mocked(executeWorkflow).mockResolvedValue({
+      runId: 'run-123',
+      workflowId: 'tpl-technical-seo-audit',
+      workflowVersion: 1,
+      status: 'completed',
+      actualCostUsd: 0,
+      currency: 'USD',
+      costStatus: 'policy_free_only',
+      totalTokensUsed: 0,
+      finalOutput: 'ok',
+      nodeLogs: [],
+      createdAt: '2026-12-29T00:00:00Z',
+    });
+    vi.mocked(finalizeWorkflowRunRecord).mockResolvedValue({
+      ok: true,
+      run: {
+        id: 'run-123',
+        workflowId: 'tpl-technical-seo-audit',
+        workspaceId: 'ws-1',
+        ownerUid: 'u-editor',
+        status: 'completed',
+        completedNodeIds: [],
+        currentStep: 0,
+        checkpointState: {},
+        createdAt: '2026-12-29T00:00:00Z',
+        updatedAt: '2026-12-29T00:00:00Z',
+      },
     });
 
     let auditResolved = false;

@@ -14,7 +14,27 @@ import {
 
 export const runtime = 'nodejs';
 
-const DEFAULT_LOOKBACK_MINUTES = 5;
+export const DEFAULT_LOOKBACK_MINUTES = 5;
+
+/**
+ * Distinguishes omitted/blank `lookbackMinutes` (defaults to 5) from explicit `0` (0),
+ * and rejects malformed or negative values.
+ */
+export function parseLookbackMinutes(
+  raw: string | null
+): { ok: true; value: number } | { ok: false } {
+  if (raw === null || raw.trim() === '') {
+    return { ok: true, value: DEFAULT_LOOKBACK_MINUTES };
+  }
+  if (!/^\d+$/.test(raw.trim())) {
+    return { ok: false };
+  }
+  const n = Number(raw.trim());
+  if (!Number.isSafeInteger(n) || n < 0) {
+    return { ok: false };
+  }
+  return { ok: true, value: Math.min(15, n) };
+}
 
 function safeSecretEqual(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
@@ -58,14 +78,29 @@ export async function POST(req: Request) {
   const now = new Date();
   const nowMs = now.getTime();
   const url = new URL(req.url);
-  const requestedLookback = Number(url.searchParams.get('lookbackMinutes') ?? '');
-  const lookbackMinutes =
-    Number.isFinite(requestedLookback) && requestedLookback >= 0
-      ? Math.min(15, Math.floor(requestedLookback))
-      : DEFAULT_LOOKBACK_MINUTES;
+  const parsedLookback = parseLookbackMinutes(url.searchParams.get('lookbackMinutes'));
+  if (!parsedLookback.ok) {
+    return NextResponse.json(
+      { error: 'lookbackMinutes must be a non-negative integer (0–15).' },
+      { status: 400 }
+    );
+  }
+  const lookbackMinutes = parsedLookback.value;
 
-  const triggered: Array<{ scheduleId: string; runId: string; status: WorkflowRunStatus }> = [];
-  const recovered: Array<{ scheduleId: string; runId: string; status: WorkflowRunStatus }> = [];
+  const triggered: Array<{
+    scheduleId: string;
+    runId: string;
+    status: WorkflowRunStatus;
+    executionMode: 'simulation' | 'live';
+    simulated: boolean;
+  }> = [];
+  const recovered: Array<{
+    scheduleId: string;
+    runId: string;
+    status: WorkflowRunStatus;
+    executionMode: 'simulation' | 'live';
+    simulated: boolean;
+  }> = [];
   const skippedNotDue: string[] = [];
   const skippedAlreadyHandled: string[] = [];
   const denied: Array<{ scheduleId: string; reason: string }> = [];
@@ -111,7 +146,13 @@ export async function POST(req: Request) {
       });
 
       if (out.outcome === 'triggered' && out.status) {
-        recovered.push({ scheduleId, runId: out.runId, status: out.status });
+        recovered.push({
+          scheduleId,
+          runId: out.runId,
+          status: out.status,
+          executionMode: out.executionMode ?? 'simulation',
+          simulated: out.simulated ?? true,
+        });
       } else if (out.outcome === 'denied') {
         denied.push({ scheduleId, reason: out.reason ?? 'denied' });
       } else if (out.outcome === 'error') {
@@ -119,8 +160,8 @@ export async function POST(req: Request) {
       }
     }
 
-    // Phase 2: Rotating cursor scan across enabled schedules (zero starvation > 1,000 schedules).
-    const scan = await scanEnabledSchedulesWithCursor({ db, nowMs });
+    // Phase 2: Rotating cursor scan (commit cursor ONLY after batch dispatches cleanly without errors).
+    const scan = await scanEnabledSchedulesWithCursor({ db, nowMs, deferCommit: true });
 
     for (const doc of scan.docs) {
       const data = doc.data() as CronScheduleDoc;
@@ -151,7 +192,13 @@ export async function POST(req: Request) {
         });
 
         if (out.outcome === 'triggered' && out.status) {
-          triggered.push({ scheduleId: doc.id, runId: out.runId, status: out.status });
+          triggered.push({
+            scheduleId: doc.id,
+            runId: out.runId,
+            status: out.status,
+            executionMode: out.executionMode ?? 'simulation',
+            simulated: out.simulated ?? true,
+          });
         } else if (out.outcome === 'skipped') {
           skippedAlreadyHandled.push(doc.id);
         } else if (out.outcome === 'denied') {
@@ -162,13 +209,20 @@ export async function POST(req: Request) {
       }
     }
 
+    const cursorCommitted = errors.length === 0;
+    if (cursorCommitted) {
+      await scan.commitCursor();
+    }
+
     return NextResponse.json(
       {
         ok: errors.length === 0,
         evaluatedAt: now.toISOString(),
+        lookbackMinutes,
         pagesScanned: scan.pagesScanned,
         startCursor: scan.startCursor,
-        nextCursor: scan.nextCursor,
+        nextCursor: cursorCommitted ? scan.nextCursor : scan.startCursor,
+        cursorCommitted,
         recoveredCount: recovered.length,
         recovered,
         triggeredCount: triggered.length,

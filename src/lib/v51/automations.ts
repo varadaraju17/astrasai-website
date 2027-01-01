@@ -127,6 +127,9 @@ function parseCronFieldValues(field: string, min: number, max: number): Set<numb
   return values.size > 0 ? values : null;
 }
 
+export const EXECUTION_MODES = ['simulation', 'live'] as const;
+export type ScheduleExecutionMode = (typeof EXECUTION_MODES)[number];
+
 export const scheduleRuleSchema = z.object({
   id: z.string().trim().min(1).max(60),
   name: z.string().trim().min(2).max(100),
@@ -135,6 +138,7 @@ export const scheduleRuleSchema = z.object({
   workflowId: z.string().trim().min(1).max(80),
   enabled: z.boolean().default(true),
   maxRetries: z.number().int().min(0).max(3).default(2),
+  executionMode: z.enum(EXECUTION_MODES).default('simulation'),
 });
 
 export type ScheduleRule = z.infer<typeof scheduleRuleSchema>;
@@ -211,6 +215,11 @@ function getZonedDateParts(
  * Evaluates whether a 5-field cron expression matches `now` in the schedule's configured IANA time zone.
  * Handles Sunday as both 0 and 7, comma lists, ranges, step values, and standard Vixie/POSIX
  * DOM/DOW semantics (OR when both day-of-month and day-of-week are restricted).
+ *
+ * DST semantics:
+ * - Spring-forward gap (skipped local hour/minute): never matches because that wall-clock time does not exist.
+ * - Fall-back overlap (repeated local hour/minute): matches both distinct UTC minutes, each producing
+ *   a unique UTC `YYYY-MM-DDTHH:MM` bucket key so deterministic run IDs remain distinct and idempotent.
  */
 export function isCronDue(expr: string, timezone: string, now: Date = new Date()): boolean {
   const parts = expr.trim().split(/\s+/);

@@ -12,6 +12,7 @@ import {
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import {
   createWorkflowRun,
+  finalizeWorkflowRunRecord,
   getWorkflowDefById,
   getWorkflowRunById,
   listWorkflowRuns,
@@ -20,15 +21,21 @@ import {
   WORKFLOW_TEMPLATES,
   workflowRunPatchSchema,
 } from '@/lib/v4/workflowStore';
+import { executeWorkflow } from '@/lib/workflows/engine';
 import { appendWorkspaceAuditLog } from '@/lib/workspace/auditLog';
 import { isRoleAtLeast } from '@/lib/workspace/rbac';
 import { getWorkspaceForMember } from '@/lib/workspace/store';
+import { getRequestId } from '@/lib/security/http';
 
 export const runtime = 'nodejs';
 
 const startWorkflowRunSchema = z.object({
   workflowId: z.string().trim().min(1).max(80),
   workspaceId: z.string().trim().min(1).max(80).optional(),
+  inputText: z.string().max(16_000).optional().default(''),
+  idempotencyKey: z.string().trim().min(4).max(100).optional(),
+  execute: z.boolean().optional().default(true),
+  dryRunNoLlm: z.boolean().optional().default(true),
 });
 
 export async function GET(req: Request) {
@@ -145,15 +152,125 @@ export async function POST(req: Request) {
     );
   }
 
-  const run = await createWorkflowRun({
+  let forceConfidential = false;
+  if (resolvedWorkspaceId) {
+    const summary = await getWorkspaceForMember(resolvedWorkspaceId, auth.user.uid, isAdmin);
+    if (summary) {
+      forceConfidential = summary.workspace.quota.confidentialOnly;
+    }
+  }
+
+  const initialRun = await createWorkflowRun({
     workflowId: def.id,
     ownerUid: auth.user.uid,
     workspaceId: resolvedWorkspaceId,
-    status: 'running',
+    idempotencyKey: parsed.data.idempotencyKey,
+    status: 'queued',
     completedNodeIds: [],
     currentStep: 0,
-    checkpointState: { waves: plan.batches, version: def.version },
+    checkpointState: {
+      waves: plan.batches,
+      version: def.version,
+      executionMode: parsed.data.dryRunNoLlm ? 'simulation' : 'live',
+      simulated: parsed.data.dryRunNoLlm,
+    },
   });
+
+  // Duplicate request or already-terminal/cancelled run: return existing logical run without re-running.
+  if (
+    initialRun.deduplicated ||
+    initialRun.status === 'cancelled' ||
+    initialRun.status === 'completed' ||
+    initialRun.status === 'awaiting_approval'
+  ) {
+    return NextResponse.json(
+      { run: initialRun, waves: plan.batches, deduplicated: true },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  let finalRun = initialRun;
+  let executionResult: Awaited<ReturnType<typeof executeWorkflow>> | undefined;
+
+  if (parsed.data.execute !== false) {
+    executionResult = await executeWorkflow({
+      workflow: {
+        id: def.id,
+        name: def.name,
+        description: def.description ?? '',
+        version: def.version,
+        nodes: def.nodes,
+        edges: def.edges,
+      },
+      inputText: parsed.data.inputText,
+      workspaceId: resolvedWorkspaceId,
+      userId: auth.user.uid,
+      forceConfidential,
+      preferredRunId: initialRun.id,
+      idempotencyKey: parsed.data.idempotencyKey ?? initialRun.id,
+      dryRunNoLlm: parsed.data.dryRunNoLlm,
+      requestId: getRequestId(req),
+      signal: req.signal,
+    });
+
+    const nextStatus =
+      executionResult.status === 'awaiting_approval'
+        ? 'awaiting_approval'
+        : executionResult.status === 'completed'
+          ? 'completed'
+          : 'failed';
+    const completedNodeIds = executionResult.nodeLogs
+      .filter((n) => n.status === 'ok')
+      .map((n) => n.nodeId);
+
+    const finalized = await finalizeWorkflowRunRecord({
+      runId: initialRun.id,
+      status: nextStatus,
+      completedNodeIds,
+      currentStep: completedNodeIds.length,
+      checkpointPatch: {
+        waves: plan.batches,
+        version: def.version,
+        engineRunId: executionResult.runId,
+        checkpointNodeId: executionResult.checkpointNodeId ?? null,
+        executionMode: parsed.data.dryRunNoLlm ? 'simulation' : 'live',
+        simulated: parsed.data.dryRunNoLlm,
+        totalTokensUsed: executionResult.totalTokensUsed ?? 0,
+        failureReason: executionResult.failureReason ?? null,
+        actualCostUsd: executionResult.actualCostUsd ?? 0,
+      },
+    });
+
+    if (finalized.ok) {
+      finalRun = finalized.run;
+    } else if (finalized.reason === 'cancelled' && finalized.run) {
+      finalRun = finalized.run;
+    } else if (finalized.reason === 'unavailable') {
+      // Non-Firestore / mocked unit-test path keeps the returned run truthful to executionResult
+      finalRun = {
+        ...initialRun,
+        status: nextStatus,
+        completedNodeIds,
+        currentStep: completedNodeIds.length,
+        checkpointState: {
+          ...(initialRun.checkpointState ?? {}),
+          engineRunId: executionResult.runId,
+          checkpointNodeId: executionResult.checkpointNodeId ?? null,
+        },
+      };
+    } else {
+      return NextResponse.json(
+        {
+          error:
+            'Workflow executed, but durable run persistence failed. Retry with the same idempotencyKey to reconcile.',
+          reconciliationRequired: true,
+          runId: initialRun.id,
+          execution: executionResult,
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+  }
 
   if (resolvedWorkspaceId && orgId) {
     await appendWorkspaceAuditLog({
@@ -162,13 +279,17 @@ export async function POST(req: Request) {
       actorUid: auth.user.uid,
       actorEmail: auth.user.email || '',
       action: 'workflow.run.started',
-      target: run.id,
-      details: `Started workflow run for ${def.id} (v${def.version}).`,
+      target: finalRun.id,
+      details: `Workflow run ${finalRun.status} for ${def.id} (v${def.version}).`,
     });
   }
 
   return NextResponse.json(
-    { run, waves: plan.batches },
+    {
+      run: finalRun,
+      waves: plan.batches,
+      ...(executionResult ? { execution: executionResult } : {}),
+    },
     { status: 201, headers: { 'Cache-Control': 'no-store' } }
   );
 }

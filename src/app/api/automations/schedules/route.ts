@@ -120,6 +120,15 @@ export async function POST(req: Request) {
   if (!isValidTimeZone(parsed.data.timezone)) {
     return NextResponse.json({ error: 'Invalid IANA time zone.' }, { status: 400 });
   }
+  if (parsed.data.executionMode === 'live' && process.env.ALLOW_LIVE_SCHEDULED_AI !== 'true') {
+    return NextResponse.json(
+      {
+        error:
+          'Live scheduled AI execution is disabled on this environment. Use executionMode "simulation" (zero provider calls).',
+      },
+      { status: 403 }
+    );
+  }
 
   const wfAuth = await authorizeScheduleWorkflow({
     workflowId: parsed.data.workflowId,

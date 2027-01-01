@@ -1,4 +1,3 @@
-import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
@@ -9,7 +8,11 @@ import {
 import { runOrchestratedReactTask } from '@/lib/agent/orchestrator/reactMode';
 import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
 import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
-import { WORKFLOW_RUNS_COLLECTION, type WorkflowRunStatus } from '@/lib/v4/workflowStore';
+import {
+  finalizeWorkflowRunRecord,
+  getWorkflowRunById,
+  type WorkflowRunStatus,
+} from '@/lib/v4/workflowStore';
 import { executeWorkflow } from '@/lib/workflows/engine';
 import { workflowDefinitionSchema } from '@/lib/workflows/types';
 import {
@@ -120,6 +123,30 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
   }
 
   if (parsed.data.kind === 'workflow') {
+    const db = getAdminDb();
+    let existingRun: Awaited<ReturnType<typeof getWorkflowRunById>> = null;
+    if (db) {
+      try {
+        existingRun = await getWorkflowRunById(runId);
+      } catch {
+        return NextResponse.json(
+          { error: 'Unable to verify persisted workflow run state.' },
+          { status: 503 }
+        );
+      }
+      if (existingRun) {
+        if ((existingRun.workspaceId ?? null) !== (parsed.data.workspaceId ?? null)) {
+          return NextResponse.json({ error: 'Workflow run not found.' }, { status: 404 });
+        }
+        if (existingRun.status === 'cancelled') {
+          return NextResponse.json(
+            { error: 'Cannot decide approval on a cancelled workflow run.' },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     const result = await executeWorkflow({
       workflow: parsed.data.workflow,
       inputText: '',
@@ -137,42 +164,64 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
       result.status !== 'failed' ||
       (parsed.data.decision === 'rejected' && !result.failureReason)
     ) {
-      const db = getAdminDb();
-      if (db) {
-        const runRef = db.collection(WORKFLOW_RUNS_COLLECTION).doc(runId);
-        const snap = await runRef.get().catch(() => null);
-        if (snap?.exists) {
-          const prev = snap.data() as { checkpointState?: Record<string, unknown> };
-          const completedNodeIds = result.nodeLogs
-            .filter((n) => n.status === 'ok')
-            .map((n) => n.nodeId);
-          const nextStatus: WorkflowRunStatus =
-            result.status === 'awaiting_approval'
-              ? 'awaiting_approval'
-              : result.status === 'completed'
-                ? 'completed'
-                : 'failed';
-          await runRef
-            .update({
-              status: nextStatus,
-              cronRecoverable: false,
-              completedNodeIds,
-              currentStep: completedNodeIds.length,
-              updatedAt: new Date().toISOString(),
-              updatedAtServer: FieldValue.serverTimestamp(),
-              checkpointState: {
-                ...(prev.checkpointState ?? {}),
-                engineRunId: result.runId,
-                checkpointNodeId: result.checkpointNodeId ?? null,
-                approvalDecision: parsed.data.decision,
-                approvedBy: auth.user.uid,
-                leaseToken: null,
-                leaseExpiresAt: null,
-                leaseExpiresAtMs: null,
-                nextRetryAfterMs: null,
+      if (db && existingRun) {
+        const completedNodeIds = result.nodeLogs
+          .filter((n) => n.status === 'ok')
+          .map((n) => n.nodeId);
+        const nextStatus: WorkflowRunStatus =
+          result.status === 'awaiting_approval'
+            ? 'awaiting_approval'
+            : result.status === 'completed'
+              ? 'completed'
+              : 'failed';
+        try {
+          const persisted = await finalizeWorkflowRunRecord({
+            runId,
+            status: nextStatus,
+            completedNodeIds,
+            currentStep: completedNodeIds.length,
+            cronRecoverable: false,
+            checkpointPatch: {
+              engineRunId: result.runId,
+              checkpointNodeId: result.checkpointNodeId ?? null,
+              approvalDecision: parsed.data.decision,
+              approvedBy: auth.user.uid,
+              leaseToken: null,
+              leaseExpiresAt: null,
+              leaseExpiresAtMs: null,
+              nextRetryAfterMs: null,
+            },
+          });
+          if (!persisted.ok && persisted.reason === 'cancelled') {
+            return NextResponse.json(
+              { error: 'Run was cancelled concurrently; decision not applied.' },
+              { status: 409 }
+            );
+          }
+          if (!persisted.ok && persisted.reason === 'unavailable') {
+            return NextResponse.json(
+              {
+                error:
+                  'Decision recorded by engine, but durable run persistence is unavailable. Retry to reconcile without repeating the action.',
+                reconciliationRequired: true,
+                runId,
+                status: nextStatus,
               },
-            })
-            .catch(() => {});
+              { status: 503, headers: { 'Cache-Control': 'no-store' } }
+            );
+          }
+        } catch {
+          return NextResponse.json(
+            {
+              error:
+                'Decision recorded by engine, but durable run persistence failed. Retry to reconcile without repeating the action.',
+              reconciliationRequired: true,
+              runId,
+              status: nextStatus,
+              engineRunId: result.runId,
+            },
+            { status: 503, headers: { 'Cache-Control': 'no-store' } }
+          );
         }
       }
     }
