@@ -97,7 +97,7 @@ export const updateWorkspaceSchema = z
   .strict();
 
 export const upsertMemberSchema = z.object({
-  userId: z.string().trim().min(4).max(128),
+  userId: z.string().trim().min(4).max(128).optional(),
   email: z.string().trim().email().max(160),
   role: z.enum(['admin', 'editor', 'viewer']),
 });

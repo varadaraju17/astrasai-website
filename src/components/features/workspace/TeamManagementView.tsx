@@ -197,19 +197,20 @@ export function TeamManagementView() {
 
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedId || !memberUid.trim() || !memberEmail.trim()) return;
+    if (!selectedId || !memberEmail.trim()) return;
     setAddingMember(true);
     setError('');
     setStatusMsg('');
     try {
+      const payload: { email: string; role: 'admin' | 'editor' | 'viewer'; userId?: string } = {
+        email: memberEmail.trim(),
+        role: memberRole,
+      };
+      if (memberUid.trim()) payload.userId = memberUid.trim();
       const res = await fetch(`/api/workspaces/${selectedId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: memberUid.trim(),
-          email: memberEmail.trim(),
-          role: memberRole,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
@@ -357,18 +358,12 @@ export function TeamManagementView() {
 
             <form onSubmit={handleAddMember} className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
               <input
-                type="text"
-                value={memberUid}
-                onChange={(e) => setMemberUid(e.target.value)}
-                placeholder="Firebase UID"
-                className="rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 text-xs text-[#07212B]"
-              />
-              <input
                 type="email"
+                required
                 value={memberEmail}
                 onChange={(e) => setMemberEmail(e.target.value)}
                 placeholder="Account email"
-                className="rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 text-xs text-[#07212B]"
+                className="rounded-xl border border-[#07212B]/15 bg-white px-3 py-2 text-xs text-[#07212B] sm:col-span-2"
               />
               <select
                 value={memberRole}
@@ -381,7 +376,7 @@ export function TeamManagementView() {
               </select>
               <button
                 type="submit"
-                disabled={addingMember || !memberUid.trim() || !memberEmail.trim()}
+                disabled={addingMember || !memberEmail.trim()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0C7C92] px-3 py-2 text-xs font-semibold text-white hover:bg-[#096476] disabled:opacity-50"
               >
                 {addingMember ? (
@@ -391,6 +386,13 @@ export function TeamManagementView() {
                 )}
                 Save Member
               </button>
+              <input
+                type="text"
+                value={memberUid}
+                onChange={(e) => setMemberUid(e.target.value)}
+                placeholder="Optional Firebase UID (leave blank to auto-resolve from email)"
+                className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] px-3 py-1.5 text-[11px] text-[#3A535E] sm:col-span-4"
+              />
             </form>
 
             <div className="mt-4 divide-y divide-[#07212B]/10 rounded-xl border border-[#07212B]/10 bg-[#F7FAFB]">

@@ -1,13 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
-import nodemailer, { type Transporter } from 'nodemailer';
-import {
-  buildContactEmailContent,
-  DEFAULT_EMAIL_LOGO_URL,
-  EMAIL_LOGO_CID,
-} from '@/lib/email/contactTemplate';
+import { buildContactEmailContent } from '@/lib/email/contactTemplate';
+import { getGmailTransporter, resolveInlineLogo } from '@/lib/email/mailer';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -24,26 +18,6 @@ export const runtime = 'nodejs';
 const MAX_BODY_BYTES = 32 * 1024;
 const GLOBAL_DAILY_CONTACT_CAP = 100;
 const DEFAULT_CONTACT_RECIPIENT = 'varada883@gmail.com';
-
-let cachedTransporter: { user: string; pass: string; transporter: Transporter } | null = null;
-
-function getTransporter(user: string, pass: string): Transporter {
-  if (cachedTransporter && cachedTransporter.user === user && cachedTransporter.pass === pass) {
-    return cachedTransporter.transporter;
-  }
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    pool: true,
-    maxConnections: 3,
-    maxMessages: 50,
-    auth: { user, pass },
-  });
-  cachedTransporter = { user, pass, transporter };
-  return transporter;
-}
 
 function withRequestId(res: NextResponse, requestId: string): NextResponse {
   res.headers.set('X-Request-Id', requestId);
@@ -125,8 +99,7 @@ export async function POST(request: Request) {
     const { name, email, phone, companyName, company, service, message } = parsed.data;
     const org = companyName || company || '';
     const recipient = (process.env.EMAIL_TO?.trim() || DEFAULT_CONTACT_RECIPIENT).trim();
-    const logoPath = path.join(process.cwd(), 'public', 'icons', 'icon-192.png');
-    const hasInlineLogo = fs.existsSync(logoPath);
+    const { logoSrc, attachments } = resolveInlineLogo();
     const content = buildContactEmailContent({
       name,
       email,
@@ -135,9 +108,9 @@ export async function POST(request: Request) {
       service,
       message,
       requestId,
-      logoSrc: hasInlineLogo ? `cid:${EMAIL_LOGO_CID}` : DEFAULT_EMAIL_LOGO_URL,
+      logoSrc,
     });
-    const transporter = getTransporter(emailUser, emailPass);
+    const transporter = getGmailTransporter(emailUser, emailPass);
 
     await transporter.sendMail({
       from: `"Astras AI Website" <${emailUser}>`,
@@ -146,18 +119,7 @@ export async function POST(request: Request) {
       subject: content.subject,
       text: content.text,
       html: content.html,
-      ...(hasInlineLogo
-        ? {
-            attachments: [
-              {
-                filename: 'astras-ai-logo.png',
-                path: logoPath,
-                cid: EMAIL_LOGO_CID,
-                contentDisposition: 'inline',
-              },
-            ],
-          }
-        : {}),
+      ...(attachments ? { attachments } : {}),
     });
 
     return withRequestId(NextResponse.json({ success: true }), requestId);

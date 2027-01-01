@@ -78,18 +78,21 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
     if (!canAssignWorkspaceRole(summary.role, parsed.data.role)) {
       return NextResponse.json({ error: 'Insufficient role to assign member.' }, { status: 403 });
     }
-    // F-19: Verify member identity against Firebase Auth when Admin Auth is configured.
-    // Return one generic error for mismatch or unknown account to prevent email enumeration.
+    // F-19: Resolve & verify member identity against Firebase Auth when Admin Auth is configured.
+    // Allows email-only invites while returning one generic error for mismatch or unknown account
+    // to prevent email enumeration.
     const adminAuth = getAdminAuth();
+    let resolvedUserId = parsed.data.userId;
     if (adminAuth) {
       try {
         const userRecord = await adminAuth.getUserByEmail(parsed.data.email);
-        if (userRecord.uid !== parsed.data.userId) {
+        if (parsed.data.userId && userRecord.uid !== parsed.data.userId) {
           return NextResponse.json(
             { error: 'Unable to add member with the provided account details.' },
             { status: 400 }
           );
         }
+        resolvedUserId = userRecord.uid;
       } catch {
         return NextResponse.json(
           { error: 'Unable to add member with the provided account details.' },
@@ -97,11 +100,17 @@ export async function POST(req: Request, context: { params: Promise<{ workspaceI
         );
       }
     }
+    if (!resolvedUserId) {
+      return NextResponse.json(
+        { error: 'Member lookup by email requires Firebase Admin Auth.' },
+        { status: 503 }
+      );
+    }
     const res = await upsertWorkspaceMember({
       workspace: summary.workspace,
       actorUid: auth.user.uid,
       actorEmail: auth.user.email,
-      userId: parsed.data.userId,
+      userId: resolvedUserId,
       email: parsed.data.email,
       role: parsed.data.role,
       isPlatformAdmin: auth.user.role === 'admin',

@@ -233,9 +233,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendPasswordReset = useCallback(async (email: string) => {
+    const cleaned = email.trim();
+    try {
+      const res = await fetch('/api/auth/password-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleaned }),
+      });
+      if (res.ok) return;
+      if (res.status === 429) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error || 'Too many reset requests. Please try again shortly.');
+      }
+      if (res.status !== 503) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error || 'Could not send reset email.');
+      }
+    } catch (err) {
+      if (err instanceof Error && /too many|valid email|could not send/i.test(err.message)) {
+        throw err;
+      }
+      // Network/503 falls back cleanly to Firebase Auth built-in reset email.
+    }
     const bundle = await loadFirebaseAuthBundle();
     if (!bundle) throw new Error('Firebase Auth is not configured.');
-    await bundle.authMod.sendPasswordResetEmail(bundle.auth, email.trim());
+    await bundle.authMod.sendPasswordResetEmail(bundle.auth, cleaned);
   }, []);
 
   const signOut = useCallback(async () => {
