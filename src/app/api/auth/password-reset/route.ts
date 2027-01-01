@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getGmailTransporter, resolveInlineLogo } from '@/lib/email/mailer';
+import { buildResetActionUrl, getEmailTransporter, resolveInlineLogo } from '@/lib/email/mailer';
 import { buildPasswordResetEmailContent } from '@/lib/email/passwordResetTemplate';
 import { getAdminAuth } from '@/lib/firebase/admin';
 import {
@@ -76,14 +76,16 @@ export async function POST(req: Request) {
   }
 
   try {
-    const resetLink = await adminAuth.generatePasswordResetLink(email);
+    const firebaseLink = await adminAuth.generatePasswordResetLink(email);
+    const resetLink = buildResetActionUrl(firebaseLink, req.url);
     const { logoSrc, attachments } = resolveInlineLogo();
     const content = buildPasswordResetEmailContent({ email, resetLink, logoSrc });
-    const transporter = getGmailTransporter(emailUser, emailPass);
+    const transporter = getEmailTransporter(emailUser, emailPass);
 
     await transporter.sendMail({
       from: `"Astras AI" <${emailUser}>`,
       to: email,
+      replyTo: emailUser,
       subject: content.subject,
       text: content.text,
       html: content.html,

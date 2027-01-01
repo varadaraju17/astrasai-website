@@ -6,20 +6,25 @@ const mocks = vi.hoisted(() => ({
   generatePasswordResetLink: vi.fn(),
 }));
 
-vi.mock('@/lib/email/mailer', () => ({
-  getGmailTransporter: () => ({ sendMail: mocks.sendMail }),
-  resolveInlineLogo: () => ({
-    logoSrc: 'cid:astras-logo',
-    attachments: [
-      {
-        filename: 'astras-ai-logo.png',
-        path: '/tmp/logo.png',
-        cid: 'astras-logo',
-        contentDisposition: 'inline',
-      },
-    ],
-  }),
-}));
+vi.mock('@/lib/email/mailer', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/email/mailer')>('@/lib/email/mailer');
+  return {
+    ...actual,
+    getEmailTransporter: () => ({ sendMail: mocks.sendMail }),
+    getGmailTransporter: () => ({ sendMail: mocks.sendMail }),
+    resolveInlineLogo: () => ({
+      logoSrc: 'cid:astras-logo',
+      attachments: [
+        {
+          filename: 'astras-ai-logo.png',
+          path: '/tmp/logo.png',
+          cid: 'astras-logo',
+          contentDisposition: 'inline',
+        },
+      ],
+    }),
+  };
+});
 
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminAuth: () => ({ generatePasswordResetLink: mocks.generatePasswordResetLink }),
@@ -30,6 +35,7 @@ vi.mock('@/lib/security/rateLimit', () => ({
 }));
 
 import { POST } from '@/app/api/auth/password-reset/route';
+import { buildResetActionUrl, resolveSmtpConfig } from '@/lib/email/mailer';
 
 function makeReq(email: string) {
   return new Request('https://astrasai.in/api/auth/password-reset', {
@@ -39,19 +45,59 @@ function makeReq(email: string) {
   });
 }
 
-describe('Branded password-reset email route & template', () => {
+describe('Branded password-reset email route, SMTP config & template', () => {
   const prevUser = process.env.EMAIL_USER;
   const prevPass = process.env.EMAIL_PASS;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.EMAIL_USER = 'astrasai@test.local';
+    process.env.EMAIL_USER = 'services@astrasai.in';
     process.env.EMAIL_PASS = 'fake-app-password';
   });
 
   afterEach(() => {
     process.env.EMAIL_USER = prevUser;
     process.env.EMAIL_PASS = prevPass;
+  });
+
+  it('resolves Zoho SMTP defaults for @astrasai.in and honours explicit env overrides', () => {
+    expect(resolveSmtpConfig('services@astrasai.in', {})).toEqual({
+      host: 'smtp.zoho.in',
+      port: 465,
+      secure: true,
+    });
+    expect(resolveSmtpConfig('legacy@gmail.com', {})).toEqual({
+      host: 'smtp.gmail.com',
+      port: 587,
+      secure: false,
+    });
+    expect(
+      resolveSmtpConfig('services@astrasai.in', {
+        EMAIL_HOST: 'smtppro.zoho.in',
+        EMAIL_PORT: '587',
+        EMAIL_SECURE: 'false',
+      })
+    ).toEqual({
+      host: 'smtppro.zoho.in',
+      port: 587,
+      secure: false,
+    });
+  });
+
+  it('rewrites Firebase action links to our own origin /reset-password safely', () => {
+    const rewritten = buildResetActionUrl(
+      'https://astras-ai-main.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=xyz123&lang=en',
+      'https://astrasai.in/api/auth/password-reset'
+    );
+    expect(rewritten).toBe('https://astrasai.in/reset-password?oobCode=xyz123&lang=en');
+
+    const fallback = buildResetActionUrl(
+      'https://astras-ai-main.firebaseapp.com/__/auth/action?mode=resetPassword',
+      'https://astrasai.in/api/auth/password-reset'
+    );
+    expect(fallback).toBe(
+      'https://astras-ai-main.firebaseapp.com/__/auth/action?mode=resetPassword'
+    );
   });
 
   it('renders Aurora Porcelain reset HTML with inline logo and blocks non-https links', () => {
@@ -68,7 +114,7 @@ describe('Branded password-reset email route & template', () => {
     expect(content.html).toContain('https://astrasai.in/login');
   });
 
-  it('sends branded reset email with inline Astras AI logo for existing account', async () => {
+  it('sends branded reset email with same-domain link, replyTo, and inline logo', async () => {
     mocks.generatePasswordResetLink.mockResolvedValueOnce(
       'https://astras-ai-staging.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=abc'
     );
@@ -78,12 +124,15 @@ describe('Branded password-reset email route & template', () => {
     const sent = mocks.sendMail.mock.calls[0][0] as {
       from: string;
       to: string;
+      replyTo: string;
       html: string;
       attachments: Array<{ cid: string }>;
     };
-    expect(sent.from).toBe('"Astras AI" <astrasai@test.local>');
+    expect(sent.from).toBe('"Astras AI" <services@astrasai.in>');
+    expect(sent.replyTo).toBe('services@astrasai.in');
     expect(sent.to).toBe('user@example.com');
-    expect(sent.html).toContain('Reset Password');
+    expect(sent.html).toContain('https://astrasai.in/reset-password?oobCode=abc');
+    expect(sent.html).not.toContain('firebaseapp.com');
     expect(sent.attachments[0].cid).toBe('astras-logo');
   });
 

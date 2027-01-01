@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import { buildContactEmailContent } from '@/lib/email/contactTemplate';
-import { getGmailTransporter, resolveInlineLogo } from '@/lib/email/mailer';
+import { getEmailTransporter, resolveInlineLogo } from '@/lib/email/mailer';
 import {
   forbiddenOriginResponse,
   getClientIp,
@@ -110,13 +110,15 @@ export async function POST(request: Request) {
       requestId,
       logoSrc,
     });
-    const transporter = getGmailTransporter(emailUser, emailPass);
+    const transporter = getEmailTransporter(emailUser, emailPass);
+    const subject =
+      process.env.VERCEL_ENV === 'preview' ? `[Staging] ${content.subject}` : content.subject;
 
     await transporter.sendMail({
       from: `"Astras AI Website" <${emailUser}>`,
       to: recipient,
       replyTo: content.replyTo,
-      subject: content.subject,
+      subject,
       text: content.text,
       html: content.html,
       ...(attachments ? { attachments } : {}),
