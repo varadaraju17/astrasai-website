@@ -413,6 +413,7 @@ export async function executeWorkflow(params: {
   workspaceId?: string;
   forceConfidential?: boolean;
   idempotencyKey?: string;
+  preferredRunId?: string;
   resumeRunId?: string;
   approvalDecision?: 'approved' | 'rejected';
   expectedCheckpointNodeId?: string;
@@ -610,7 +611,11 @@ export async function executeWorkflow(params: {
         for (const e of inc) errorHandledSources.add(e.source);
       }
     }
-    let runId: string = crypto.randomUUID();
+    const isUuid =
+      typeof params.preferredRunId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.preferredRunId);
+    let runId: string =
+      isUuid && !params.resumeRunId ? params.preferredRunId! : crypto.randomUUID();
     let nodeLogs: WorkflowNodeLog[] = [];
     let currentText = params.inputText;
     let totalTokensUsed = 0;

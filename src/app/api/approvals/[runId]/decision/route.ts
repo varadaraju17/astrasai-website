@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireActiveUser } from '@/lib/auth/authorize';
@@ -7,7 +8,8 @@ import {
 } from '@/lib/agent/orchestrator/engine';
 import { runOrchestratedReactTask } from '@/lib/agent/orchestrator/reactMode';
 import { agentConfigSchema } from '@/lib/agent/orchestrator/types';
-import { isFirebaseAdminConfigured } from '@/lib/firebase/admin';
+import { getAdminDb, isFirebaseAdminConfigured } from '@/lib/firebase/admin';
+import { WORKFLOW_RUNS_COLLECTION, type WorkflowRunStatus } from '@/lib/v4/workflowStore';
 import { executeWorkflow } from '@/lib/workflows/engine';
 import { workflowDefinitionSchema } from '@/lib/workflows/types';
 import {
@@ -131,6 +133,49 @@ export async function POST(req: Request, context: { params: Promise<{ runId: str
       userId: auth.user.uid,
       signal: req.signal,
     });
+    if (
+      result.status !== 'failed' ||
+      (parsed.data.decision === 'rejected' && !result.failureReason)
+    ) {
+      const db = getAdminDb();
+      if (db) {
+        const runRef = db.collection(WORKFLOW_RUNS_COLLECTION).doc(runId);
+        const snap = await runRef.get().catch(() => null);
+        if (snap?.exists) {
+          const prev = snap.data() as { checkpointState?: Record<string, unknown> };
+          const completedNodeIds = result.nodeLogs
+            .filter((n) => n.status === 'ok')
+            .map((n) => n.nodeId);
+          const nextStatus: WorkflowRunStatus =
+            result.status === 'awaiting_approval'
+              ? 'awaiting_approval'
+              : result.status === 'completed'
+                ? 'completed'
+                : 'failed';
+          await runRef
+            .update({
+              status: nextStatus,
+              cronRecoverable: false,
+              completedNodeIds,
+              currentStep: completedNodeIds.length,
+              updatedAt: new Date().toISOString(),
+              updatedAtServer: FieldValue.serverTimestamp(),
+              checkpointState: {
+                ...(prev.checkpointState ?? {}),
+                engineRunId: result.runId,
+                checkpointNodeId: result.checkpointNodeId ?? null,
+                approvalDecision: parsed.data.decision,
+                approvedBy: auth.user.uid,
+                leaseToken: null,
+                leaseExpiresAt: null,
+                leaseExpiresAtMs: null,
+                nextRetryAfterMs: null,
+              },
+            })
+            .catch(() => {});
+        }
+      }
+    }
     const status =
       result.status !== 'failed'
         ? 200

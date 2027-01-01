@@ -209,7 +209,8 @@ function getZonedDateParts(
 
 /**
  * Evaluates whether a 5-field cron expression matches `now` in the schedule's configured IANA time zone.
- * Handles Sunday as both 0 and 7, comma lists, ranges, and step values.
+ * Handles Sunday as both 0 and 7, comma lists, ranges, step values, and standard Vixie/POSIX
+ * DOM/DOW semantics (OR when both day-of-month and day-of-week are restricted).
  */
 export function isCronDue(expr: string, timezone: string, now: Date = new Date()): boolean {
   const parts = expr.trim().split(/\s+/);
@@ -225,20 +226,51 @@ export function isCronDue(expr: string, timezone: string, now: Date = new Date()
   const dows = parseCronFieldValues(parts[4], 0, 7);
   if (!minutes || !hours || !doms || !months || !dows) return false;
 
+  const domRestricted = parts[2] !== '*';
+  const dowRestricted = parts[4] !== '*';
+  const domMatch = doms.has(zoned.day);
   // Normalize 7 -> 0 for Sunday
   const dowMatch = dows.has(zoned.dow) || (zoned.dow === 0 && dows.has(7));
+  const dayMatches =
+    domRestricted && dowRestricted
+      ? domMatch || dowMatch
+      : domRestricted
+        ? domMatch
+        : dowRestricted
+          ? dowMatch
+          : true;
+
   return (
-    minutes.has(zoned.minute) &&
-    hours.has(zoned.hour) &&
-    doms.has(zoned.day) &&
-    months.has(zoned.month) &&
-    dowMatch
+    minutes.has(zoned.minute) && hours.has(zoned.hour) && months.has(zoned.month) && dayMatches
   );
 }
 
 /**
- * Checks whether a cron schedule matched at any minute within `(since, now]` (bounded lookback to prevent runaway catch-ups).
- * Useful for missed-tick recovery when an external cron fires slightly late.
+ * Returns ALL matching UTC minute buckets (`YYYY-MM-DDTHH:MM`) within `[now - lookback, now]`
+ * ordered oldest-to-newest so missed occurrences inside the lookback window are not skipped.
+ */
+export function findDueCronBucketsSince(
+  expr: string,
+  timezone: string,
+  now: Date,
+  lookbackMinutes = 0
+): string[] {
+  const boundedLookback = Math.min(15, Math.max(0, Math.floor(lookbackMinutes)));
+  const nowUtcMinute = Math.floor(now.getTime() / 60_000) * 60_000;
+  const buckets: string[] = [];
+
+  for (let offset = boundedLookback; offset >= 0; offset -= 1) {
+    const candidate = new Date(nowUtcMinute - offset * 60_000);
+    if (isCronDue(expr, timezone, candidate)) {
+      buckets.push(candidate.toISOString().slice(0, 16));
+    }
+  }
+  return buckets;
+}
+
+/**
+ * Checks whether a cron schedule matched at any minute within `[now - lookback, now]`.
+ * Returns the most recent matching bucket for compatibility with existing callers.
  */
 export function isCronDueSince(
   expr: string,
@@ -246,16 +278,10 @@ export function isCronDueSince(
   now: Date,
   lookbackMinutes = 0
 ): { due: boolean; matchedBucket: string | null } {
-  const boundedLookback = Math.min(15, Math.max(0, Math.floor(lookbackMinutes)));
-  const nowUtcMinute = Math.floor(now.getTime() / 60_000) * 60_000;
-
-  for (let offset = 0; offset <= boundedLookback; offset += 1) {
-    const candidate = new Date(nowUtcMinute - offset * 60_000);
-    if (isCronDue(expr, timezone, candidate)) {
-      return { due: true, matchedBucket: candidate.toISOString().slice(0, 16) };
-    }
-  }
-  return { due: false, matchedBucket: null };
+  const buckets = findDueCronBucketsSince(expr, timezone, now, lookbackMinutes);
+  return buckets.length > 0
+    ? { due: true, matchedBucket: buckets[buckets.length - 1] }
+    : { due: false, matchedBucket: null };
 }
 
 export function describeCronSchedule(expr: string): string {

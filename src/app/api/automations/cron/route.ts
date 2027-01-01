@@ -1,17 +1,19 @@
 import crypto from 'node:crypto';
-import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { WORKFLOW_RUNS_COLLECTION, type WorkflowRunStatus } from '@/lib/v4/workflowStore';
-import { isCronDueSince, type ScheduleRule } from '@/lib/v51/automations';
-import { authorizeScheduleWorkflow } from '@/lib/v51/scheduleDispatch';
-import { executeWorkflow } from '@/lib/workflows/engine';
+import { findDueCronBucketsSince } from '@/lib/v51/automations';
+import {
+  CRON_RECOVERY_LIMIT,
+  dispatchSingleCronRun,
+  scanEnabledSchedulesWithCursor,
+  SCHEDULES_COLLECTION,
+  type CronRunCheckpoint,
+  type CronScheduleDoc,
+} from '@/lib/v51/cronDispatch';
 
 export const runtime = 'nodejs';
 
-const SCHEDULES_COLLECTION = 'workspace_schedules';
-const PAGE_SIZE = 50;
-const MAX_PAGES = 20; // up to 1,000 enabled schedules per tick without unbounded loops
 const DEFAULT_LOOKBACK_MINUTES = 5;
 
 function safeSecretEqual(provided: string, expected: string): boolean {
@@ -21,20 +23,14 @@ function safeSecretEqual(provided: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-function buildCronRunId(scheduleId: string, matchedBucket: string): string {
-  const safeSchedule = scheduleId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
-  const safeBucket = matchedBucket.replace(/[^0-9]/g, '');
-  return `cron_${safeSchedule}_${safeBucket}`;
-}
-
 /**
  * Zero-cost external cron entrypoint (GitHub Actions / Vercel Cron).
  * - Strictly fail-closed: rejects whenever CRON_SECRET is unset or mismatched.
- * - Paginates all enabled schedules in bounded cursor batches.
- * - Evaluates each schedule's cron expression in its configured IANA time zone (with bounded lookback).
- * - Uses deterministic run IDs for idempotency and NEVER claims `lastTriggeredBucket` before durable run creation & dispatch.
- * - Re-authorizes the target workflow against the tenant boundary before executing.
- * - Executes deterministically with `dryRunNoLlm: true` (₹0 cost policy).
+ * - Phase 1: Recovers retryable failed runs & expired-lease `running` runs independently of the lookback window.
+ * - Phase 2: Scans enabled schedules using a persisted rotating cursor (no starvation beyond 1,000 schedules).
+ * - Evaluates cron expressions in each schedule's IANA time zone using standard DOM/DOW OR semantics,
+ *   and dispatches ALL matching occurrences inside the bounded lookback window.
+ * - Uses deterministic RFC-4122 UUIDs shared across Firestore, engine checkpoints, and `/api/approvals/[runId]/decision`.
  */
 export async function POST(req: Request) {
   const expected = process.env.CRON_SECRET?.trim() ?? '';
@@ -60,6 +56,7 @@ export async function POST(req: Request) {
   }
 
   const now = new Date();
+  const nowMs = now.getTime();
   const url = new URL(req.url);
   const requestedLookback = Number(url.searchParams.get('lookbackMinutes') ?? '');
   const lookbackMinutes =
@@ -68,229 +65,112 @@ export async function POST(req: Request) {
       : DEFAULT_LOOKBACK_MINUTES;
 
   const triggered: Array<{ scheduleId: string; runId: string; status: WorkflowRunStatus }> = [];
+  const recovered: Array<{ scheduleId: string; runId: string; status: WorkflowRunStatus }> = [];
   const skippedNotDue: string[] = [];
   const skippedAlreadyHandled: string[] = [];
   const denied: Array<{ scheduleId: string; reason: string }> = [];
   const errors: Array<{ scheduleId: string; error: string }> = [];
 
   try {
-    let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-    let pagesScanned = 0;
+    // Phase 1: Recover durable cron jobs independently of the cron lookback window.
+    const recoverableSnap = await db
+      .collection(WORKFLOW_RUNS_COLLECTION)
+      .where('cronRecoverable', '==', true)
+      .limit(CRON_RECOVERY_LIMIT)
+      .get();
 
-    while (pagesScanned < MAX_PAGES) {
-      let query = db
-        .collection(SCHEDULES_COLLECTION)
-        .where('enabled', '==', true)
-        .orderBy(FieldPath.documentId())
-        .limit(PAGE_SIZE);
-      if (lastDoc) query = query.startAfter(lastDoc);
+    const recoveredKeys = new Set<string>();
+    for (const runDoc of recoverableSnap.docs) {
+      const runData = runDoc.data() as {
+        workflowId?: string;
+        ownerUid?: string;
+        workspaceId?: string | null;
+        checkpointState?: Partial<CronRunCheckpoint>;
+      };
+      const ckpt = runData.checkpointState;
+      const scheduleId = ckpt?.scheduleId;
+      const matchedBucket = ckpt?.matchedBucket;
+      if (!scheduleId || !matchedBucket) continue;
 
-      const snap = await query.get();
-      if (snap.empty) break;
-      pagesScanned += 1;
-      lastDoc = snap.docs[snap.docs.length - 1];
+      const scheduleRef = db.collection(SCHEDULES_COLLECTION).doc(scheduleId);
+      const scheduleSnap = await scheduleRef.get();
+      if (!scheduleSnap.exists) continue;
+      const schedule = scheduleSnap.data() as CronScheduleDoc;
+      if (!schedule.enabled || !schedule.workflowId || !schedule.ownerUid) continue;
 
-      for (const doc of snap.docs) {
-        const data = doc.data() as ScheduleRule & {
-          ownerUid?: string;
-          workspaceId?: string | null;
-          lastTriggeredBucket?: string;
-        };
-        if (!data.workflowId || !data.ownerUid || !data.cron || !data.timezone) {
-          denied.push({ scheduleId: doc.id, reason: 'malformed_schedule' });
-          continue;
-        }
+      recoveredKeys.add(`${scheduleId}:${matchedBucket}`);
+      const out = await dispatchSingleCronRun({
+        db,
+        scheduleRef,
+        scheduleId,
+        schedule,
+        matchedBucket,
+        nowMs,
+        signal: req.signal,
+        runIdOverride: runDoc.id,
+      });
 
-        const dueCheck = isCronDueSince(data.cron, data.timezone, now, lookbackMinutes);
-        if (!dueCheck.due || !dueCheck.matchedBucket) {
-          skippedNotDue.push(doc.id);
-          continue;
-        }
+      if (out.outcome === 'triggered' && out.status) {
+        recovered.push({ scheduleId, runId: out.runId, status: out.status });
+      } else if (out.outcome === 'denied') {
+        denied.push({ scheduleId, reason: out.reason ?? 'denied' });
+      } else if (out.outcome === 'error') {
+        errors.push({ scheduleId, error: 'Recovery dispatch failed; eligible for retry.' });
+      }
+    }
 
-        const matchedBucket = dueCheck.matchedBucket;
-        if (data.lastTriggeredBucket === matchedBucket) {
+    // Phase 2: Rotating cursor scan across enabled schedules (zero starvation > 1,000 schedules).
+    const scan = await scanEnabledSchedulesWithCursor({ db, nowMs });
+
+    for (const doc of scan.docs) {
+      const data = doc.data() as CronScheduleDoc;
+      if (!data.workflowId || !data.ownerUid || !data.cron || !data.timezone) {
+        denied.push({ scheduleId: doc.id, reason: 'malformed_schedule' });
+        continue;
+      }
+
+      const dueBuckets = findDueCronBucketsSince(data.cron, data.timezone, now, lookbackMinutes);
+      if (dueBuckets.length === 0) {
+        skippedNotDue.push(doc.id);
+        continue;
+      }
+
+      for (const matchedBucket of dueBuckets) {
+        if (recoveredKeys.has(`${doc.id}:${matchedBucket}`)) {
           skippedAlreadyHandled.push(doc.id);
           continue;
         }
-
-        const runId = buildCronRunId(doc.id, matchedBucket);
-        const runRef = db.collection(WORKFLOW_RUNS_COLLECTION).doc(runId);
-        const maxAttempts = Math.max(1, (data.maxRetries ?? 2) + 1);
-        const nowIso = new Date().toISOString();
-
-        // Atomically create or claim the deterministic run doc (idempotent & retry-safe).
-        const claim = await db.runTransaction(async (tx) => {
-          const existing = await tx.get(runRef);
-          if (existing.exists) {
-            const exData = existing.data() as {
-              status?: WorkflowRunStatus;
-              checkpointState?: { attempts?: number; retryable?: boolean };
-            };
-            const attempts = exData.checkpointState?.attempts ?? 1;
-            const retryable = exData.status === 'failed' && exData.checkpointState?.retryable;
-            if (!retryable || attempts >= maxAttempts) {
-              return { claimed: false, attempt: attempts };
-            }
-            tx.update(runRef, {
-              status: 'running',
-              updatedAt: nowIso,
-              updatedAtServer: FieldValue.serverTimestamp(),
-              checkpointState: {
-                ...(exData.checkpointState ?? {}),
-                attempts: attempts + 1,
-                retryable: false,
-              },
-            });
-            return { claimed: true, attempt: attempts + 1 };
-          }
-
-          tx.set(runRef, {
-            id: runId,
-            workflowId: data.workflowId,
-            workspaceId: data.workspaceId ?? null,
-            ownerUid: data.ownerUid,
-            status: 'running' as WorkflowRunStatus,
-            completedNodeIds: [],
-            currentStep: 0,
-            checkpointState: {
-              kind: 'workflow',
-              workflowName: data.name,
-              triggeredBy: 'cron',
-              scheduleId: doc.id,
-              matchedBucket,
-              attempts: 1,
-              retryable: false,
-              actualCostUsd: 0,
-            },
-            createdAt: nowIso,
-            updatedAt: nowIso,
-            createdAtServer: FieldValue.serverTimestamp(),
-            updatedAtServer: FieldValue.serverTimestamp(),
-          });
-          return { claimed: true, attempt: 1 };
+        const out = await dispatchSingleCronRun({
+          db,
+          scheduleRef: doc.ref,
+          scheduleId: doc.id,
+          schedule: data,
+          matchedBucket,
+          nowMs,
+          signal: req.signal,
         });
 
-        if (!claim.claimed) {
+        if (out.outcome === 'triggered' && out.status) {
+          triggered.push({ scheduleId: doc.id, runId: out.runId, status: out.status });
+        } else if (out.outcome === 'skipped') {
           skippedAlreadyHandled.push(doc.id);
-          continue;
-        }
-
-        // Re-authorize target workflow against current workspace membership before execution.
-        const wfAuth = await authorizeScheduleWorkflow({
-          workflowId: data.workflowId,
-          workspaceId: data.workspaceId ?? null,
-          actorUid: data.ownerUid,
-          isPlatformAdmin: false,
-        });
-
-        if (!wfAuth.ok) {
-          await runRef.update({
-            status: 'failed' as WorkflowRunStatus,
-            updatedAt: new Date().toISOString(),
-            updatedAtServer: FieldValue.serverTimestamp(),
-            checkpointState: {
-              kind: 'workflow',
-              workflowName: data.name,
-              triggeredBy: 'cron',
-              scheduleId: doc.id,
-              matchedBucket,
-              attempts: claim.attempt,
-              retryable: false,
-              failureReason: wfAuth.reason,
-              error: wfAuth.error,
-              actualCostUsd: 0,
-            },
-          });
-          denied.push({ scheduleId: doc.id, reason: wfAuth.reason });
-          continue;
-        }
-
-        // Durable dispatch (₹0 policy: dryRunNoLlm = true by default for unattended cron runs).
-        try {
-          const result = await executeWorkflow({
-            workflow: wfAuth.workflow,
-            inputText: `Scheduled execution for "${data.name}" (${matchedBucket})`,
-            workspaceId: wfAuth.workspaceId ?? undefined,
-            userId: data.ownerUid,
-            dryRunNoLlm: true,
-            idempotencyKey: runId,
-            requestId: runId,
-            signal: req.signal,
-          });
-
-          const finalStatus: WorkflowRunStatus =
-            result.status === 'awaiting_approval'
-              ? 'awaiting_approval'
-              : result.status === 'completed'
-                ? 'completed'
-                : 'failed';
-
-          const completedNodeIds = result.nodeLogs
-            .filter((n) => n.status === 'ok')
-            .map((n) => n.nodeId);
-
-          await runRef.update({
-            status: finalStatus,
-            completedNodeIds,
-            currentStep: completedNodeIds.length,
-            updatedAt: new Date().toISOString(),
-            updatedAtServer: FieldValue.serverTimestamp(),
-            checkpointState: {
-              kind: 'workflow',
-              workflowName: data.name,
-              triggeredBy: 'cron',
-              scheduleId: doc.id,
-              matchedBucket,
-              attempts: claim.attempt,
-              retryable: finalStatus === 'failed' && result.failureReason === 'unavailable',
-              failureReason: result.failureReason ?? null,
-              totalTokensUsed: result.totalTokensUsed ?? 0,
-              actualCostUsd: 0,
-            },
-          });
-
-          // Mark schedule bucket only AFTER durable run reached a persisted terminal/approval state.
-          if (finalStatus !== 'failed' || claim.attempt >= maxAttempts) {
-            await doc.ref.update({
-              lastTriggeredBucket: matchedBucket,
-              lastTriggeredAt: new Date().toISOString(),
-              lastRunId: runId,
-              lastRunStatus: finalStatus,
-            });
-          }
-
-          triggered.push({ scheduleId: doc.id, runId, status: finalStatus });
-        } catch {
-          await runRef
-            .update({
-              status: 'failed' as WorkflowRunStatus,
-              updatedAt: new Date().toISOString(),
-              updatedAtServer: FieldValue.serverTimestamp(),
-              checkpointState: {
-                kind: 'workflow',
-                workflowName: data.name,
-                triggeredBy: 'cron',
-                scheduleId: doc.id,
-                matchedBucket,
-                attempts: claim.attempt,
-                retryable: true,
-                failureReason: 'dispatch_error',
-                actualCostUsd: 0,
-              },
-            })
-            .catch(() => {});
+        } else if (out.outcome === 'denied') {
+          denied.push({ scheduleId: doc.id, reason: out.reason ?? 'denied' });
+        } else if (out.outcome === 'error') {
           errors.push({ scheduleId: doc.id, error: 'Dispatch failed; eligible for retry.' });
         }
       }
-
-      if (snap.docs.length < PAGE_SIZE) break;
     }
 
     return NextResponse.json(
       {
         ok: errors.length === 0,
         evaluatedAt: now.toISOString(),
-        pagesScanned,
+        pagesScanned: scan.pagesScanned,
+        startCursor: scan.startCursor,
+        nextCursor: scan.nextCursor,
+        recoveredCount: recovered.length,
+        recovered,
         triggeredCount: triggered.length,
         triggered,
         skippedNotDueCount: skippedNotDue.length,
