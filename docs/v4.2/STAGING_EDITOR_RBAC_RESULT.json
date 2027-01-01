@@ -1,0 +1,27 @@
+{
+  "workspaceId": "hpSVweVt9swy4KWU2Rdn",
+  "checkedAt": "2026-12-29T15:43:29.169500+00:00",
+  "verifiedRole": "editor",
+  "workflowWrite": {
+    "status": 201,
+    "definitionId": "67512e9e-0704-4a5d-bb7b-b865e44e457f"
+  },
+  "approvalGuard": {
+    "status": 503,
+    "expectedRoleDenial": false
+  },
+  "approvalGuardRetry": {
+    "status": 503,
+    "expectedRoleDenial": false,
+    "message": "Workflow Studio is currently disabled behind a feature flag."
+  },
+  "approvalGuardWithWorkflowStudioEnabled": {
+    "checkedAt": "2026-12-29T15:44:45.357583+00:00",
+    "project": "astras-ai-staging",
+    "priorFlag": null,
+    "flagRestored": true,
+    "status": 403,
+    "expectedRoleDenial": true,
+    "message": "Admin or owner role required to approve gated actions."
+  }
+}
