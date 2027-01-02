@@ -1242,3 +1242,205 @@ html[data-theme='dark'] input::placeholder,
 html[data-theme='dark'] textarea::placeholder {
   color: #7fa0ad;
 }
+
+/* ================================================================
+   3D Isometric Hero v2 — World-Class Aurora Porcelain & Midnight Petrol
+   Uses alpha mask feathering (not muddy opaque fog) + crisp glass layers.
+   ================================================================ */
+.astras-hero {
+  background-color: #eff5f7;
+  background-image:
+    radial-gradient(720px 520px at 14% 28%, rgba(24, 196, 216, 0.11), transparent 70%),
+    radial-gradient(560px 420px at 78% 72%, rgba(201, 122, 27, 0.055), transparent 72%),
+    linear-gradient(to right, rgba(7, 33, 43, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(7, 33, 43, 0.035) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    56px 56px,
+    56px 56px;
+}
+html.dark .astras-hero,
+html[data-theme='dark'] .astras-hero {
+  background-color: #051319;
+  background-image:
+    radial-gradient(760px 540px at 14% 30%, rgba(24, 196, 216, 0.13), transparent 70%),
+    radial-gradient(540px 420px at 88% 78%, rgba(227, 161, 72, 0.09), transparent 72%),
+    linear-gradient(to right, rgba(109, 228, 242, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(109, 228, 242, 0.035) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    56px 56px,
+    56px 56px;
+}
+
+/* Razor-sharp alpha mask on desktop right visual — zero muddy fog wall */
+.astras-hero-visual-mask {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 14%, black 32%, black 100%),
+    linear-gradient(to bottom, transparent 0%, black 10%, black 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 14%, black 32%, black 100%),
+    linear-gradient(to bottom, transparent 0%, black 10%, black 86%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.astras-hero-eyebrow {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(7, 33, 43, 0.1);
+  color: #0a5c6e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 24px -16px rgba(7, 33, 43, 0.25);
+  backdrop-filter: blur(14px);
+}
+html.dark .astras-hero-eyebrow,
+html[data-theme='dark'] .astras-hero-eyebrow {
+  background: rgba(11, 35, 44, 0.78);
+  border: 1px solid rgba(109, 228, 242, 0.22);
+  color: #8ee8f5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -14px rgba(0, 0, 0, 0.55);
+}
+
+.astras-hero-headline {
+  color: #07212b;
+}
+html.dark .astras-hero-headline,
+html[data-theme='dark'] .astras-hero-headline {
+  color: #f4fafc;
+}
+
+.astras-hero-accent-word {
+  background: linear-gradient(120deg, #07596b 0%, #0c7c92 60%, #14a9be 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.dark .astras-hero-accent-word,
+html[data-theme='dark'] .astras-hero-accent-word {
+  background: linear-gradient(120deg, #22d3ee 0%, #67e8f9 55%, #b8f6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px rgba(34, 211, 238, 0.22));
+}
+
+.astras-hero-btn-primary {
+  background: linear-gradient(135deg, #085c6e 0%, #0c7c92 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 32px -10px rgba(12, 124, 146, 0.55);
+}
+.astras-hero-btn-primary:hover {
+  filter: brightness(1.07);
+}
+html.dark .astras-hero-btn-primary,
+html[data-theme='dark'] .astras-hero-btn-primary {
+  background: linear-gradient(135deg, #0ea5bb 0%, #22d3ee 100%);
+  color: #031117;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 16px 38px -10px rgba(34, 211, 238, 0.6);
+}
+
+.astras-hero-btn-secondary {
+  background: rgba(255, 255, 255, 0.88);
+  color: #07212b;
+  border: 1px solid rgba(7, 33, 43, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 24px -14px rgba(7, 33, 43, 0.22);
+  backdrop-filter: blur(12px);
+}
+.astras-hero-btn-secondary:hover {
+  background: #ffffff;
+  border-color: rgba(12, 124, 146, 0.45);
+}
+html.dark .astras-hero-btn-secondary,
+html[data-theme='dark'] .astras-hero-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html.dark .astras-hero-btn-secondary:hover,
+html[data-theme='dark'] .astras-hero-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(103, 232, 249, 0.48);
+}
+
+.astras-hero-glass-chip {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(7, 33, 43, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 40px -18px rgba(7, 33, 43, 0.28);
+  backdrop-filter: blur(16px);
+}
+html.dark .astras-hero-glass-chip,
+html[data-theme='dark'] .astras-hero-glass-chip {
+  background: rgba(7, 26, 33, 0.78);
+  border: 1px solid rgba(109, 228, 242, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px -16px rgba(0, 0, 0, 0.65);
+}
+
+.astras-hero-proof-bar {
+  border-top: 1px solid rgba(7, 33, 43, 0.09);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(12px);
+}
+html.dark .astras-hero-proof-bar,
+html[data-theme='dark'] .astras-hero-proof-bar {
+  border-top: 1px solid rgba(109, 228, 242, 0.14);
+  background: rgba(5, 19, 25, 0.62);
+}
+
+.astras-hero-mobile-frame {
+  border: 1px solid rgba(7, 33, 43, 0.12);
+  background: #f1f6f9;
+  box-shadow: 0 24px 52px -22px rgba(7, 33, 43, 0.28);
+}
+html.dark .astras-hero-mobile-frame,
+html[data-theme='dark'] .astras-hero-mobile-frame {
+  border: 1px solid rgba(109, 228, 242, 0.24);
+  background: #07151c;
+  box-shadow:
+    0 26px 60px -20px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(34, 211, 238, 0.08);
+}
+
+@keyframes astrasHeroDrift {
+  from {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.06) translate3d(-8px, -4px, 0);
+  }
+}
+
+@keyframes astrasHeroScanPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.astras-hero-img-drift {
+  animation: astrasHeroDrift 14s ease-in-out infinite alternate;
+}
+
+.astras-hero-scan-glow {
+  animation: astrasHeroScanPulse 4.6s ease-in-out infinite;
+}
