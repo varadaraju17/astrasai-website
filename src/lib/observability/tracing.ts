@@ -247,3 +247,62 @@ export function exportOtlpSpans(serviceName = 'astrasai-web', limit = 50) {
     ],
   };
 }
+
+function parseOtlpHeaders(raw: string | undefined): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (!raw?.trim()) return headers;
+  for (const pair of raw.split(',')) {
+    const idx = pair.indexOf('=');
+    if (idx <= 0) continue;
+    const key = pair.slice(0, idx).trim();
+    const val = pair.slice(idx + 1).trim();
+    if (key && val) headers[key] = val;
+  }
+  return headers;
+}
+
+/**
+ * Optionally pushes buffered spans to an OTLP/HTTP collector when
+ * OTEL_EXPORTER_OTLP_ENDPOINT is configured (e.g. Grafana Cloud / Axiom free tier).
+ * Strictly bounded by a 2.5s timeout and never throws or blocks request paths.
+ */
+export async function flushSpansToOtlp(options?: {
+  serviceName?: string;
+  limit?: number;
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+}): Promise<{ exported: boolean; count: number; status?: number; reason?: string }> {
+  const env = options?.env ?? process.env;
+  const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim().replace(/\/+$/, '');
+  if (!endpoint || !/^https:\/\//i.test(endpoint)) {
+    return { exported: false, count: 0, reason: 'unconfigured' };
+  }
+
+  const limit = options?.limit ?? 50;
+  const snapshot = getRecentSpans(limit);
+  if (snapshot.length === 0) {
+    return { exported: false, count: 0, reason: 'empty' };
+  }
+
+  const target = endpoint.endsWith('/v1/traces') ? endpoint : `${endpoint}/v1/traces`;
+  const payload = exportOtlpSpans(options?.serviceName ?? 'astrasai-web', limit);
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  try {
+    const res = await fetchFn(target, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...parseOtlpHeaders(env.OTEL_EXPORTER_OTLP_HEADERS),
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) {
+      return { exported: false, count: snapshot.length, status: res.status, reason: 'http_error' };
+    }
+    return { exported: true, count: snapshot.length, status: res.status };
+  } catch {
+    return { exported: false, count: snapshot.length, reason: 'network_error' };
+  }
+}

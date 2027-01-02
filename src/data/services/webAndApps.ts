@@ -50,7 +50,7 @@ export const webAndAppServices: ServiceData[] = [
         id: 'wordpress-website',
         title: 'AI-Enhanced WordPress Site',
         tagline: 'Easy to Manage',
-        image: '/services/sub/web_wordpress.png',
+        image: '/services/sub/web_wordpress.webp',
         iconName: 'Globe',
         description:
           "The world's most popular platform, upgraded. We build custom WordPress sites with AI tools that help you write content and rank higher on Google.",

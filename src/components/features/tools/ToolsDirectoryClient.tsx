@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
 import { StudioMark } from '@/components/ui/EnterpriseUI';
+import { useDebounce } from '@/lib/hooks/useDebounce';
 
 type ToolKind =
   'agent' | 'builder' | 'seo' | 'invoice' | 'docs' | 'evidence' | 'voice' | 'brand' | 'rag';
@@ -139,16 +140,17 @@ function handleSpotlightMove(e: React.PointerEvent<HTMLElement>) {
 
 export function ToolsDirectoryClient() {
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 150);
   const [category, setCategory] = useState<StudioCategory>('All');
 
   const filteredStudios = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return STUDIO_ITEMS.filter((item) => {
       const catOk = category === 'All' || item.category === category;
       const qOk = !q || `${item.name} ${item.desc} ${item.category}`.toLowerCase().includes(q);
       return catOk && qOk;
     });
-  }, [query, category]);
+  }, [debouncedQuery, category]);
 
   return (
     <div className="container-width max-w-6xl space-y-10">

@@ -1,6 +1,15 @@
+import dynamic from 'next/dynamic';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { WorkflowStudioView } from '@/components/features/workflows/WorkflowStudioView';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
+
+const WorkflowStudioView = dynamic(
+  () =>
+    import('@/components/features/workflows/WorkflowStudioView').then(
+      (mod) => mod.WorkflowStudioView
+    ),
+  { loading: () => <PageSkeleton cards={4} label="Loading Workflow Studio" /> }
+);
 
 export const metadata = generatePageMetadata({
   title: 'Visual Workflow Studio',

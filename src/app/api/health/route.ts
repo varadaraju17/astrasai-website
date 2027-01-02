@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isDistributedCacheConfigured } from '@/lib/cache/redisCache';
 import { getClientIp, getRequestId, rateLimitedResponse } from '@/lib/security/http';
 import { checkAutoMaintenance } from '@/lib/security/providerBudget';
 import { checkRateLimit } from '@/lib/security/rateLimit';
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
       status: healthy ? 'ok' : 'degraded',
       service: 'astrasai-web',
       backend: backendStatus,
+      distributedState: isDistributedCacheConfigured(),
       aiMaintenance,
       ...(typeof backendLatencyMs === 'number' ? { backendLatencyMs } : {}),
       latencyMs: Date.now() - startedAt,

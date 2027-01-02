@@ -20,6 +20,14 @@ function getRedisConfig(): { url: string; token: string } | null {
   return { url, token };
 }
 
+/**
+ * Returns true when a shared distributed cache backend is configured, meaning
+ * horizontal serverless instances do not rely on process-local fallback memory.
+ */
+export function isDistributedCacheConfigured(): boolean {
+  return getRedisConfig() !== null;
+}
+
 function reportCacheDegradation(reason: string): void {
   const now = Date.now();
   if (now - lastRedisWarnAt < 60_000) return;

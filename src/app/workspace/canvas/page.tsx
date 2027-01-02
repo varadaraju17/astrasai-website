@@ -1,6 +1,13 @@
+import dynamic from 'next/dynamic';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { ArtifactCanvasView } from '@/components/features/canvas/ArtifactCanvasView';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
+
+const ArtifactCanvasView = dynamic(
+  () =>
+    import('@/components/features/canvas/ArtifactCanvasView').then((mod) => mod.ArtifactCanvasView),
+  { loading: () => <PageSkeleton cards={4} label="Loading Artifact Canvas" /> }
+);
 
 export const metadata = generatePageMetadata({
   title: 'AI Artifact Canvas',

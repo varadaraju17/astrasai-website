@@ -1,6 +1,15 @@
+import dynamic from 'next/dynamic';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { ObservabilityView } from '@/components/features/governance/ObservabilityView';
 import { generatePageMetadata } from '@/lib/seo/pageSeo';
+
+const ObservabilityView = dynamic(
+  () =>
+    import('@/components/features/governance/ObservabilityView').then(
+      (mod) => mod.ObservabilityView
+    ),
+  { loading: () => <PageSkeleton cards={6} label="Loading Observability" /> }
+);
 
 export const metadata = generatePageMetadata({
   title: 'AI Observability & FinOps',

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/features/auth/AuthContext';
+import { useDebounce } from '@/lib/hooks/useDebounce';
 import {
   interpolatePromptTemplate,
   PROMPT_CATEGORIES,
@@ -16,6 +17,7 @@ export function PromptLibraryView() {
   const [savedPrompts, setSavedPrompts] = useState<PromptTemplateRecord[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<'all' | PromptCategory>('all');
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 180);
   const [selectedId, setSelectedId] = useState<string>(STARTER_PROMPTS[0].id);
   const [vars, setVars] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
@@ -69,7 +71,7 @@ export function PromptLibraryView() {
   }, [savedPrompts]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return allPrompts.filter((p) => {
       if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
       if (!q) return true;
@@ -79,7 +81,7 @@ export function PromptLibraryView() {
         p.body.toLowerCase().includes(q)
       );
     });
-  }, [allPrompts, categoryFilter, query]);
+  }, [allPrompts, categoryFilter, debouncedQuery]);
 
   const activePrompt = allPrompts.find((p) => p.id === selectedId) ?? filtered[0] ?? null;
   const renderedPrompt = activePrompt ? interpolatePromptTemplate(activePrompt.body, vars) : '';
@@ -106,8 +108,20 @@ export function PromptLibraryView() {
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/prompts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (res.ok) setSavedPrompts((prev) => prev.filter((p) => p.id !== id));
+    // Optimistic UI removal with automatic rollback if server delete fails
+    const previous = savedPrompts;
+    setError(null);
+    setSavedPrompts((prev) => prev.filter((p) => p.id !== id));
+    try {
+      const res = await fetch(`/api/prompts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setSavedPrompts(previous);
+        setError('Could not delete prompt. Restored it to your library.');
+      }
+    } catch {
+      setSavedPrompts(previous);
+      setError('Network error while deleting prompt. Restored it to your library.');
+    }
   };
 
   const handleCopy = async () => {
