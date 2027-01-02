@@ -61,6 +61,15 @@ export default function MobileNavDrawer({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
+        <Link
+          href="/workspace"
+          onClick={onClose}
+          className="flex items-center justify-between text-sm font-semibold text-[#0C7C92] dark:text-[#22D3EE] p-2.5 rounded-xl bg-[#0C7C92]/[0.07] dark:bg-[#22D3EE]/10 border border-[#0C7C92]/20 dark:border-[#22D3EE]/25 transition-colors"
+        >
+          <span>Open Workspace OS</span>
+          <ChevronRight size={15} />
+        </Link>
+
         {NAV_LINKS.map((link) => (
           <Link
             key={link.name}

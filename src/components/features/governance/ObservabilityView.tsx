@@ -151,7 +151,7 @@ export function ObservabilityView() {
 
       {visibleData && (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4">
               <p className="text-[11px] font-semibold uppercase text-[#4B6470]">
                 Actual Spend ({visibleData.currency ?? 'USD'})
@@ -235,7 +235,7 @@ export function ObservabilityView() {
                   Samples: <strong className="text-[#07212B]">{visibleData.latency.count}</strong>
                 </span>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3">
                   <p className="text-[11px] font-semibold uppercase text-[#4B6470]">Count</p>
                   <p className="mt-1 font-display text-xl font-semibold text-[#07212B]">

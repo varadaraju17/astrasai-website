@@ -168,7 +168,7 @@ export function WorkspaceHomeDashboard() {
         )}
       </section>
 
-      <section aria-label="Quick workspace tools" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section aria-label="Quick workspace tools" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {WORKSPACE_QUICK_LINKS.map((item) => (
           <Link
             key={item.id}

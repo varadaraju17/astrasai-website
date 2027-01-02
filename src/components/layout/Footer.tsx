@@ -25,6 +25,7 @@ const Footer = () => {
     pathname === '/demo-preview' ||
     pathname === '/admin' ||
     pathname === '/dashboard' ||
+    pathname?.startsWith('/workspace') ||
     pathname?.startsWith('/tools/') ||
     pathname?.startsWith('/widget/')
   )
@@ -102,6 +103,7 @@ const Footer = () => {
             <h2 className="text-[12px] font-semibold text-[#07212B]">Platform</h2>
             <ul className="space-y-2">
               {[
+                { label: 'Workspace OS', href: '/workspace' },
                 { label: 'AI Agent Hub', href: '/agent' },
                 { label: 'Website Builder', href: '/demo-preview' },
                 { label: 'Image Studio', href: '/tools/image-studio' },

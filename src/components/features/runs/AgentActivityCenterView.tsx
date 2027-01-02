@@ -7,7 +7,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Play,
   RefreshCw,
   RotateCcw,
   Search,
@@ -213,12 +212,15 @@ export function AgentActivityCenterView() {
 
   return (
     <div className="space-y-5">
-      {/* KPI Strip — real telemetry only */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      {/* KPI Strip — balanced 2x2 / max 4 cards with generous breathing room */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: 'Total runs', value: summary.total, icon: Activity },
-          { label: 'Awaiting approval', value: summary.awaitingApproval, icon: Clock },
-          { label: 'Running', value: summary.running, icon: Play },
+          {
+            label: 'Active / awaiting',
+            value: summary.running + summary.awaitingApproval,
+            icon: Clock,
+          },
           { label: 'Completed', value: summary.completed, icon: CheckCircle2 },
           { label: 'Failed / cancelled', value: summary.failed + summary.cancelled, icon: XCircle },
         ].map((stat) => {
@@ -226,13 +228,18 @@ export function AgentActivityCenterView() {
           return (
             <div
               key={stat.label}
-              className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-4 backdrop-blur"
+              className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4 backdrop-blur dark:border-white/10 dark:bg-[#0B222C]/85"
             >
-              <div className="flex items-center justify-between text-xs font-medium text-[#4A6B78]">
-                <span>{stat.label}</span>
-                <Icon className="h-4 w-4 text-[#0C7C92]" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#4A6B78] dark:text-[#9CBCC7]">
+                <span className="truncate">{stat.label}</span>
+                <Icon
+                  className="h-4 w-4 shrink-0 text-[#0C7C92] dark:text-[#22D3EE]"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="mt-2 text-2xl font-bold tracking-tight text-[#07212B]">{stat.value}</p>
+              <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-[#07212B] dark:text-[#ECF6F9]">
+                {stat.value}
+              </p>
             </div>
           );
         })}
@@ -319,9 +326,9 @@ export function AgentActivityCenterView() {
         </div>
       )}
 
-      {/* Run Table + Timeline */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      {/* Run Table + Timeline (full-width empty state when no runs exist) */}
+      <div className={filteredRuns.length > 0 ? 'grid gap-4 lg:grid-cols-3' : 'space-y-4'}>
+        <div className={filteredRuns.length > 0 ? 'lg:col-span-2' : ''}>
           {loading ? (
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-6 text-sm text-[#4A6B78]">
               Loading runs…
@@ -440,45 +447,63 @@ export function AgentActivityCenterView() {
           )}
         </div>
 
-        {/* Execution Timeline Side Panel */}
-        <div className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-4">
-          <h2 className="text-sm font-semibold text-[#07212B]">Execution timeline</h2>
-          {!selectedRun ? (
-            <p className="mt-2 text-xs text-[#4A6B78]">
-              Select any run to inspect its completed nodes, provider metadata, tokens, and
-              checkpoint state.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-3 text-xs">
-              <div className="rounded-xl bg-[#EDF4F6] p-3">
-                <p className="font-semibold text-[#07212B]">{selectedRun.title}</p>
-                <p className="mt-1 font-mono text-[11px] text-[#4A6B78]">{selectedRun.id}</p>
-                <p className="mt-1 text-[#4A6B78]">
-                  Cost policy: <span className="font-semibold text-[#07212B]">₹0 (free-tier)</span>
-                </p>
+        {/* Execution Timeline Side Panel — only shown when runs exist */}
+        {filteredRuns.length > 0 && (
+          <div className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-4 dark:border-white/10 dark:bg-[#0B222C]/85">
+            <h2 className="text-sm font-semibold text-[#07212B] dark:text-[#ECF6F9]">
+              Execution timeline
+            </h2>
+            {!selectedRun ? (
+              <p className="mt-2 text-xs text-[#4A6B78] dark:text-[#9CBCC7]">
+                Select any run to inspect its completed nodes, provider metadata, tokens, and
+                checkpoint state.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3 text-xs">
+                <div className="rounded-xl bg-[#EDF4F6] p-3 dark:bg-[#071A23]">
+                  <p className="font-semibold text-[#07212B] dark:text-[#ECF6F9]">
+                    {selectedRun.title}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-[#4A6B78] dark:text-[#9CBCC7]">
+                    {selectedRun.id}
+                  </p>
+                  <p className="mt-1 text-[#4A6B78] dark:text-[#9CBCC7]">
+                    Cost policy:{' '}
+                    <span className="font-semibold text-[#07212B] dark:text-[#ECF6F9]">
+                      ₹0 (free-tier)
+                    </span>
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[#07212B] dark:text-[#ECF6F9]">
+                    Completed nodes
+                  </p>
+                  {selectedRun.completedNodeIds.length === 0 ? (
+                    <p className="mt-1 text-[#4A6B78] dark:text-[#9CBCC7]">
+                      No nodes completed yet.
+                    </p>
+                  ) : (
+                    <ol className="mt-2 space-y-1.5 border-l-2 border-[#0C7C92]/30 pl-3">
+                      {selectedRun.completedNodeIds.map((nodeId, index) => (
+                        <li
+                          key={`${nodeId}-${index}`}
+                          className="text-[#07212B] dark:text-[#ECF6F9]"
+                        >
+                          <span className="font-semibold">Step {index + 1}:</span>{' '}
+                          <span className="font-mono text-[11px]">{nodeId}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+                <div className="border-t border-[#07212B]/10 pt-2 text-[11px] text-[#4A6B78] dark:border-white/10 dark:text-[#9CBCC7]">
+                  <p>Updated: {new Date(selectedRun.updatedAt).toLocaleString()}</p>
+                  <p>Created: {new Date(selectedRun.createdAt).toLocaleString()}</p>
+                </div>
               </div>
-              <div>
-                <p className="font-semibold text-[#07212B]">Completed nodes</p>
-                {selectedRun.completedNodeIds.length === 0 ? (
-                  <p className="mt-1 text-[#4A6B78]">No nodes completed yet.</p>
-                ) : (
-                  <ol className="mt-2 space-y-1.5 border-l-2 border-[#0C7C92]/30 pl-3">
-                    {selectedRun.completedNodeIds.map((nodeId, index) => (
-                      <li key={`${nodeId}-${index}`} className="text-[#07212B]">
-                        <span className="font-semibold">Step {index + 1}:</span>{' '}
-                        <span className="font-mono text-[11px]">{nodeId}</span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-              <div className="border-t border-[#07212B]/10 pt-2 text-[11px] text-[#4A6B78]">
-                <p>Updated: {new Date(selectedRun.updatedAt).toLocaleString()}</p>
-                <p>Created: {new Date(selectedRun.createdAt).toLocaleString()}</p>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

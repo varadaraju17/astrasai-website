@@ -32,7 +32,7 @@ export function SpreadsheetAnalystView() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {[
           { label: 'Rows', value: analysis.rowCount },
           { label: 'Columns', value: analysis.columnCount },

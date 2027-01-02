@@ -126,7 +126,7 @@ export function ModelLabView() {
             </select>
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-[#07212B]/10 bg-[#F7FAFB] p-3 text-xs">
             Weights: <strong className="block text-lg text-[#07212B]">{vram.weightsGb} GB</strong>
           </div>

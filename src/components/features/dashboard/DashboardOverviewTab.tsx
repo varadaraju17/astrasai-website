@@ -64,7 +64,23 @@ export default function DashboardOverviewTab({ quotas }: { quotas: UserQuotaStat
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          href="/workspace"
+          className="group rounded-2xl border border-[#0C7C92]/30 bg-gradient-to-br from-[#07212B] to-[#0B3544] p-5 space-y-2 text-white shadow-sm transition-transform hover:-translate-y-0.5"
+        >
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-[#67E8F9]">
+            AI Ecosystem
+          </p>
+          <h3 className="text-base font-semibold text-white flex items-center justify-between">
+            Open Workspace OS
+            <ArrowRight className="w-4 h-4 text-[#22D3EE] group-hover:translate-x-1 transition-all" />
+          </h3>
+          <p className="text-xs text-[#CBE2E9] leading-relaxed">
+            Launch your full-screen OS: Chat, Projects, Agents, Workflows, Shield, Evals &amp; Team
+            controls.
+          </p>
+        </Link>
         <Link
           href="/demo-preview"
           className="group rounded-2xl porcelain-sky p-5 space-y-2 hover:-translate-y-0.5"

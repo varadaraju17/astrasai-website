@@ -182,7 +182,7 @@ export function SupportIntelligenceView() {
   return (
     <div className="space-y-5">
       {/* Real metrics only — no fabricated CSAT or conversation totals */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {[
           { label: 'Deployed widgets', value: metrics.totalWidgets, icon: Bot },
           { label: 'Active widgets', value: metrics.activeWidgets, icon: Bot },

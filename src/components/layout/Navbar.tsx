@@ -37,6 +37,7 @@ const SERVICE_ICONS: Record<NavServiceIconName, React.ComponentType<{ className?
 };
 
 const PRIMARY_LINKS = [
+  { name: 'Workspace', href: '/workspace' },
   { name: 'AI Agent', href: '/agent' },
   { name: 'Live Demo', href: '/demo-preview' },
   { name: 'AI Tools', href: '/tools' },
@@ -46,6 +47,7 @@ const PRIMARY_LINKS = [
 ];
 
 const PLATFORM_SHORTCUTS = [
+  { name: 'Workspace OS', href: '/workspace', kind: 'agent' as const },
   { name: 'AI Agent Hub', href: '/agent', kind: 'agent' as const },
   { name: 'Website Builder', href: '/demo-preview', kind: 'builder' as const },
   { name: 'Image Studio', href: '/tools/image-studio', kind: 'brand' as const },
@@ -60,6 +62,7 @@ const Navbar = () => {
   const [isServicesOpen, setIsServicesOpen] = useState(false);
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isWidget = Boolean(pathname && pathname.startsWith('/widget/'));
+  const isWorkspaceOs = Boolean(pathname && pathname.startsWith('/workspace'));
   const isWorkspace =
     pathname === '/agent' ||
     pathname === '/demo-preview' ||
@@ -83,7 +86,8 @@ const Navbar = () => {
     };
   }, []);
 
-  if (isWidget) return null;
+  // Dedicated full-screen Workspace OS (/workspace/*) and embed widgets render their own App Shell
+  if (isWidget || isWorkspaceOs) return null;
 
   const handleMouseEnter = () => {
     if (dropdownTimeoutRef.current) clearTimeout(dropdownTimeoutRef.current);

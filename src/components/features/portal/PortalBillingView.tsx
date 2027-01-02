@@ -149,18 +149,29 @@ export function PortalBillingView() {
         </div>
       </div>
 
-      {/* Illustrative SaaS Plans */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Illustrative SaaS Plans — spacious 2x2 grid */}
+      <div className="grid gap-4 md:grid-cols-2">
         {SAAS_PLANS.map((plan) => (
-          <div key={plan.id} className="rounded-2xl border border-[#07212B]/10 bg-white/80 p-4">
-            <h3 className="text-sm font-semibold text-[#07212B]">{plan.name}</h3>
-            <p className="text-[11px] text-[#4A6B78]">{plan.target}</p>
-            <p className="mt-2 text-lg font-bold text-[#0C7C92]">{plan.priceLabel}</p>
-            <ul className="mt-3 space-y-1.5 text-xs text-[#07212B]">
+          <div
+            key={plan.id}
+            className="flex flex-col rounded-2xl border border-[#07212B]/10 bg-white/85 p-5 transition-colors hover:border-[#0C7C92]/35 dark:border-white/10 dark:bg-[#0B222C]/85"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold text-[#07212B] dark:text-[#ECF6F9]">
+                  {plan.name}
+                </h3>
+                <p className="text-xs text-[#4A6B78] dark:text-[#9CBCC7]">{plan.target}</p>
+              </div>
+              <p className="whitespace-nowrap text-base font-bold text-[#0C7C92] dark:text-[#22D3EE]">
+                {plan.priceLabel}
+              </p>
+            </div>
+            <ul className="mt-4 space-y-2 border-t border-[#07212B]/10 pt-4 text-xs text-[#07212B] dark:border-white/10 dark:text-[#D5E6EC]">
               {plan.features.map((f) => (
-                <li key={f} className="flex items-start gap-1.5">
+                <li key={f} className="flex items-start gap-2">
                   <CheckCircle2
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0C7C92]"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0C7C92] dark:text-[#22D3EE]"
                     aria-hidden="true"
                   />
                   <span>{f}</span>

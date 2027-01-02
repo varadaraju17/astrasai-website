@@ -30,7 +30,7 @@ export function MultilingualAssistantView() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {SUPPORTED_LANGUAGES.map((lang) => (
           <button
             key={lang.code}

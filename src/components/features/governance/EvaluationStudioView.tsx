@@ -181,7 +181,7 @@ export function EvaluationStudioView() {
 
       {report && (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-[#07212B]/10 bg-white/85 p-4">
               <p className="text-[11px] font-semibold uppercase text-[#4B6470]">Hit Rate@5</p>
               <p className="mt-1 font-display text-2xl font-semibold text-[#0C7C92]">
